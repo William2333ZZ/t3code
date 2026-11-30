@@ -252,6 +252,11 @@ export const EnvironmentEmployee = Schema.Struct({
   title: Schema.optionalKey(TrimmedNonEmptyString),
   /** One line on what to bring to this employee. */
   about: Schema.optionalKey(TrimmedNonEmptyString),
+  /**
+   * The employee's part in the team, such as `desk` for the front desk customers talk to, or
+   * `worker` and `reviewer`. Clients hand a customer's new work to the desk.
+   */
+  role: Schema.optionalKey(TrimmedNonEmptyString),
   companion: Schema.optionalKey(EnvironmentEmployeeCompanion),
 });
 export type EnvironmentEmployee = typeof EnvironmentEmployee.Type;

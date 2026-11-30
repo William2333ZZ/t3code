@@ -2,7 +2,7 @@ import * as Option from "effect/Option";
 import { HttpServerRequest } from "effect/http";
 import { describe, expect, it } from "vite-plus/test";
 
-import { requestUrl } from "./requestUrl.ts";
+import { requestRoutePath, requestUrl } from "./requestUrl.ts";
 
 const urlOf = (headers: Record<string, string>) =>
   Option.getOrThrow(
@@ -42,6 +42,21 @@ describe("requestUrl", () => {
     ).toBe("http://gateway.test:41010/e/polaris/oauth/token");
     expect(urlOf({ host: "10.200.0.21:3773", "x-forwarded-prefix": "/admin" })).toBe(
       "http://10.200.0.21:3773/oauth/token",
+    );
+  });
+});
+
+describe("requestRoutePath", () => {
+  it("is the path the server was asked for, without the prefix a gateway stripped", () => {
+    const request = HttpServerRequest.fromWeb(
+      new Request("http://10.200.0.21:3773/api/attachments/upload/abc.sig", {
+        headers: { host: "10.200.0.21:3773", "x-forwarded-prefix": "/e/iris" },
+      }),
+    );
+    expect(Option.getOrThrow(requestRoutePath(request))).toBe("/api/attachments/upload/abc.sig");
+    // The address handed back to the client keeps it.
+    expect(Option.getOrThrow(requestUrl(request)).pathname).toBe(
+      "/e/iris/api/attachments/upload/abc.sig",
     );
   });
 });
