@@ -88,6 +88,34 @@ final class LinkedAuthorities {
         imp_implementationWithBlock(forSession), "v@:@@@?")
       class_addMethod(handler, taskLevel, imp_implementationWithBlock(forTask), "v@:@@@@?")
     }
+    answerForWebViews()
+  }
+
+  /// A page the team put up lives behind the same entry point, so the in-app browser meets the same
+  /// authority. react-native-webview answers challenges itself (client certificates, pinned leaves);
+  /// its answer is kept for everything a linked authority does not vouch for.
+  private static var webViewsAnswered = false
+
+  private static func answerForWebViews() {
+    // The module is made again on every reload; wrapping twice would only ask twice, but once is enough.
+    guard !webViewsAnswered else { return }
+    webViewsAnswered = true
+    typealias Done = @convention(block) (Int, URLCredential?) -> Void
+    let selector = NSSelectorFromString("webView:didReceiveAuthenticationChallenge:completionHandler:")
+    guard let webView = NSClassFromString("RNCWebViewImpl"),
+      let method = class_getInstanceMethod(webView, selector)
+    else { return }
+    typealias Original = @convention(c) (AnyObject, Selector, AnyObject, URLAuthenticationChallenge, Done) -> Void
+    let original = unsafeBitCast(method_getImplementation(method), to: Original.self)
+    let answer: @convention(block) (AnyObject, AnyObject, URLAuthenticationChallenge, @escaping Done) -> Void = { this, view, challenge, done in
+      let (disposition, credential) = shared.answer(challenge)
+      if disposition == .useCredential {
+        done(disposition.rawValue, credential)
+      } else {
+        original(this, selector, view, challenge, done)
+      }
+    }
+    method_setImplementation(method, imp_implementationWithBlock(answer))
   }
 }
 
@@ -102,7 +130,7 @@ public final class T3LinkedAuthoritiesModule: Module {
 
     // For checking a build: whether the delegates this relies on are still there to be given answers.
     Function("covers") { () -> [String] in
-      ["Expo.ExpoURLSessionTask", "RCTHTTPRequestHandler"].filter { NSClassFromString($0) != nil }
+      ["Expo.ExpoURLSessionTask", "RCTHTTPRequestHandler", "RNCWebViewImpl"].filter { NSClassFromString($0) != nil }
     }
 
     Function("remember") { (host: String, certificate: String) -> Bool in
