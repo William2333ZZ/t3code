@@ -218,6 +218,9 @@ export const make = Effect.gen(function* () {
     const settingsClick = () => {
       runMenuEffect("open-settings", dispatchMenuAction("open-settings"));
     };
+    const developerWindowClick = () => {
+      runMenuEffect("open-developer-window", dispatchMenuAction("open-developer-window"));
+    };
     // Chromium and the renderer already handle this chord; injecting another paste duplicates text.
     const pasteAsTextClick = (
       _item: Electron.MenuItem,
@@ -336,6 +339,11 @@ export const make = Effect.gen(function* () {
       {
         label: m(msg("View", { $context: "menu bar title" })),
         submenu: [
+          {
+            label: m(msg("Developer Window")),
+            click: developerWindowClick,
+          },
+          { type: "separator" },
           /* Native reload/DevTools/zoom roles target focused guests; these commands must target the app. */
           {
             label: m(msg("Reload")),

@@ -4,13 +4,12 @@ import { useState, type ReactNode } from "react";
 
 import { cn } from "../lib/utils";
 import { formatElapsedDurationLabel } from "../timestampFormat";
-import { Companion } from "./Companion";
+import { OpsCompanion } from "./OpsCompanion";
 import { StartBox } from "./CustomerHome";
 import {
   inFlight,
   lastFinished,
   needsYou,
-  opsEmployeeAnimation,
   opsEmployeeBusy,
   projectStatus,
   projectsByStatus,
@@ -20,7 +19,7 @@ import {
   type OpsProject,
   type OpsProjectStatus,
 } from "./opsOverview.logic";
-import { connectOps, disconnectOps, opsAddress, type OpsState } from "./opsSource";
+import { connectOps, disconnectOps, type OpsState } from "./opsSource";
 import { useFaceProjects, useNowMs } from "./useFaceData";
 
 const HOME_NEEDS_COUNT = 5;
@@ -116,23 +115,6 @@ export function OpsConnectCard(props: { lost?: boolean }) {
         </div>
       ) : null}
     </Panel>
-  );
-}
-
-function OpsCompanion(props: { base: string; employee: OpsEmployee; size: number }) {
-  const sheetUrl = opsAddress(props.base, props.employee.companion);
-  return (
-    <Companion
-      employee={{
-        id: props.employee.id,
-        name: props.employee.name,
-        ...(sheetUrl === undefined ? {} : { companion: { sheetUrl } }),
-      }}
-      animation={opsEmployeeAnimation(props.employee.state)}
-      size={props.size}
-      seed={props.employee.id}
-      label={props.employee.name}
-    />
   );
 }
 
@@ -315,9 +297,33 @@ function useRoleLabel(): (role: string) => string {
         : gt("Engineer", { $context: "an employee who writes the software" });
 }
 
-function TeamRow(props: { base: string; employee: OpsEmployee }) {
+/** What an employee is doing, in a word, for when the service does not say what on. */
+function useEmployeeStateLabel(): (state: OpsEmployee["state"]) => string {
   const gt = useGT();
+  return (state) => {
+    switch (state) {
+      case "making":
+      case "busy":
+        return gt("Working", { $context: "an employee's state: doing a piece of work" });
+      case "fixing":
+        return gt("Fixing", { $context: "an employee's state: fixing what a check found" });
+      case "awaiting":
+        return gt("Waiting for an answer", { $context: "an employee's state" });
+      case "verifying":
+        return gt("Checking", { $context: "an employee's state: checking someone's work" });
+      case "paused":
+        return gt("Paused", { $context: "an employee's state" });
+      case "down":
+        return gt("Offline", { $context: "an employee's state: its workstation is not running" });
+      default:
+        return gt("Free");
+    }
+  };
+}
+
+function TeamRow(props: { base: string; employee: OpsEmployee }) {
   const roleLabel = useRoleLabel();
+  const stateLabel = useEmployeeStateLabel();
   const { employee } = props;
   return (
     <div className="flex items-center gap-3 px-4 py-2.5">
@@ -328,7 +334,7 @@ function TeamRow(props: { base: string; employee: OpsEmployee }) {
           <span className="text-xs text-muted-foreground">{roleLabel(employee.role)}</span>
         </div>
         <div className="truncate text-(length:--customer-note) text-muted-foreground">
-          {employee.doing ?? gt("Free")}
+          {employee.doing ?? stateLabel(employee.state)}
         </div>
       </div>
     </div>
@@ -346,9 +352,10 @@ function OpsTeamPanel(props: { base: string; overview: OpsOverview }) {
 }
 
 /** The team page from the service: everyone, their companion acting out what they do. */
-export function OpsTeamPage(props: { base: string; overview: OpsOverview }) {
+/** The whole team. A customer is shown what each is up to, not which of the team's projects it is on. */
+export function OpsTeamPage(props: { base: string; overview: OpsOverview; showProjects: boolean }) {
   const roleLabel = useRoleLabel();
-  const gt = useGT();
+  const stateLabel = useEmployeeStateLabel();
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3.5">
       {props.overview.employees.map((employee) => (
@@ -363,8 +370,10 @@ export function OpsTeamPage(props: { base: string; overview: OpsOverview }) {
             <div className="text-base font-semibold">{employee.name}</div>
             <div className="text-xs text-muted-foreground">{roleLabel(employee.role)}</div>
           </div>
-          <div className="text-(length:--customer-note)">{employee.doing ?? gt("Free")}</div>
-          {employee.projects.length > 0 ? (
+          <div className="text-(length:--customer-note)">
+            {employee.doing ?? stateLabel(employee.state)}
+          </div>
+          {props.showProjects && employee.projects.length > 0 ? (
             <div className="text-xs text-muted-foreground">{employee.projects.join("、")}</div>
           ) : null}
         </Panel>

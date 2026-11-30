@@ -4,6 +4,7 @@ import { redirect } from "@tanstack/react-router";
 
 import { readThreadShell } from "../state/entities";
 import { resolveUiFace, resolveUiNavigation, type UiIdentity } from "./customerMode";
+import { isDeveloperWindow } from "./developerWindow";
 
 function overrideStorage(): Storage | null {
   try {
@@ -27,6 +28,7 @@ export function enforceUiMode(
     pathname: location.pathname,
     search: location.search,
     storage: overrideStorage(),
+    developerWindow: isDeveloperWindow(),
     dev: import.meta.env.DEV,
     readThreadProjectId: (environmentId, threadId) =>
       readThreadShell(scopeThreadRef(environmentId as EnvironmentId, threadId as ThreadId))

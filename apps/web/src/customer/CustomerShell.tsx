@@ -1,5 +1,5 @@
 import { SYSTEM_LANGUAGE } from "@t3tools/client-runtime/locales";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, type CSSProperties, type ReactNode } from "react";
 
 import markUrl from "../../../../assets/supersteward/mark.svg";
 import { APP_BASE_NAME } from "../branding";
@@ -9,6 +9,7 @@ import {
   updateClientSettings,
 } from "../hooks/useSettings";
 import { getThemeSnapshot } from "../hooks/useTheme";
+import { useMacWindowFullscreen, useNativeTitlebarHeight } from "../lib/windowControlsOverlay";
 
 /**
  * The frame every screen of both faces sits in: the light token scope (see `[data-customer-ui]`
@@ -47,11 +48,31 @@ export function CustomerShell(props: {
     };
   }, []);
 
+  // A frameless desktop window: the window buttons sit over the sidebar, whose top stays clear for
+  // them; a strip along the top drags the window. Full screen hides the buttons, so nothing is kept.
+  const nativeTitlebarHeight = useNativeTitlebarHeight();
+  const fullscreen = useMacWindowFullscreen();
+  const titlebarHeight = fullscreen ? 0 : nativeTitlebarHeight;
   return (
     <div
       data-customer-ui
+      style={
+        {
+          "--customer-titlebar": `${titlebarHeight}px`,
+          // The sidebar's top: clear of the window buttons, then its own margin.
+          "--customer-sidebar-top": `calc(${titlebarHeight}px + 0.875rem)`,
+        } as CSSProperties
+      }
       className="flex h-dvh min-h-0 w-full overflow-hidden bg-background font-sans text-sm/[22px] text-foreground"
     >
+      {titlebarHeight > 0 ? (
+        <div
+          aria-hidden
+          // The system drags the window by its app-region whatever is drawn above it; letting
+          // clicks through keeps the controls under the strip (the project's tabs) clickable.
+          className="drag-region pointer-events-none fixed inset-x-0 top-0 z-10 h-(--customer-titlebar)"
+        />
+      ) : null}
       {props.sidebar}
       <div className="flex min-w-0 flex-1 flex-col">{children}</div>
     </div>

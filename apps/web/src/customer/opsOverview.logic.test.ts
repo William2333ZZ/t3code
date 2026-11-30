@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   lastFinished,
   needsYou,
+  opsHomeCrew,
   parseOpsLink,
   projectStatus,
   projectsByStatus,
@@ -131,5 +132,44 @@ describe("parseOpsLink", () => {
     expect(parseOpsLink("https://box/ops/enter/")).toBeNull();
     expect(parseOpsLink("https://box/other/abc")).toBeNull();
     expect(parseOpsLink("not a link")).toBeNull();
+  });
+});
+
+describe("opsHomeCrew", () => {
+  const member = (id: string, role: string, companion: string | null = `/pets/${id}.png`) => ({
+    id,
+    name: id,
+    role,
+    companion,
+    state: "idle" as const,
+    doing: null,
+    projects: [],
+  });
+
+  it("puts the front desk in the middle of the whole team, at most five", () => {
+    const crew = opsHomeCrew([
+      member("polaris", "worker"),
+      member("nova", "worker"),
+      member("vega", "worker"),
+      member("argus", "reviewer"),
+      member("iris", "desk"),
+      member("orion", "worker"),
+    ]);
+    expect(crew.map((employee) => employee.id)).toEqual([
+      "polaris",
+      "nova",
+      "iris",
+      "vega",
+      "argus",
+    ]);
+  });
+
+  it("leaves out anyone without a companion", () => {
+    expect(opsHomeCrew([member("a", "worker", null), member("b", "worker", "")]).length).toBe(0);
+  });
+
+  it("shows five when there is no front desk", () => {
+    const crew = opsHomeCrew(["a", "b", "c", "d", "e", "f"].map((id) => member(id, "worker")));
+    expect(crew.map((employee) => employee.id)).toEqual(["a", "b", "c", "d", "e"]);
   });
 });

@@ -1,22 +1,27 @@
-import { AuthFilesystemReadScope } from "@t3tools/contracts";
-import { Link, useLocation } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import {
+  ActivityIcon,
   BellIcon,
-  FileTextIcon,
+  ChevronsUpDownIcon,
   HouseIcon,
   LayoutGridIcon,
   PanelLeftIcon,
   PlusIcon,
+  SmartphoneIcon,
+  UserRoundIcon,
   UsersIcon,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../components/ui/menu";
 import { cn } from "../lib/utils";
-import { usePrimaryEnvironmentId } from "../state/environments";
-import { useEnvironmentScope } from "../state/session";
 import { mostUrgentByProject, type AttentionItem } from "./attention.logic";
+import { needsYou } from "./opsOverview.logic";
+import { useTeamOverview } from "./teamSource";
 import { customerHue } from "./CustomerAvatar";
+import { AppUpdateRow } from "./AppUpdateRow";
+import { PhoneLinkDialog } from "./PhoneLinkDialog";
 import { useCustomerFace } from "./customerFace";
 import type { CustomerProject } from "./customerProjects.logic";
 import { BrandMark, CustomerBrandName } from "./CustomerShell";
@@ -24,7 +29,7 @@ import {
   activeSidebarItem,
   projectOfPath,
   sidebarCollapsed,
-  sidebarItems,
+  SIDEBAR_ITEMS,
   type SidebarItemId,
 } from "./faceSidebar.logic";
 import { useFaceProjects } from "./useFaceData";
@@ -49,7 +54,6 @@ function NavLink(props: {
   label: string;
   icon: ReactNode;
   badge: number;
-  currentProject: { environmentId: string; projectId: string } | null;
 }) {
   const className = cn(
     "relative flex items-center rounded-lg",
@@ -105,17 +109,6 @@ function NavLink(props: {
           {content}
         </Link>
       );
-    case "docs":
-      // Inside a project, its own documents; elsewhere the list of projects to pick from.
-      return props.currentProject === null ? (
-        <Link to="/c/docs" {...common}>
-          {content}
-        </Link>
-      ) : (
-        <Link to="/c/docs/$environmentId/$projectId" params={props.currentProject} {...common}>
-          {content}
-        </Link>
-      );
   }
 }
 
@@ -152,82 +145,108 @@ function RecentProject(props: {
   );
 }
 
-function FaceSwitch() {
-  const gt = useGT();
-  const { face } = useCustomerFace();
-  const option = (selected: boolean) =>
-    cn(
-      "flex-1 rounded-md py-0.75 text-center",
-      selected ? "bg-card font-semibold shadow-(--customer-shadow-line)" : "text-muted-foreground",
-    );
-  return (
-    <div
-      className="flex rounded-lg bg-muted p-0.75 text-(length:--customer-note)"
-      role="group"
-      aria-label={gt("Which face of the app to show")}
-    >
-      <Link to="/c" search={{ ui: "simple" }} className={option(face === "customer")}>
-        <T>Customers see</T>
-      </Link>
-      <Link to="/c" search={{ ui: "ops" }} className={option(face === "operator")}>
-        <T>Operations</T>
-      </Link>
-    </div>
-  );
-}
-
+/**
+ * Who is using the app. Someone who also runs the team opens it to move between their own work and
+ * the team's operations; nobody else sees that the other side exists.
+ */
 function Account(props: { collapsed: boolean }) {
   const gt = useGT();
+  const navigate = useNavigate();
   const { face, identity, canOperate } = useCustomerFace();
-  const operating = face === "operator" && canOperate;
-  const name = identity?.person ?? gt("This machine");
-  const initial = [...name][0]?.toUpperCase();
+  const [phoneOpen, setPhoneOpen] = useState(false);
+  const person = identity?.person;
+  const name =
+    person ?? gt("Me", { $context: "the person using the app, when it has no name for them" });
+  const initial = person === undefined ? undefined : [...person][0]?.toUpperCase();
   const avatar = (
     <span
-      aria-hidden={!props.collapsed}
-      aria-label={props.collapsed ? name : undefined}
-      className={cn(
-        "flex size-7.5 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
-        operating ? "bg-primary text-primary-foreground" : "bg-border",
-      )}
+      aria-hidden="true"
+      className="flex size-7.5 shrink-0 items-center justify-center rounded-full bg-border text-xs font-semibold text-foreground/80"
     >
-      {initial}
+      {initial ?? <UserRoundIcon className="size-4" />}
     </span>
   );
-  if (props.collapsed) return avatar;
-  return (
-    <div className="mt-2 flex items-center gap-2.5 border-t border-(--customer-sidebar-line) px-1.5 pt-2">
+  const row = props.collapsed ? (
+    avatar
+  ) : (
+    <>
       {avatar}
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-(length:--customer-note)/4.5 font-semibold">{name}</div>
-        {operating ? (
-          <div className="text-xs/4 text-muted-foreground">
-            <T context="the role of a person who runs the team">Operations</T>
-          </div>
-        ) : null}
-      </div>
-    </div>
+      <span className="min-w-0 flex-1 truncate text-start text-(length:--customer-note) font-semibold">
+        {name}
+      </span>
+      <ChevronsUpDownIcon aria-hidden className="size-3.5 text-(--placeholder)" />
+    </>
+  );
+  const frame = props.collapsed
+    ? "flex rounded-full"
+    : "mt-2 flex w-full items-center gap-2.5 border-t border-(--customer-sidebar-line) px-1.5 pt-2";
+  const operator = face === "operator";
+  return (
+    <>
+      <PhoneLinkDialog open={phoneOpen} onClose={() => setPhoneOpen(false)} />
+      <Menu>
+        <MenuTrigger
+          render={
+            <button
+              type="button"
+              aria-label={props.collapsed ? name : undefined}
+              className={cn(frame, "cursor-pointer rounded-md hover:bg-muted/60")}
+            />
+          }
+        >
+          {row}
+        </MenuTrigger>
+        <MenuPopup side="top" align="start">
+          <MenuItem onClick={() => setPhoneOpen(true)}>
+            <SmartphoneIcon aria-hidden />
+            <T context="menu: show a code that opens the person's work on their phone">
+              Use on your phone
+            </T>
+          </MenuItem>
+          {canOperate ? (
+            <MenuItem
+              onClick={() =>
+                void navigate({ to: "/c", search: { ui: operator ? "simple" : "ops" } })
+              }
+            >
+              {operator ? <HouseIcon aria-hidden /> : <ActivityIcon aria-hidden />}
+              {operator ? (
+                <T context="menu: leave the team's operations for the person's own projects">
+                  Back to my projects
+                </T>
+              ) : (
+                <T context="menu: open the screens for watching the team and its projects">
+                  Team operations
+                </T>
+              )}
+            </MenuItem>
+          ) : null}
+        </MenuPopup>
+      </Menu>
+    </>
   );
 }
 
 /**
- * The one sidebar both faces share: the operator's has more items and a switch to preview what
- * customers see. Inside a project it folds into an icon rail.
+ * The one sidebar both faces share: the operator's has more items. Inside a project it folds into an icon rail.
  */
 export function FaceSidebar() {
   const gt = useGT();
-  const { face, canOperate } = useCustomerFace();
+  const { face } = useCustomerFace();
   const pathname = useLocation({ select: (location) => location.pathname });
   const currentProject = projectOfPath(pathname);
   const inProject = currentProject !== null;
   const [toggledIn, setToggledIn] = useState<"project" | "page" | null>(null);
   const collapsed = sidebarCollapsed(inProject, toggledIn);
-  const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const canReadFiles = useEnvironmentScope(primaryEnvironmentId, AuthFilesystemReadScope);
   const { projects, attention } = useFaceProjects();
   const active = activeSidebarItem(pathname);
   const attentionByProject = mostUrgentByProject(attention);
   const operator = face === "operator";
+  // The count is of what the "Needs you" page lists: the team's service when connected, which
+  // already leaves out what the team handles itself; else this app's own threads.
+  const ops = useTeamOverview();
+  const overview = ops.status === "ready" || ops.status === "lost" ? ops.overview : null;
+  const needsYouCount = overview !== null ? needsYou(overview).length : attention.length;
 
   const labels: Record<SidebarItemId, string> = {
     home: gt("Home", { $context: "sidebar: the first screen" }),
@@ -238,14 +257,12 @@ export function FaceSidebar() {
     team: operator
       ? gt("Team", { $context: "sidebar: the people and assistants doing the work" })
       : gt("My team"),
-    docs: gt("Documents", { $context: "sidebar: a project's written documents" }),
   };
   const icons: Record<SidebarItemId, ReactNode> = {
     home: <HouseIcon aria-hidden className="size-4" />,
     attention: <BellIcon aria-hidden className="size-4" />,
     projects: <LayoutGridIcon aria-hidden className="size-4" />,
     team: <UsersIcon aria-hidden className="size-4" />,
-    docs: <FileTextIcon aria-hidden className="size-4" />,
   };
   const toggle = (
     <button
@@ -259,7 +276,7 @@ export function FaceSidebar() {
       <PanelLeftIcon aria-hidden className="size-4" />
     </button>
   );
-  const nav = sidebarItems(face, { canReadFiles }).map((item) => (
+  const nav = SIDEBAR_ITEMS.map((item) => (
     <NavLink
       key={item}
       item={item}
@@ -267,8 +284,7 @@ export function FaceSidebar() {
       active={active === item}
       label={labels[item]}
       icon={icons[item]}
-      badge={item === "attention" ? attention.length : 0}
-      currentProject={currentProject}
+      badge={item === "attention" ? needsYouCount : 0}
     />
   ));
 
@@ -276,7 +292,7 @@ export function FaceSidebar() {
     return (
       <aside
         aria-label={gt("Sidebar")}
-        className="flex w-15 shrink-0 flex-col items-center gap-1.5 border-r border-(--customer-sidebar-line) bg-(--customer-sidebar) py-3.5"
+        className="flex w-15 shrink-0 flex-col items-center gap-1.5 border-r border-(--customer-sidebar-line) bg-(--customer-sidebar) pt-(--customer-sidebar-top) pb-3.5"
       >
         <Link to="/c" aria-label={gt("Home", { $context: "sidebar: the first screen" })}>
           <BrandMark className="size-7" />
@@ -299,7 +315,7 @@ export function FaceSidebar() {
   return (
     <aside
       aria-label={gt("Sidebar")}
-      className="flex w-58 shrink-0 flex-col gap-1.5 border-r border-(--customer-sidebar-line) bg-(--customer-sidebar) px-3 py-3.5"
+      className="flex w-58 shrink-0 flex-col gap-1.5 border-r border-(--customer-sidebar-line) bg-(--customer-sidebar) px-3 pt-(--customer-sidebar-top) pb-3.5"
     >
       <div className="flex items-center gap-2.5 px-1 pt-0.5 pb-2.5">
         <BrandMark className="size-7" />
@@ -338,16 +354,7 @@ export function FaceSidebar() {
         </>
       ) : null}
       <span className="flex-1" />
-      {canOperate ? <FaceSwitch /> : null}
-      {canOperate ? (
-        <Link
-          to="/c"
-          search={{ ui: "full" }}
-          className="mt-1.5 px-2.5 py-1 text-(length:--customer-note) text-muted-foreground hover:text-foreground"
-        >
-          <T>Developer view</T>
-        </Link>
-      ) : null}
+      <AppUpdateRow />
       <Account collapsed={false} />
     </aside>
   );

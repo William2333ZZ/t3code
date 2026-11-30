@@ -1,85 +1,23 @@
 import type { CompanionAnimation } from "./companion.logic";
+import type {
+  OpsOverview,
+  OpsEmployeeState,
+  OpsEmployee,
+  OpsTask,
+  OpsProject,
+} from "@t3tools/client-runtime/supersteward/teamOverview";
 
-/** What a SuperSteward service's operators' overview (`/ops/data`) says; only the fields read here. */
-export interface OpsOverview {
-  readonly generated_at: string;
-  readonly counters: {
-    readonly working: number;
-    readonly employees: number;
-    readonly queued: number;
-    readonly longest_wait_minutes: number | null;
-    readonly merged_today: number;
-    readonly bounced_today: number;
-    readonly attention: number;
-  };
-  readonly employees: ReadonlyArray<OpsEmployee>;
-  readonly queue: ReadonlyArray<OpsQueued>;
-  readonly tasks: ReadonlyArray<OpsTask>;
-  readonly projects: ReadonlyArray<OpsProject>;
-  readonly attention: ReadonlyArray<OpsAttention>;
-}
-
-export type OpsEmployeeState =
-  | "making"
-  | "fixing"
-  | "awaiting"
-  | "verifying"
-  | "busy"
-  | "idle"
-  | "paused"
-  | "down"
-  | "unknown";
-
-export interface OpsEmployee {
-  readonly id: string;
-  readonly name: string;
-  readonly role: "worker" | "reviewer" | "desk" | string;
-  readonly companion?: string | null;
-  readonly state: OpsEmployeeState;
-  readonly doing: string | null;
-  readonly projects: ReadonlyArray<string>;
-}
-
-export interface OpsQueued {
-  readonly id: string;
-  readonly title: string;
-  readonly project: string;
-  readonly customer: string | null;
-  readonly waiting_minutes: number | null;
-  readonly place: number;
-}
-
-export interface OpsTask {
-  readonly id: string;
-  readonly title: string;
-  readonly project: string;
-  readonly customer: string | null;
-  readonly state: "queued" | "working" | "verifying" | "merged" | "failed";
-  readonly summary: string | null;
-  readonly worker: string | null;
-  readonly live: boolean;
-  readonly at: Readonly<Record<string, string>>;
-}
-
-export interface OpsProject {
-  readonly name: string;
-  readonly customers: ReadonlyArray<string>;
-  readonly workers: ReadonlyArray<string>;
-  readonly counts: Readonly<Record<OpsTask["state"], number>>;
-  readonly environment: {
-    readonly address: string | null;
-    readonly state: string | null;
-    readonly serving: boolean;
-  } | null;
-}
-
-export interface OpsAttention {
-  readonly title: string | null;
-  readonly project: string;
-  readonly reason: string | null;
-  readonly since: string | null;
-  readonly task: string | null;
-}
+export type {
+  OpsOverview,
+  OpsEmployeeState,
+  OpsEmployee,
+  OpsQueued,
+  OpsTask,
+  OpsRelease,
+  OpsProject,
+  OpsConnection,
+  OpsAttention,
+} from "@t3tools/client-runtime/supersteward/teamOverview";
 
 /** A customer kept waiting this long without anyone on their request is something to look at. */
 const CUSTOMER_WAIT_MINUTES = 30;
@@ -230,4 +168,17 @@ export function parseOpsLink(
   const match = /^\/ops\/(?:enter|token)\/([A-Za-z0-9_-]{1,128})$/.exec(url.pathname);
   if (url.protocol !== "https:" || match === null) return null;
   return { base: url.origin, code: match[1]! };
+}
+
+/**
+ * The team members a home screen greets with, left to right: the front desk in the middle (it is
+ * who you talk to), the others either side. Only those with a companion; at most five.
+ */
+export function opsHomeCrew(employees: ReadonlyArray<OpsEmployee>): ReadonlyArray<OpsEmployee> {
+  const drawn = employees.filter((employee) => (employee.companion ?? "") !== "");
+  const desk = drawn.find((employee) => employee.role === "desk");
+  const others = drawn.filter((employee) => employee !== desk).slice(0, desk === undefined ? 5 : 4);
+  if (desk === undefined) return others;
+  const middle = Math.floor(others.length / 2);
+  return [...others.slice(0, middle), desk, ...others.slice(middle)];
 }

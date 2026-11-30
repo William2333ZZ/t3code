@@ -1,18 +1,8 @@
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-import { CustomerProjectDocs } from "../customer/CustomerDocs";
-
+// A project's documents are a tab of the project; older links land there.
 export const Route = createFileRoute("/c/docs/$environmentId/$projectId")({
-  component: CustomerProjectDocsRoute,
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: "/c/$environmentId/$projectId", params, search: { view: "docs" } });
+  },
 });
-
-function CustomerProjectDocsRoute() {
-  const { environmentId, projectId } = Route.useParams();
-  return (
-    <CustomerProjectDocs
-      projectRef={scopeProjectRef(environmentId as EnvironmentId, projectId as ProjectId)}
-    />
-  );
-}

@@ -102,6 +102,7 @@ import {
 import type { LegendListRef } from "@legendapp/list/react";
 import { useAtomValue } from "@effect/atom-react";
 
+import { returnToSuperSteward } from "../customer/developerWindow";
 import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
 import { useDesktopLocalBootstraps } from "../connection/useDesktopLocalBootstraps";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
@@ -1732,7 +1733,7 @@ function OpenCommandPaletteDialog(props: {
     title: gt("Open SuperSteward"),
     icon: <HouseIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
-      await navigate({ to: "/c", search: { ui: "ops" } });
+      returnToSuperSteward();
     },
   });
 

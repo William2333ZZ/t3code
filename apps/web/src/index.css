@@ -1624,7 +1624,8 @@ html[data-theme-id="t3-chat"] [data-app-sidebar] {
 
 /* Recompute contrast wherever a subtree owns its own semantic color palette. */
 :root,
-[data-app-sidebar] {
+[data-app-sidebar],
+[data-customer-ui] {
   --contrast-toolbar-foreground: color-mix(
     in oklab,
     color-mix(
@@ -1866,6 +1867,8 @@ code {
 }
 
 .drag-region button,
+/* SuperSteward's drag strip lies over the top of its pages: their controls stay clickable. */
+[data-customer-ui] :is(button, input, textarea, select, a, [role="button"]),
 .drag-region input,
 .drag-region textarea,
 .drag-region select,
@@ -2726,6 +2729,9 @@ code {
   --customer-sidebar: #fbfbfc;
   --customer-sidebar-line: #eceef2;
   --customer-nav-ink: #3c4250;
+  /* Code keeps the customer's light palette whatever theme the app itself is in. */
+  --code-background: #f6f7f9;
+  --code-foreground: #16181d;
 }
 
 /* A Petdex companion (src/customer/Companion.tsx): 192x208 frames, 8 to a row, one row per

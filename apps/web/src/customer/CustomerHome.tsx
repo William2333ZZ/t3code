@@ -3,18 +3,24 @@ import { T, useGT } from "gt-react";
 import { useState } from "react";
 
 import { useAllEnvironmentShellsBootstrapped } from "../state/entities";
-import { useEnvironment, usePrimaryEnvironmentId } from "../state/environments";
 import { Companion } from "./Companion";
+import { AttachButton, CustomerAttachmentStrip, transferFiles } from "./CustomerAttachmentStrip";
+import { useCustomerAttachments } from "./useCustomerAttachments";
 import { CustomerAvatar } from "./CustomerAvatar";
 import { CustomerProjectCard } from "./CustomerProjectCard";
+import { OpsCompanion } from "./OpsCompanion";
+import { opsHomeCrew } from "./opsOverview.logic";
+import { useTeamOverview } from "./teamSource";
 import { useFaceProjects } from "./useFaceData";
 import { useCustomerStart } from "./useCustomerStart";
+import { useEnvironmentEmployee } from "./useEnvironmentEmployee";
+import { useCustomerWorkEnvironmentId } from "./useFrontDesk";
 
 const HOME_PROJECT_COUNT = 6;
 
 /** The employee of the environment new projects start on, if it names one. */
 export function usePrimaryEmployee() {
-  return useEnvironment(usePrimaryEnvironmentId())?.serverConfig?.environment.employee;
+  return useEnvironmentEmployee(useCustomerWorkEnvironmentId());
 }
 
 /**
@@ -29,20 +35,37 @@ export function StartBox(props: {
   const gt = useGT();
   const navigate = useNavigate();
   const { start, starting, error } = useCustomerStart();
+  const attachments = useCustomerAttachments(useCustomerWorkEnvironmentId());
   const { prompt, onPrompt } = props;
-  const canStart = prompt.trim().length > 0 && !starting;
+  // The first sentence names the project, so it is needed even with files attached.
+  const canStart = prompt.trim().length > 0 && !starting && !attachments.preparing;
 
   const submit = () => {
     if (!canStart) return;
-    void start(prompt).then((projectRef) => {
-      if (projectRef === null) return;
+    const sentAttachments = attachments.take();
+    void start(prompt, sentAttachments).then((projectRef) => {
+      if (projectRef === null) {
+        attachments.restore(sentAttachments);
+        return;
+      }
       onPrompt("");
       void navigate({ to: "/c/$environmentId/$projectId", params: projectRef });
     });
   };
 
   return (
-    <div className="flex w-full flex-col gap-6.5 rounded-3xl bg-card pt-4.5 pr-4.5 pb-3 pl-5.5 shadow-(--customer-shadow-raised)">
+    <div
+      className="flex w-full flex-col gap-6.5 rounded-3xl bg-card pt-4.5 pr-4.5 pb-3 pl-5.5 shadow-(--customer-shadow-raised)"
+      onDragOver={(event) => {
+        if (event.dataTransfer.types.includes("Files")) event.preventDefault();
+      }}
+      onDrop={(event) => {
+        const files = transferFiles(event.dataTransfer);
+        if (files.length === 0) return;
+        event.preventDefault();
+        void attachments.add(files);
+      }}
+    >
       <textarea
         value={prompt}
         rows={1}
@@ -51,6 +74,12 @@ export function StartBox(props: {
         placeholder={props.placeholder}
         className="field-sizing-content max-h-48 w-full resize-none bg-transparent text-base outline-none placeholder:text-(--placeholder)"
         onChange={(event) => onPrompt(event.target.value)}
+        onPaste={(event) => {
+          const files = transferFiles(event.clipboardData);
+          if (files.length === 0) return;
+          if (event.clipboardData.getData("text/plain") === "") event.preventDefault();
+          void attachments.add(files);
+        }}
         onKeyDown={(event) => {
           // Enter also confirms an input-method candidate; that one is not a send.
           if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
@@ -58,12 +87,14 @@ export function StartBox(props: {
           submit();
         }}
       />
+      <CustomerAttachmentStrip items={attachments.items} onRemove={attachments.remove} />
       <div className="flex items-center gap-2">
+        <AttachButton onFiles={(files) => void attachments.add(files)} disabled={starting} />
         <span
           className="min-w-0 flex-1 text-(length:--customer-note) text-error-foreground"
           role="alert"
         >
-          {error}
+          {error ?? attachments.error}
         </span>
         {starting ? (
           <span className="text-(length:--customer-note) text-muted-foreground">
@@ -94,10 +125,35 @@ export function StartBox(props: {
   );
 }
 
-/** The team at the top of a home screen: the employee's companion, or three robots. */
+/**
+ * The team at the top of a home screen: the team's companions when the service is connected, else
+ * this environment's employee's companion, else three robots.
+ */
 export function HomeCrew(props: { size: number }) {
   const gt = useGT();
   const employee = usePrimaryEmployee();
+  const ops = useTeamOverview();
+  const overview = ops.status === "ready" || ops.status === "lost" ? ops.overview : null;
+  const crew = overview === null ? [] : opsHomeCrew(overview.employees);
+  if (crew.length > 0) {
+    const side = Math.round(props.size * 0.72);
+    return (
+      <div className="flex items-end gap-2">
+        {crew.map((member) => {
+          const centre = crew.length === 1 || member.role === "desk";
+          return (
+            <OpsCompanion
+              key={member.id}
+              base={ops.status === "none" ? "" : ops.base}
+              employee={member}
+              size={centre ? props.size : side}
+              {...(centre ? { animation: "waving" as const } : {})}
+            />
+          );
+        })}
+      </div>
+    );
+  }
   if (employee?.companion !== undefined) {
     return (
       <Companion
@@ -109,13 +165,8 @@ export function HomeCrew(props: { size: number }) {
       />
     );
   }
-  const side = Math.round(props.size * 0.72);
   return (
-    <div className="flex items-end gap-3.5">
-      <CustomerAvatar seed="home-left" size={side} />
-      <CustomerAvatar seed={employee?.id ?? "home-centre"} size={props.size} />
-      <CustomerAvatar seed="home-right" size={side} />
-    </div>
+    <CustomerAvatar seed={employee?.id ?? "assistant"} size={props.size} label={employee?.name} />
   );
 }
 

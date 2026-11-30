@@ -31,6 +31,7 @@ import {
   createAssetEnvironmentAtoms,
   createProjectFaviconUrlAtomFamily,
   makeRevisionedAssetUrlFamily,
+  resolveAssetUrl,
 } from "./assets.ts";
 
 describe("project favicon URL cache", () => {
@@ -476,5 +477,28 @@ describe("makeRevisionedAssetUrlFamily", () => {
     settle("file-b");
     expect(url("mutation-4")).toBe("/a/5");
     edited();
+  });
+});
+
+describe("resolveAssetUrl", () => {
+  it("resolves a server path against the environment's origin", () => {
+    expect(resolveAssetUrl("https://host:3773/", "/api/assets/t/a.png")).toBe(
+      "https://host:3773/api/assets/t/a.png",
+    );
+  });
+
+  it("keeps a gateway's /e/<name> prefix, which is the environment's root", () => {
+    expect(resolveAssetUrl("https://gateway:41010/e/iris/", "/api/attachments/upload/p.s")).toBe(
+      "https://gateway:41010/e/iris/api/attachments/upload/p.s",
+    );
+    expect(resolveAssetUrl("https://gateway:41010/e/iris", "/api/assets/t/a.png?x=1")).toBe(
+      "https://gateway:41010/e/iris/api/assets/t/a.png?x=1",
+    );
+  });
+
+  it("leaves absolute addresses alone", () => {
+    expect(resolveAssetUrl("https://gateway:41010/e/iris/", "https://cdn/x.png")).toBe(
+      "https://cdn/x.png",
+    );
   });
 });

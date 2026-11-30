@@ -238,6 +238,8 @@ const isAssetNotFoundError = Schema.is(AssetWorkspaceAssetNotFoundError);
 
 interface ChatMarkdownProps {
   renderInsights?: boolean;
+  /** A surface with its own fixed palette, such as the customer screens, highlights code to match it. */
+  appearance?: "light" | "dark" | undefined;
   /** Compact markdown transforms remove blocks before rendering inside a label. */
   inline?: boolean;
   text: string;
@@ -591,12 +593,14 @@ function useChatMarkdownState(
     headingLevelOffset = 0,
     sourceControlMedia = false,
     sourceControlMediaRepository,
+    appearance,
   }: ChatMarkdownProps,
   streamingBlocks: ReadonlyArray<string> | null,
 ) {
   const gt = useGT();
   const messages = useMessages();
-  const resolvedTheme = useRenderedAppearance();
+  const renderedAppearance = useRenderedAppearance();
+  const resolvedTheme = appearance ?? renderedAppearance;
   const markdownRef = useRef<HTMLElement>(null);
   const mediaRequestId = useRef(0);
   const mediaScopeKey = [

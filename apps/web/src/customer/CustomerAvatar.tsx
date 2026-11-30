@@ -1,4 +1,4 @@
-const INK = "#16181d";
+import { UserRoundIcon } from "lucide-react";
 
 // Main colour and the light tint of the same hue.
 const HUES = [
@@ -20,29 +20,25 @@ export function customerHue(seed: string): (typeof HUES)[number] {
 }
 
 /**
- * A pixel robot on an 8x8 grid. It stands for an assistant or a task, never a real person; the
- * seed only picks its colour.
+ * A round mark for someone with no companion picture: their initial on a soft tint of a colour the
+ * seed picks, or a plain figure for an assistant with no name.
  */
-export function CustomerAvatar({ seed, size }: { seed: string; size: number }) {
-  const [main, tint] = customerHue(seed);
+export function CustomerAvatar(props: { seed: string; size: number; label?: string | undefined }) {
+  const [main, tint] = customerHue(props.seed);
+  const initial = props.label ? [...props.label.trim()][0]?.toUpperCase() : undefined;
   return (
-    <svg
+    <span
       aria-hidden="true"
-      className="shrink-0"
-      width={size}
-      height={size}
-      viewBox="0 0 8 8"
-      shapeRendering="crispEdges"
+      className="flex shrink-0 items-center justify-center rounded-full font-semibold"
+      style={{
+        width: props.size,
+        height: props.size,
+        backgroundColor: tint,
+        color: main,
+        fontSize: Math.round(props.size * 0.44),
+      }}
     >
-      <rect x="3" y="0" width="2" height="1" fill={main} />
-      <rect x="1" y="1" width="6" height="3" fill={tint} />
-      <rect x="2" y="2" width="1" height="1" fill={INK} />
-      <rect x="5" y="2" width="1" height="1" fill={INK} />
-      <rect x="2" y="4" width="4" height="3" fill={main} />
-      <rect x="1" y="5" width="1" height="1" fill={main} />
-      <rect x="6" y="5" width="1" height="1" fill={main} />
-      <rect x="2" y="7" width="1" height="1" fill={INK} />
-      <rect x="5" y="7" width="1" height="1" fill={INK} />
-    </svg>
+      {initial ?? <UserRoundIcon style={{ width: props.size * 0.5, height: props.size * 0.5 }} />}
+    </span>
   );
 }

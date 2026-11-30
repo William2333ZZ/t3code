@@ -666,6 +666,34 @@
     "./pull-request-references": {
       "types": "./src/pullRequestReferences.ts",
       "default": "./src/pullRequestReferences.ts"
+    },
+    "./supersteward/customerDocs": {
+      "types": "./src/supersteward/customerDocs.ts",
+      "default": "./src/supersteward/customerDocs.ts"
+    },
+    "./supersteward/customerProjects": {
+      "types": "./src/supersteward/customerProjects.ts",
+      "default": "./src/supersteward/customerProjects.ts"
+    },
+    "./supersteward/documentLinks": {
+      "types": "./src/supersteward/documentLinks.ts",
+      "default": "./src/supersteward/documentLinks.ts"
+    },
+    "./supersteward/secretRequest": {
+      "types": "./src/supersteward/secretRequest.ts",
+      "default": "./src/supersteward/secretRequest.ts"
+    },
+    "./supersteward/teamNotice": {
+      "types": "./src/supersteward/teamNotice.ts",
+      "default": "./src/supersteward/teamNotice.ts"
+    },
+    "./supersteward/teamOverview": {
+      "types": "./src/supersteward/teamOverview.ts",
+      "default": "./src/supersteward/teamOverview.ts"
+    },
+    "./supersteward/teamProjects": {
+      "types": "./src/supersteward/teamProjects.ts",
+      "default": "./src/supersteward/teamProjects.ts"
     }
   },
   "scripts": {

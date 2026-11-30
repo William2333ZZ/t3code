@@ -274,6 +274,19 @@ function buildConnectingSplashDataUrl(shouldUseDarkColors: boolean): string {
   return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
 }
 
+/** The developer window the renderer opens next to SuperSteward (see the web's developerWindow.ts). */
+export function isDeveloperWindowUrl(input: {
+  readonly applicationUrl: string;
+  readonly navigationUrl: string;
+}): boolean {
+  if (!isSameOriginRendererNavigation(input)) return false;
+  try {
+    return new URL(input.navigationUrl).searchParams.get("window") === "developer";
+  } catch {
+    return false;
+  }
+}
+
 export function isSameOriginRendererNavigation(input: {
   readonly applicationUrl: string;
   readonly navigationUrl: string;
@@ -784,13 +797,13 @@ export const make = Effect.gen(function* () {
       void runPromise(previewManager.prepareWebview(contents));
     });
 
-    window.webContents.setWindowOpenHandler(({ url }) => {
+    const openExternalOnly = ({ url }: { readonly url: string }) => {
       if (Option.isSome(ElectronShell.parseSafeExternalUrl(url))) {
         void runPromise(electronShell.openExternal(url));
       }
-      return { action: "deny" };
-    });
-    window.webContents.on("will-navigate", (event, url) => {
+      return { action: "deny" } as const;
+    };
+    const keepRendererOnOrigin = (event: Electron.Event, url: string) => {
       if (
         isSameOriginRendererNavigation({
           applicationUrl,
@@ -804,7 +817,54 @@ export const make = Effect.gen(function* () {
       if (Option.isSome(ElectronShell.parseSafeExternalUrl(url))) {
         void runPromise(electronShell.openExternal(url));
       }
+    };
+
+    // SuperSteward opens the developer UI in a window of its own; there is at most one.
+    let developerWindow: Electron.BrowserWindow | undefined;
+    window.webContents.setWindowOpenHandler(({ url }) => {
+      if (!isDeveloperWindowUrl({ applicationUrl, navigationUrl: url })) {
+        return openExternalOnly({ url });
+      }
+      if (developerWindow !== undefined && !developerWindow.isDestroyed()) {
+        void runPromise(electronWindow.reveal(developerWindow));
+        return { action: "deny" };
+      }
+      return {
+        action: "allow",
+        outlivesOpener: false,
+        overrideBrowserWindowOptions: {
+          width: DesktopAppSettings.DEFAULT_MAIN_WINDOW_SIZE.width,
+          height: DesktopAppSettings.DEFAULT_MAIN_WINDOW_SIZE.height,
+          minWidth: DesktopAppSettings.MIN_MAIN_WINDOW_SIZE.width,
+          minHeight: DesktopAppSettings.MIN_MAIN_WINDOW_SIZE.height,
+          autoHideMenuBar: true,
+          backgroundColor: getInitialWindowBackgroundColor(shouldUseDarkColors),
+          ...iconOption,
+          title: environment.displayName,
+          ...getWindowTitleBarOptions(shouldUseDarkColors, environment.platform),
+          webPreferences: {
+            preload: environment.preloadPath,
+            contextIsolation: true,
+            nodeIntegration: false,
+            sandbox: true,
+            // The in-app browser belongs to the main window's preview manager.
+            webviewTag: false,
+          },
+        },
+      };
     });
+    window.webContents.on("did-create-window", (child, details) => {
+      if (!isDeveloperWindowUrl({ applicationUrl, navigationUrl: details.url })) return;
+      developerWindow = child;
+      void runPromise(electronWindow.setDeveloper(child));
+      installContextMenu(child, child.webContents);
+      child.webContents.setWindowOpenHandler(openExternalOnly);
+      child.webContents.on("will-navigate", keepRendererOnOrigin);
+      child.once("closed", () => {
+        if (developerWindow === child) developerWindow = undefined;
+      });
+    });
+    window.webContents.on("will-navigate", keepRendererOnOrigin);
 
     const quitShortcutHandler = makeQuitShortcutHandler({
       platform: environment.platform,

@@ -3,8 +3,10 @@ import { T, useMessages } from "gt-react";
 
 import { cn } from "../lib/utils";
 import { useThreadDiscoveredPorts } from "../portDiscoveryState";
-import { customerHue } from "./CustomerAvatar";
-import { customerStatusLine, type CustomerProject } from "./customerProjects.logic";
+import { useEnvironment } from "../state/environments";
+import { customerStatusLine } from "./customerProjects.logic";
+import { ProjectCover } from "./ProjectCover";
+import type { FaceProject } from "@t3tools/client-runtime/supersteward/teamProjects";
 import { useNowMs } from "./useFaceData";
 
 const STATUS_TONE = {
@@ -24,19 +26,21 @@ export function CustomerProjectCard({
   showOwner = false,
   attention = null,
 }: {
-  project: CustomerProject;
+  project: FaceProject;
   showOwner?: boolean;
   attention?: "urgent" | "waiting" | null;
 }) {
   const messages = useMessages();
   const now = useNowMs();
-  // There is no page thumbnail to show; the banner is decoration in the project's own colour.
-  const [main, tint] = customerHue(project.projectRef.projectId);
-  const hasPreview =
-    useThreadDiscoveredPorts({
-      environmentId: project.latestThread.environmentId,
-      threadId: project.latestThread.id,
-    }).length > 0;
+  // A page the front desk's own workstation serves is not the team's work, so it is no trial version.
+  const desk =
+    useEnvironment(project.latestThread.environmentId)?.serverConfig?.environment.employee?.role ===
+    "desk";
+  const ports = useThreadDiscoveredPorts({
+    environmentId: project.latestThread.environmentId,
+    threadId: project.latestThread.id,
+  });
+  const hasPreview = !desk && ports.length > 0;
   return (
     <Link
       to="/c/$environmentId/$projectId"
@@ -44,14 +48,8 @@ export function CustomerProjectCard({
       className="overflow-hidden rounded-2xl bg-card shadow-(--customer-shadow-line) transition-shadow hover:shadow-(--customer-shadow-card)"
       data-testid="customer-project-card"
     >
-      <div
-        aria-hidden="true"
-        className="relative flex h-21 flex-col gap-1.5 p-3.5"
-        style={{ backgroundColor: `color-mix(in srgb, ${tint} 45%, #fff)` }}
-      >
-        <span className="h-2.5 w-3/5 rounded-full" style={{ backgroundColor: main }} />
-        <span className="h-2 w-[90%] rounded-full" style={{ backgroundColor: tint }} />
-        <span className="h-2 w-3/4 rounded-full" style={{ backgroundColor: tint }} />
+      <div className="relative">
+        <ProjectCover project={project} team={project.team} />
         {attention !== null ? (
           <span
             className={cn(

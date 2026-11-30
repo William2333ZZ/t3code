@@ -1,0 +1,122 @@
+import type { EnvironmentId } from "@t3tools/contracts";
+
+import type { CustomerProject } from "./customerProjects.ts";
+import type { OpsProject } from "./teamOverview.ts";
+
+/** The team's record of a project, as the operators' overview names it. */
+export interface TeamProject {
+  /** The repository's name: the folder it is cloned into on every workstation. */
+  readonly name: string;
+  readonly id: string | null;
+  readonly title: string | null;
+  /** The published site, while it is serving. */
+  readonly address: string | null;
+  /** When the version being served went up: a page showing the site loads it again when it changes. */
+  readonly publishedAt: string | null;
+}
+
+/** A project as both faces list it: one card per piece of work, however many employees touch it. */
+export interface FaceProject extends CustomerProject {
+  readonly team: TeamProject | null;
+  /** Every listed project behind this card, the card's own first. */
+  readonly members: ReadonlyArray<CustomerProject>;
+}
+
+export interface EnvironmentPart {
+  /** `desk`, `worker`, `reviewer`, or none for a machine with no employee. */
+  readonly role: string | null;
+}
+
+function teamProjectOf(project: OpsProject): TeamProject {
+  const environment = project.environment;
+  return {
+    name: project.name,
+    id: project.id ?? null,
+    title: project.title ?? null,
+    address: environment?.serving && environment.address ? environment.address : null,
+    publishedAt: environment?.published_at ?? null,
+  };
+}
+
+/**
+ * One card per piece of work. A conversation with the front desk that asked for a project (the
+ * service records which one) and the folders of that project on each employee's workstation are
+ * the same work: they become one card, opened on the desk's conversation and named as the team
+ * names the project. A customer is not shown what only the employees' workstations hold.
+ */
+export function joinTeamProjects(input: {
+  readonly projects: ReadonlyArray<CustomerProject>;
+  readonly environments: ReadonlyMap<EnvironmentId, EnvironmentPart>;
+  readonly teamProjects: ReadonlyArray<OpsProject>;
+  readonly customer: boolean;
+}): ReadonlyArray<FaceProject> {
+  const byThread = new Map<string, OpsProject>();
+  const byName = new Map<string, OpsProject>();
+  for (const project of input.teamProjects) {
+    byName.set(project.name, project);
+    for (const thread of project.desk_threads ?? []) byThread.set(thread, project);
+  }
+  const groups = new Map<
+    string,
+    { team: OpsProject | null; members: { project: CustomerProject; rank: number }[] }
+  >();
+  for (const project of input.projects) {
+    const role = input.environments.get(project.projectRef.environmentId)?.role ?? null;
+    const linked = byThread.get(project.latestThread.id);
+    const named = role !== null ? byName.get(project.title) : undefined;
+    const team = linked ?? named ?? null;
+    // The desk's conversation opens the card; then the desk's own folder; then any other.
+    const rank = linked !== undefined ? 0 : role === "desk" ? 1 : 2;
+    const key =
+      team !== null
+        ? `team\0${team.name}`
+        : `own\0${project.projectRef.environmentId}\0${project.projectRef.projectId}`;
+    const group = groups.get(key) ?? { team, members: [] };
+    group.members.push({ project, rank });
+    groups.set(key, group);
+  }
+  const cards: FaceProject[] = [];
+  for (const { team, members } of groups.values()) {
+    const ordered = members
+      .sort(
+        (left, right) =>
+          left.rank - right.rank || right.project.updatedAt.localeCompare(left.project.updatedAt),
+      )
+      .map((member) => member.project);
+    const lead = ordered[0]!;
+    if (input.customer && team === null) {
+      // A customer's own conversations stay; work that only an employee's workstation holds does not.
+      const role = input.environments.get(lead.projectRef.environmentId)?.role ?? null;
+      if (role !== null && role !== "desk") continue;
+    }
+    if (
+      input.customer &&
+      team !== null &&
+      !ordered.some((member) => isDeskOrOwn(member, input.environments))
+    ) {
+      continue;
+    }
+    const updatedAt = ordered.reduce(
+      (latest, member) => (member.updatedAt > latest ? member.updatedAt : latest),
+      lead.updatedAt,
+    );
+    cards.push({
+      ...lead,
+      title: team !== null ? (team.title ?? team.name) : lead.title,
+      // Someone on the team at work on it means the work is under way, whatever the desk is doing.
+      status: ordered.some((member) => member.status === "working") ? "working" : lead.status,
+      updatedAt,
+      team: team === null ? null : teamProjectOf(team),
+      members: ordered,
+    });
+  }
+  return cards.sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+}
+
+function isDeskOrOwn(
+  project: CustomerProject,
+  environments: ReadonlyMap<EnvironmentId, EnvironmentPart>,
+): boolean {
+  const role = environments.get(project.projectRef.environmentId)?.role ?? null;
+  return role === null || role === "desk";
+}

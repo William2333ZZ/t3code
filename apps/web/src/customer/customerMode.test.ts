@@ -26,25 +26,25 @@ function memoryStorage(initial: Record<string, string> = {}) {
 
 describe("resolveUiMode", () => {
   it.each([
-    { identity: machine, override: null, dev: false, mode: "operator" },
-    { identity: manager, override: null, dev: false, mode: "operator" },
-    { identity: member, override: null, dev: false, mode: "customer" },
-    { identity: member, override: null, dev: true, mode: "customer" },
-    { identity: machine, override: "simple", dev: false, mode: "customer" },
-    { identity: manager, override: "simple", dev: false, mode: "customer" },
-    { identity: member, override: "simple", dev: true, mode: "customer" },
-    { identity: machine, override: "full", dev: false, mode: "full" },
-    { identity: manager, override: "full", dev: false, mode: "full" },
-    { identity: member, override: "full", dev: false, mode: "customer" },
-    { identity: member, override: "full", dev: true, mode: "full" },
-    { identity: machine, override: "ops", dev: false, mode: "operator" },
-    { identity: manager, override: "ops", dev: false, mode: "operator" },
-    { identity: member, override: "ops", dev: false, mode: "customer" },
-    { identity: member, override: "ops", dev: true, mode: "operator" },
+    { identity: machine, override: null, developerWindow: false, dev: false, mode: "customer" },
+    { identity: manager, override: null, developerWindow: false, dev: false, mode: "customer" },
+    { identity: member, override: null, developerWindow: false, dev: false, mode: "customer" },
+    { identity: member, override: null, developerWindow: false, dev: true, mode: "customer" },
+    { identity: machine, override: "simple", developerWindow: false, dev: false, mode: "customer" },
+    { identity: manager, override: "simple", developerWindow: false, dev: false, mode: "customer" },
+    { identity: member, override: "simple", developerWindow: false, dev: true, mode: "customer" },
+    { identity: machine, override: null, developerWindow: true, dev: false, mode: "full" },
+    { identity: manager, override: "simple", developerWindow: true, dev: false, mode: "full" },
+    { identity: member, override: null, developerWindow: true, dev: false, mode: "customer" },
+    { identity: member, override: null, developerWindow: true, dev: true, mode: "full" },
+    { identity: machine, override: "ops", developerWindow: false, dev: false, mode: "operator" },
+    { identity: manager, override: "ops", developerWindow: false, dev: false, mode: "operator" },
+    { identity: member, override: "ops", developerWindow: false, dev: false, mode: "customer" },
+    { identity: member, override: "ops", developerWindow: false, dev: true, mode: "operator" },
   ] as const)(
-    "identity=$identity.person manager=$identity.manager override=$override dev=$dev is $mode",
-    ({ identity, override, dev, mode }) => {
-      expect(resolveUiMode({ identity, override, dev })).toBe(mode);
+    "identity=$identity.person manager=$identity.manager override=$override developerWindow=$developerWindow dev=$dev is $mode",
+    ({ identity, override, developerWindow, dev, mode }) => {
+      expect(resolveUiMode({ identity, override, developerWindow, dev })).toBe(mode);
     },
   );
 });
@@ -54,7 +54,7 @@ describe("readUiModeOverride", () => {
     const storage = memoryStorage();
     expect(readUiModeOverride({ ui: "simple" }, storage)).toBe("simple");
     expect(readUiModeOverride({}, storage)).toBe("simple");
-    expect(readUiModeOverride({ ui: "full" }, storage)).toBe("full");
+    expect(readUiModeOverride({ ui: "full" }, storage)).toBeNull();
     expect(readUiModeOverride({ ui: "ops" }, storage)).toBe("ops");
     expect(readUiModeOverride({}, storage)).toBe("ops");
     expect(readUiModeOverride({ ui: "auto" }, storage)).toBeNull();
@@ -119,11 +119,12 @@ describe("customerRedirectTarget", () => {
 describe("resolveUiNavigation", () => {
   const base = {
     storage: null,
+    developerWindow: false,
     dev: false,
     readThreadProjectId: () => null,
   };
 
-  it("keeps a member inside the customer UI", () => {
+  it("keeps a member inside the customer UI, even in a developer window", () => {
     expect(
       resolveUiNavigation({ ...base, identity: member, pathname: "/settings", search: {} }),
     ).toEqual({ mode: "customer", redirect: { to: "/c" } });
@@ -131,38 +132,47 @@ describe("resolveUiNavigation", () => {
       mode: "customer",
       redirect: null,
     });
-  });
-
-  it("does not let a member's ?ui=full out of it in a production build", () => {
     expect(
-      resolveUiNavigation({ ...base, identity: member, pathname: "/", search: { ui: "full" } }),
+      resolveUiNavigation({
+        ...base,
+        identity: member,
+        developerWindow: true,
+        pathname: "/",
+        search: {},
+      }),
     ).toEqual({ mode: "customer", redirect: { to: "/c" } });
   });
 
-  it("keeps a manager in the operator face, and takes them out of /c only when asked", () => {
-    expect(resolveUiNavigation({ ...base, identity: manager, pathname: "/", search: {} })).toEqual({
-      mode: "operator",
-      redirect: { to: "/c" },
-    });
-    expect(resolveUiNavigation({ ...base, identity: manager, pathname: "/c", search: {} })).toEqual(
-      { mode: "operator", redirect: null },
-    );
+  it("keeps SuperSteward's window in SuperSteward, whatever ?ui= says", () => {
+    for (const identity of [manager, machine]) {
+      expect(resolveUiNavigation({ ...base, identity, pathname: "/", search: {} })).toEqual({
+        mode: "customer",
+        redirect: { to: "/c" },
+      });
+      expect(
+        resolveUiNavigation({ ...base, identity, pathname: "/issues", search: { ui: "full" } }),
+      ).toEqual({ mode: "customer", redirect: { to: "/c" } });
+      expect(resolveUiNavigation({ ...base, identity, pathname: "/c", search: {} })).toEqual({
+        mode: "customer",
+        redirect: null,
+      });
+    }
+  });
+
+  it("keeps a developer window out of SuperSteward's pages", () => {
+    const developer = { ...base, developerWindow: true };
     expect(
-      resolveUiNavigation({ ...base, identity: manager, pathname: "/c", search: { ui: "full" } }),
+      resolveUiNavigation({ ...developer, identity: machine, pathname: "/", search: {} }),
+    ).toEqual({
+      mode: "full",
+      redirect: null,
+    });
+    expect(
+      resolveUiNavigation({ ...developer, identity: manager, pathname: "/c/team", search: {} }),
     ).toEqual({ mode: "full", redirect: { to: "/" } });
   });
 
-  it("opens the environment's own session on the operator face unless it asks for the full UI", () => {
-    expect(resolveUiNavigation({ ...base, identity: machine, pathname: "/", search: {} })).toEqual({
-      mode: "operator",
-      redirect: { to: "/c" },
-    });
-    expect(
-      resolveUiNavigation({ ...base, identity: machine, pathname: "/", search: { ui: "full" } }),
-    ).toEqual({ mode: "full", redirect: null });
-  });
-
-  it("shows anyone the customer UI on ?ui=simple, and remembers it", () => {
+  it("shows anyone the customer face on ?ui=simple, and remembers it", () => {
     const storage = memoryStorage();
     expect(
       resolveUiNavigation({
@@ -195,7 +205,7 @@ describe("resolveUiFace", () => {
   it("shows the face the stored override and the identity choose", () => {
     expect(
       resolveUiFace({ identity: manager, search: {}, storage: memoryStorage(), dev: false }),
-    ).toBe("operator");
+    ).toBe("customer");
     const simple = memoryStorage({ "supersteward:ui-mode": "simple" });
     expect(resolveUiFace({ identity: manager, search: {}, storage: simple, dev: false })).toBe(
       "customer",
@@ -206,8 +216,11 @@ describe("resolveUiFace", () => {
     );
     expect(
       resolveUiFace({ identity: machine, search: {}, storage: memoryStorage(), dev: false }),
-    ).toBe("operator");
-    // The full UI asked to show a /c page gets the customer face, as before.
+    ).toBe("customer");
+    expect(resolveUiFace({ identity: machine, search: {}, storage: ops, dev: false })).toBe(
+      "operator",
+    );
+    // An override stored by an older version that could leave SuperSteward is ignored.
     const full = memoryStorage({ "supersteward:ui-mode": "full" });
     expect(resolveUiFace({ identity: machine, search: {}, storage: full, dev: false })).toBe(
       "customer",

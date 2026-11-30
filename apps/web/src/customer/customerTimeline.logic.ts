@@ -3,9 +3,19 @@ import { deriveThreadTurnSubagents } from "@t3tools/client-runtime/state/thread-
 import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts";
 
 import type { MessagesTimelineRow } from "../components/chat/MessagesTimeline.logic";
+import type { ChatAttachment } from "../types";
+import { teamNoticeText } from "@t3tools/client-runtime/supersteward/teamNotice";
+
+const NO_ATTACHMENTS: ReadonlyArray<ChatAttachment> = [];
 
 export type CustomerRow =
-  | { readonly kind: "user"; readonly id: string; readonly text: string; readonly queued: boolean }
+  | {
+      readonly kind: "user";
+      readonly id: string;
+      readonly text: string;
+      readonly queued: boolean;
+      readonly attachments: ReadonlyArray<ChatAttachment>;
+    }
   | {
       readonly kind: "assistant";
       readonly id: string;
@@ -15,6 +25,8 @@ export type CustomerRow =
       readonly itemId: string | undefined;
     }
   | { readonly kind: "summary"; readonly id: string; readonly label: string }
+  /** What the team's service said into the conversation, such as that the work went live. */
+  | { readonly kind: "notice"; readonly id: string; readonly text: string }
   | { readonly kind: "working"; readonly id: string };
 
 /**
@@ -29,12 +41,16 @@ export function toCustomerRows(rows: ReadonlyArray<MessagesTimelineRow>): Custom
     switch (row.kind) {
       case "message": {
         const { message } = row;
-        if (message.role === "user") {
+        const notice = message.role === "user" ? teamNoticeText(message.text) : null;
+        if (notice !== null) {
+          result.push({ kind: "notice", id: row.id, text: notice });
+        } else if (message.role === "user") {
           result.push({
             kind: "user",
             id: row.id,
             text: message.text,
             queued: message.inputIntent === "queued_turn",
+            attachments: message.attachments ?? NO_ATTACHMENTS,
           });
         } else if (message.role === "assistant" && (message.streaming || message.text !== "")) {
           result.push({

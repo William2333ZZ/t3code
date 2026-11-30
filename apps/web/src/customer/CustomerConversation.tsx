@@ -7,6 +7,7 @@ import { observeResize } from "../lib/observeResize";
 import { useAssistantMessageText } from "../state/entities";
 import { blockNonWebLinks } from "./customerLinks";
 import { CustomerWorkingLine } from "./CustomerProgressCard";
+import { MessageAttachments } from "./MessageAttachments";
 import type { CustomerRow } from "./customerTimeline.logic";
 
 const STICK_TO_END_PX = 48;
@@ -14,6 +15,7 @@ const STICK_TO_END_PX = 48;
 function AssistantRow(props: {
   threadRef: ScopedThreadRef;
   row: Extract<CustomerRow, { kind: "assistant" }>;
+  onDocument: (path: string) => void;
 }) {
   // A streaming reply's row holds still while its text grows; the text comes from its own atom.
   const liveText = useAssistantMessageText(
@@ -23,8 +25,13 @@ function AssistantRow(props: {
   const text = liveText ?? props.row.text;
   if (text === "") return null;
   return (
-    <div onClickCapture={blockNonWebLinks}>
-      <ChatMarkdown text={text} cwd={undefined} isStreaming={props.row.streaming} />
+    <div onClickCapture={(event) => blockNonWebLinks(event, props.onDocument)}>
+      <ChatMarkdown
+        appearance="light"
+        text={text}
+        cwd={undefined}
+        isStreaming={props.row.streaming}
+      />
     </div>
   );
 }
@@ -36,6 +43,8 @@ export function CustomerConversation(props: {
   /** False when a progress card already says the team is working. */
   showWorkingLine: boolean;
   workStartedAt: string | null;
+  /** Opens a document the assistant linked to. */
+  onDocument: (path: string) => void;
   children: ReactNode;
 }) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -72,16 +81,40 @@ export function CustomerConversation(props: {
                   key={row.id}
                   className="flex max-w-[320px] flex-col gap-1 self-end rounded-xl rounded-br-sm bg-primary px-3.5 py-2.5 whitespace-pre-wrap text-primary-foreground"
                 >
+                  {row.attachments.length > 0 ? (
+                    <MessageAttachments
+                      environmentId={props.threadRef.environmentId}
+                      attachments={row.attachments}
+                    />
+                  ) : null}
                   {row.queued ? (
                     <span className="self-start rounded-md bg-white/15 px-2 text-xs">
                       <T>Waiting in line</T>
                     </span>
                   ) : null}
-                  <span className="wrap-anywhere">{row.text}</span>
+                  {row.text === "" ? null : <span className="wrap-anywhere">{row.text}</span>}
                 </div>
               );
             case "assistant":
-              return <AssistantRow key={row.id} threadRef={props.threadRef} row={row} />;
+              return (
+                <AssistantRow
+                  key={row.id}
+                  threadRef={props.threadRef}
+                  row={row}
+                  onDocument={props.onDocument}
+                />
+              );
+            case "notice":
+              return (
+                <div
+                  key={row.id}
+                  className="flex items-center gap-2 self-center rounded-full bg-success/12 px-3.5 py-1 text-(length:--customer-note) text-success-foreground"
+                  data-testid="team-notice"
+                >
+                  <span className="size-1.5 shrink-0 rounded-full bg-success" />
+                  <span className="min-w-0 wrap-anywhere">{row.text}</span>
+                </div>
+              );
             case "summary":
               return (
                 <div key={row.id} className="text-(length:--customer-note) text-muted-foreground">

@@ -11,6 +11,7 @@ import { memo } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 
 import { useAtomValue } from "@effect/atom-react";
+import { returnToSuperSteward } from "../../customer/developerWindow";
 import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
 import { shortcutLabelForCommand } from "../../keybindings";
 import {
@@ -263,7 +264,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   };
   const handleSuperStewardClick = () => {
     closeMobileSidebar();
-    void navigate({ to: "/c", search: { ui: "ops" } });
+    returnToSuperSteward();
   };
 
   const handleUsageClick = () => {

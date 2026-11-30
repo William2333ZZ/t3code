@@ -1,24 +1,19 @@
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
-import { isListedThreadLineage, type ScopedProjectRef } from "@t3tools/contracts";
+import {
+  deriveCustomerProjects as deriveProjects,
+  type CustomerProject,
+  type CustomerProjectStatus,
+} from "@t3tools/client-runtime/supersteward/customerProjects";
 import { msg } from "gt-react";
 
 import { resolveSidebarThreadStatus } from "../components/Sidebar.logic";
 import { m, type MessageResolver } from "../i18n/messages";
 import { formatRelativeTimeLabel } from "../timestampFormat";
 
-export type CustomerProjectStatus = "working" | "needs-answer" | "blocked" | "failed" | "idle";
-
-export interface CustomerProject {
-  readonly projectRef: ScopedProjectRef;
-  readonly title: string;
-  readonly latestThread: EnvironmentThreadShell;
-  readonly status: CustomerProjectStatus;
-  readonly updatedAt: string;
-}
+export type { CustomerProject, CustomerProjectStatus };
 
 export function customerStatus(thread: EnvironmentThreadShell): CustomerProjectStatus {
   switch (resolveSidebarThreadStatus(thread)) {
@@ -41,39 +36,12 @@ export function customerStatus(thread: EnvironmentThreadShell): CustomerProjectS
   }
 }
 
-/**
- * The projects a customer owns work in, newest first. Project records are not kept apart per
- * person but threads are, so a project counts only when the session can see a thread in it.
- * Its conversation is the latest listed thread: no subagent, side chat or workflow step.
- */
+/** The projects a customer owns work in, newest first, each with its status as the sidebar reads it. */
 export function deriveCustomerProjects(
   projects: ReadonlyArray<EnvironmentProject>,
   threads: ReadonlyArray<EnvironmentThreadShell>,
 ): ReadonlyArray<CustomerProject> {
-  const latestByProject = new Map<string, EnvironmentThreadShell>();
-  for (const thread of threads) {
-    if (thread.archivedAt !== null || !isListedThreadLineage(thread.lineage)) continue;
-    const key = `${thread.environmentId}\0${thread.projectId}`;
-    const current = latestByProject.get(key);
-    if (current === undefined || thread.updatedAt > current.updatedAt) {
-      latestByProject.set(key, thread);
-    }
-  }
-  return projects
-    .flatMap((project): CustomerProject[] => {
-      const latestThread = latestByProject.get(`${project.environmentId}\0${project.id}`);
-      if (latestThread === undefined || project.archivedAt != null) return [];
-      return [
-        {
-          projectRef: scopeProjectRef(project.environmentId, project.id),
-          title: project.title,
-          latestThread,
-          status: customerStatus(latestThread),
-          updatedAt: latestThread.updatedAt,
-        },
-      ];
-    })
-    .toSorted((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+  return deriveProjects(projects, threads, customerStatus);
 }
 
 /** One plain line on where a project stands, from its thread's state alone. */

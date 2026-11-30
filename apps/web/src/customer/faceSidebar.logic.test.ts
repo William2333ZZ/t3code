@@ -1,23 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { docTitle, hasDocsFolder, projectDocFiles, projectDocFolders } from "./customerDocs.logic";
 import {
-  activeSidebarItem,
-  projectOfPath,
-  sidebarCollapsed,
-  sidebarItems,
-} from "./faceSidebar.logic";
-
-describe("sidebarItems", () => {
-  it.each([
-    ["customer", false, ["home", "projects", "team"]],
-    ["customer", true, ["home", "projects", "team", "docs"]],
-    ["operator", false, ["home", "attention", "projects", "team"]],
-    ["operator", true, ["home", "attention", "projects", "team", "docs"]],
-  ] as const)("%s with file access %s", (face, canReadFiles, items) => {
-    expect(sidebarItems(face, { canReadFiles })).toEqual(items);
-  });
-});
+  customerDocPaths,
+  docTitle,
+  hasDocsFolder,
+  projectDocFiles,
+  projectDocFolders,
+} from "@t3tools/client-runtime/supersteward/customerDocs";
+import { activeSidebarItem, projectOfPath, sidebarCollapsed } from "./faceSidebar.logic";
 
 describe("sidebar location", () => {
   it.each([
@@ -25,8 +15,6 @@ describe("sidebar location", () => {
     ["/c/attention", "attention", null],
     ["/c/projects", "projects", null],
     ["/c/team", "team", null],
-    ["/c/docs", "docs", null],
-    ["/c/docs/env-1/p%201", "docs", { environmentId: "env-1", projectId: "p 1" }],
     ["/c/env-1/project-1", null, { environmentId: "env-1", projectId: "project-1" }],
     ["/settings", null, null],
   ] as const)("%s", (pathname, item, project) => {
@@ -45,7 +33,7 @@ describe("sidebar location", () => {
 });
 
 describe("projectDocFiles", () => {
-  it("lists Markdown under docs/, a README first", () => {
+  it("lists Markdown and pictures under docs/, a README first", () => {
     expect(
       projectDocFiles([
         { path: "docs/zeta.md", kind: "file" },
@@ -54,9 +42,10 @@ describe("projectDocFiles", () => {
         { path: "docs/README.md", kind: "file" },
         { path: "docs/logo.png", kind: "file" },
         { path: "README.md", kind: "file" },
+        { path: "docs/notes.txt", kind: "file" },
         { path: "src/docs/x.md", kind: "file" },
       ]),
-    ).toEqual(["docs/README.md", "docs/guide/setup.markdown", "docs/zeta.md"]);
+    ).toEqual(["docs/README.md", "docs/guide/setup.markdown", "docs/logo.png", "docs/zeta.md"]);
     expect(
       projectDocFolders([
         { path: "docs/guide", kind: "directory" },
@@ -71,5 +60,21 @@ describe("projectDocFiles", () => {
     expect(hasDocsFolder([{ path: "src", kind: "directory" }])).toBe(false);
     expect(hasDocsFolder([{ path: "docs", kind: "file" }])).toBe(false);
     expect(hasDocsFolder([{ path: "docs", kind: "directory" }])).toBe(true);
+  });
+});
+
+describe("customerDocPaths", () => {
+  it("keeps what was asked and how the product stands", () => {
+    expect(
+      customerDocPaths([
+        "docs/README.md",
+        "docs/上线.md",
+        "docs/决定.md",
+        "docs/设计/产品现状.md",
+        "docs/需求/001-新年倒计时.md",
+        "docs/需求/README.md",
+        "docs/需求/_模板.md",
+      ]),
+    ).toEqual(["docs/设计/产品现状.md", "docs/需求/001-新年倒计时.md"]);
   });
 });

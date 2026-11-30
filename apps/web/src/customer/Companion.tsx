@@ -13,7 +13,7 @@ import { CustomerAvatar } from "./CustomerAvatar";
 /**
  * An employee's companion acting out `animation`, drawn from the spritesheet the employee
  * profile links. Without one, or while it loads, or when it fails or is not a Petdex sheet, the
- * pixel robot stands in.
+ * employee's initial stands in.
  */
 export function Companion(props: {
   employee: EnvironmentEmployee | undefined;
@@ -50,7 +50,7 @@ export function Companion(props: {
             onError={() => setLoaded({ url, fits: false })}
           />
         ) : null}
-        <CustomerAvatar seed={props.seed} size={props.size} />
+        <CustomerAvatar seed={props.seed} size={props.size} label={props.employee?.name} />
       </>
     );
   }

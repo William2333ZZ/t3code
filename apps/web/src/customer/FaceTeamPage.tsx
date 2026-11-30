@@ -12,7 +12,7 @@ import {
 import { usePrimaryEmployee } from "./CustomerHome";
 import { useCustomerFace } from "./customerFace";
 import { OpsTeamPage } from "./OpsPanels";
-import { useOpsOverview } from "./opsSource";
+import { useTeamOverview } from "./teamSource";
 import { useFaceProjects } from "./useFaceData";
 
 const SHOWN_STATES: ReadonlyArray<EmployeeWorkState> = [
@@ -35,19 +35,17 @@ function useStateLabels(): Record<EmployeeWorkState, string> {
 }
 
 /**
- * Who does the work. An environment names at most one employee, so that is the team; an
- * operator also sees the people paired with the machine and how many projects each has.
+ * Who does the work: the whole team when the team's service answers, else the one employee this
+ * environment names. An operator also sees which projects each is on.
  */
 export function FaceTeamPage() {
   const operator = useCustomerFace().face === "operator";
-  const ops = useOpsOverview();
-  if (operator && (ops.status === "ready" || ops.status === "lost") && ops.overview !== null) {
+  const ops = useTeamOverview();
+  if ((ops.status === "ready" || ops.status === "lost") && ops.overview !== null) {
     return (
       <main className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-12 pt-10 pb-8">
-        <h1 className="text-2xl font-bold">
-          <T>Team</T>
-        </h1>
-        <OpsTeamPage base={ops.base} overview={ops.overview} />
+        <h1 className="text-2xl font-bold">{operator ? <T>Team</T> : <T>My team</T>}</h1>
+        <OpsTeamPage base={ops.base} overview={ops.overview} showProjects={operator} />
       </main>
     );
   }
