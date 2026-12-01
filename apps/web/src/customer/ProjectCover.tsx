@@ -187,8 +187,8 @@ function FolderOrWork({ project, team }: { project: CustomerProject; team: TeamP
 }
 
 /**
- * The top of a project's card: the live site when there is one, else the page its folder holds,
- * else what the team is doing with it.
+ * The top of a project's card: the live site when there is one, else what the team is doing with
+ * it; only a project the team does not hold shows the page its folder holds.
  */
 export function ProjectCover(props: { project: CustomerProject; team: TeamProject | null }) {
   return props.team?.address ? (
@@ -203,6 +203,9 @@ export function ProjectCover(props: { project: CustomerProject; team: TeamProjec
         </Badge>
       }
     />
+  ) : props.team !== null ? (
+    // A team project's folder is its source on a workstation: its index.html is the build's entry, not a page.
+    <WorkCover project={props.project} team={props.team} />
   ) : (
     <FolderOrWork project={props.project} team={props.team} />
   );
