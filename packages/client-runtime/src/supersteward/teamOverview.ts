@@ -15,6 +15,14 @@ export interface OpsOverview {
   readonly tasks: ReadonlyArray<OpsTask>;
   readonly projects: ReadonlyArray<OpsProject>;
   readonly attention: ReadonlyArray<OpsAttention>;
+  /** What happened lately, newest first; a customer's overview has none. */
+  readonly events?: ReadonlyArray<OpsEvent>;
+}
+
+export interface OpsEvent {
+  readonly at: string | null;
+  readonly kind: string;
+  readonly text: string;
 }
 
 export type OpsEmployeeState =

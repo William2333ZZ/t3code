@@ -2762,3 +2762,58 @@ code {
     animation: none;
   }
 }
+
+/* The team's office is a drawing with its own colours; these style what the app lays over it. */
+[data-customer-ui] .team-office .office-zone {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  cursor: pointer;
+  outline: none;
+  transition:
+    fill 0.15s,
+    stroke 0.15s;
+}
+[data-customer-ui] .team-office .office-zone:hover,
+[data-customer-ui] .team-office .office-zone:focus-visible {
+  fill: rgb(79 107 255 / 7%);
+  stroke: rgb(79 107 255 / 45%);
+}
+[data-customer-ui] .team-office .office-zone[aria-pressed="true"] {
+  fill: rgb(79 107 255 / 10%);
+  stroke: #4f6bff;
+}
+[data-customer-ui] .team-office .office-flag {
+  stroke: #4a4652;
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+}
+[data-customer-ui] .team-office .office-flag[data-n="0"] {
+  fill: #f08a4b;
+}
+[data-customer-ui] .team-office .office-flag[data-n="1"] {
+  fill: #4f6bff;
+}
+[data-customer-ui] .team-office .office-flag[data-n="2"] {
+  fill: #22a06b;
+}
+[data-customer-ui] .team-office .office-flag[data-n="3"] {
+  fill: #8a6be0;
+}
+[data-customer-ui] .team-office .office-flag[data-n="4"] {
+  fill: #f0a020;
+}
+[data-customer-ui] .team-office .office-person .office-lift {
+  transition: transform 0.15s ease-out;
+}
+[data-customer-ui] .team-office .office-person:hover .office-lift,
+[data-customer-ui] .team-office .office-person:focus-visible .office-lift,
+[data-customer-ui] .team-office .office-person[aria-pressed="true"] .office-lift {
+  transform: translateY(-5px);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-customer-ui] .team-office .office-person .office-lift {
+    transition: none;
+  }
+}

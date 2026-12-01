@@ -11,7 +11,9 @@ import {
 } from "./companion.logic";
 import { usePrimaryEmployee } from "./CustomerHome";
 import { useCustomerFace } from "./customerFace";
-import { OpsTeamPage } from "./OpsPanels";
+import { cardOwner } from "./projectsByPerson.logic";
+import { TeamPeople } from "./TeamPeople";
+import { TeamTown } from "./TeamTown";
 import { useTeamOverview } from "./teamSource";
 import { useFaceProjects } from "./useFaceData";
 
@@ -41,11 +43,18 @@ function useStateLabels(): Record<EmployeeWorkState, string> {
 export function FaceTeamPage() {
   const operator = useCustomerFace().face === "operator";
   const ops = useTeamOverview();
+  const { projects } = useFaceProjects();
+  const projectsByPerson = new Map<string, number>();
+  for (const project of projects) {
+    const owner = cardOwner(project);
+    if (owner !== null) projectsByPerson.set(owner, (projectsByPerson.get(owner) ?? 0) + 1);
+  }
   if ((ops.status === "ready" || ops.status === "lost") && ops.overview !== null) {
     return (
       <main className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-12 pt-10 pb-8">
         <h1 className="text-2xl font-bold">{operator ? <T>Team</T> : <T>My team</T>}</h1>
-        <OpsTeamPage base={ops.base} overview={ops.overview} showProjects={operator} />
+        <TeamTown base={ops.base} overview={ops.overview} operator={operator} />
+        {operator ? <TeamPeople projectsByPerson={projectsByPerson} /> : null}
       </main>
     );
   }

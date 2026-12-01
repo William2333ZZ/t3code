@@ -55,14 +55,13 @@ export function OpsConnectCard(props: { lost?: boolean }) {
   const connect = async () => {
     setBusy(true);
     setFailed(false);
-    try {
-      await connectOps(link);
-      setLink("");
-    } catch {
-      setFailed(true);
-    } finally {
-      setBusy(false);
-    }
+    const connected = await connectOps(link).then(
+      () => true,
+      () => false,
+    );
+    setBusy(false);
+    if (connected) setLink("");
+    else setFailed(true);
   };
   return (
     <Panel className="flex flex-col gap-3 p-5">
@@ -269,7 +268,7 @@ function OpsProjectCard(props: { overview: OpsOverview; project: OpsProject }) {
   );
 }
 
-export function OpsProjectGrid(props: { overview: OpsOverview; limit?: number }) {
+function OpsProjectGrid(props: { overview: OpsOverview; limit?: number }) {
   const shown = projectsByStatus(props.overview).slice(0, props.limit);
   if (shown.length === 0) {
     return (
@@ -348,37 +347,6 @@ function OpsTeamPanel(props: { base: string; overview: OpsOverview }) {
         <TeamRow key={employee.id} base={props.base} employee={employee} />
       ))}
     </Panel>
-  );
-}
-
-/** The team page from the service: everyone, their companion acting out what they do. */
-/** The whole team. A customer is shown what each is up to, not which of the team's projects it is on. */
-export function OpsTeamPage(props: { base: string; overview: OpsOverview; showProjects: boolean }) {
-  const roleLabel = useRoleLabel();
-  const stateLabel = useEmployeeStateLabel();
-  return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3.5">
-      {props.overview.employees.map((employee) => (
-        <Panel
-          key={employee.id}
-          className="flex flex-col items-center gap-2 px-5 pt-5 pb-4 text-center"
-        >
-          <div className="flex h-28 items-end">
-            <OpsCompanion base={props.base} employee={employee} size={96} />
-          </div>
-          <div>
-            <div className="text-base font-semibold">{employee.name}</div>
-            <div className="text-xs text-muted-foreground">{roleLabel(employee.role)}</div>
-          </div>
-          <div className="text-(length:--customer-note)">
-            {employee.doing ?? stateLabel(employee.state)}
-          </div>
-          {props.showProjects && employee.projects.length > 0 ? (
-            <div className="text-xs text-muted-foreground">{employee.projects.join("、")}</div>
-          ) : null}
-        </Panel>
-      ))}
-    </div>
   );
 }
 

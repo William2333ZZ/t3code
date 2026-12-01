@@ -1,3 +1,4 @@
+import * as Schema from "effect/Schema";
 import { useSyncExternalStore } from "react";
 
 import { parseOpsLink, type OpsOverview } from "./opsOverview.logic";
@@ -123,4 +124,86 @@ export function disconnectOps(): void {
 /** An address the service gave relative to itself, such as a companion sheet's. */
 export function opsAddress(base: string, path: string | null | undefined): string | undefined {
   return path ? new URL(path, base).href : undefined;
+}
+
+/** One person on the team, as the service's roster and the workstations say. */
+export interface OpsPerson {
+  readonly person: string;
+  readonly name: string;
+  readonly role: "member" | "viewer" | "manager" | string;
+  /** Each employee they work with, and whether a device of theirs is connected to it; "not checked" when asleep. */
+  readonly works_with: ReadonlyArray<{
+    readonly employee: string;
+    readonly paired: boolean | string;
+  }>;
+}
+
+/** An invitation to send one person: it works once, until it runs out. */
+export interface OpsInvitation {
+  readonly person: string;
+  readonly send_this: string;
+  readonly valid_minutes: number;
+}
+
+/** Why the service refused, in its own words, or `signed-out` when the console session ran out. */
+export class OpsPeopleError extends Schema.TaggedError<OpsPeopleError>()("OpsPeopleError", {
+  reason: Schema.String,
+}) {}
+
+async function askPeople<Answer>(path: string, body?: Record<string, string>): Promise<Answer> {
+  const asked = source;
+  if (asked === null) throw new OpsPeopleError({ reason: "signed-out" });
+  const response = await fetch(`${asked.base}/ops/people${path}`, {
+    method: body === undefined ? "GET" : "POST",
+    headers: {
+      Authorization: `Bearer ${asked.token}`,
+      Accept: "application/json",
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    cache: "no-store",
+  });
+  const answer: unknown = await response.json().catch(() => null);
+  if (response.status === 401) {
+    if (source === asked)
+      publish({ status: "lost", base: asked.base, overview: overviewOf(state) });
+    throw new OpsPeopleError({ reason: "signed-out" });
+  }
+  if (!response.ok) {
+    const said =
+      typeof answer === "object" && answer !== null && "error" in answer
+        ? String(answer.error)
+        : String(response.status);
+    throw new OpsPeopleError({ reason: said });
+  }
+  return answer as Answer;
+}
+
+function overviewOf(current: OpsState): OpsOverview | null {
+  return current.status === "ready" || current.status === "lost" ? current.overview : null;
+}
+
+/** Everyone on the team. Asks the workstations that are awake who has connected, so it takes a moment. */
+export async function listOpsPeople(): Promise<ReadonlyArray<OpsPerson>> {
+  const answer = await askPeople<{ people: ReadonlyArray<OpsPerson> }>("");
+  return answer.people;
+}
+
+/** Put someone on the team and make their invitation. */
+export function addOpsPerson(input: {
+  person: string;
+  name: string;
+  role: "member" | "manager";
+}): Promise<OpsInvitation> {
+  return askPeople("/add", input);
+}
+
+/** A new invitation for someone already on the team; the earlier one still works until it runs out. */
+export function inviteOpsPerson(person: string): Promise<OpsInvitation> {
+  return askPeople("/invite", { person });
+}
+
+/** Take someone off the team: their devices are signed out and their links stop working. */
+export function removeOpsPerson(person: string): Promise<{ person: string; removed: true }> {
+  return askPeople("/remove", { person });
 }
