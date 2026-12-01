@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { townPlace, townSpots, walkMs, walkPath } from "./teamTown.logic";
+import { doingOf, townPlace, townSpots, walkMs, walkPath } from "./teamTown.logic";
 
 describe("townPlace", () => {
   it("sends each employee where their work is, and anyone whose workstation is off to sleep", () => {
@@ -51,5 +51,45 @@ describe("walkPath", () => {
       walkPath({ at: [0, 0], aisle: [0, 30] }, { at: [0, 60], aisle: [0, 30] }).stops,
     ).toHaveLength(3);
     expect([walkMs(10), walkMs(400), walkMs(5000)]).toEqual([900, 2800, 6000]);
+  });
+});
+
+describe("doingOf", () => {
+  const task = (over: Record<string, unknown>) =>
+    ({
+      id: "t",
+      title: "报价单",
+      project: "p",
+      customer: null,
+      summary: null,
+      live: false,
+      at: {},
+      ...over,
+    }) as never;
+  it("says what someone is doing with which request, the one being written first", () => {
+    const tasks = [
+      task({
+        title: "等验的",
+        state: "verifying",
+        worker: "Nova",
+        reviewer: "Argus",
+        with: "reviewer",
+        round: 2,
+      }),
+      task({ title: "在写的", state: "working", worker: "Nova" }),
+      task({
+        title: "打回的",
+        state: "verifying",
+        worker: "Vega",
+        reviewer: "Argus",
+        with: "author",
+        round: 3,
+      }),
+      task({ title: "上线了", state: "merged", worker: "Nova", live: true }),
+    ];
+    expect(doingOf(tasks, "Nova")).toEqual({ kind: "making", title: "在写的", round: null });
+    expect(doingOf(tasks, "Vega")).toEqual({ kind: "fixing", title: "打回的", round: 3 });
+    expect(doingOf(tasks, "Argus")).toEqual({ kind: "checking", title: "等验的", round: 2 });
+    expect(doingOf(tasks, "Iris")).toBeNull();
   });
 });

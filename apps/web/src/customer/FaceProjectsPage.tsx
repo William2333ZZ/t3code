@@ -1,4 +1,5 @@
 import { mostUrgentByProject } from "./attention.logic";
+import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 
 import { useAllEnvironmentShellsBootstrapped } from "../state/entities";
@@ -36,7 +37,20 @@ export function FaceProjectsPage() {
   );
   return (
     <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-12 pt-10 pb-8">
-      <h1 className="text-2xl font-bold">{operator ? <T>All projects</T> : <T>My projects</T>}</h1>
+      <div className="flex items-center gap-3">
+        <h1 className="flex-1 text-2xl font-bold">
+          {operator ? <T>All projects</T> : <T>My projects</T>}
+        </h1>
+        {operator ? (
+          <Link
+            to="/c/team"
+            hash="people"
+            className="rounded-lg bg-primary px-3.5 py-1.5 font-medium text-primary-foreground"
+          >
+            <T>Add a person</T>
+          </Link>
+        ) : null}
+      </div>
       {projects.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-muted-foreground">
           {ready ? <T>No projects yet.</T> : <T>Loading projects…</T>}

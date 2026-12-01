@@ -117,7 +117,8 @@ function resolveAppVariant(value: string | undefined): AppVariant {
 }
 
 const variant = VARIANT_CONFIG[APP_VARIANT];
-// SuperSteward's own Expo account and project, set in the repo .env after `eas init`.
+// SuperSteward's own Expo account and project: from the repo .env on this machine, and from the
+// build profile's env (eas.json) in a cloud build, which has no .env.
 const easProjectId = repoEnv.SUPERSTEWARD_EAS_PROJECT_ID?.trim() || undefined;
 const easOwner = repoEnv.SUPERSTEWARD_EXPO_OWNER?.trim() || undefined;
 const iosBundleIdentifier = isIosPersonalTeamBuild
@@ -234,7 +235,7 @@ const sharingPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
 
 const config: ExpoConfig = {
   name: variant.appName,
-  slug: "t3-code",
+  slug: "supersteward",
   platforms: ["ios", "android"],
   scheme: [...variant.scheme],
   version: repoEnv.T3CODE_MOBILE_VERSION ?? "2.3.0",

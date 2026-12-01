@@ -8,6 +8,8 @@
     "development": {
       "corepack": true,
       "env": {
+        "SUPERSTEWARD_EAS_PROJECT_ID": "31659349-87c0-4bbf-88cb-6d2f081fa280",
+        "SUPERSTEWARD_EXPO_OWNER": "shixin001s-team",
         "APP_VARIANT": "development",
         "NODE_OPTIONS": "--max-old-space-size=4096"
       },
@@ -28,6 +30,8 @@
     "preview": {
       "corepack": true,
       "env": {
+        "SUPERSTEWARD_EAS_PROJECT_ID": "31659349-87c0-4bbf-88cb-6d2f081fa280",
+        "SUPERSTEWARD_EXPO_OWNER": "shixin001s-team",
         "APP_VARIANT": "preview",
         "NODE_OPTIONS": "--max-old-space-size=4096"
       },
@@ -41,6 +45,8 @@
     "preview:dev": {
       "corepack": true,
       "env": {
+        "SUPERSTEWARD_EAS_PROJECT_ID": "31659349-87c0-4bbf-88cb-6d2f081fa280",
+        "SUPERSTEWARD_EXPO_OWNER": "shixin001s-team",
         "APP_VARIANT": "preview",
         "MOBILE_VERSION_POLICY": "fingerprint",
         "NODE_OPTIONS": "--max-old-space-size=4096"
@@ -59,12 +65,15 @@
     "testflight": {
       "extends": "production",
       "env": {
-        "T3CODE_MOBILE_VERSION": "3.0.0"
+        "T3CODE_MOBILE_VERSION": "1.0.0",
+        "MOBILE_VERSION_POLICY": "appVersion"
       }
     },
     "production": {
       "corepack": true,
       "env": {
+        "SUPERSTEWARD_EAS_PROJECT_ID": "31659349-87c0-4bbf-88cb-6d2f081fa280",
+        "SUPERSTEWARD_EXPO_OWNER": "shixin001s-team",
         "APP_VARIANT": "production",
         "NODE_OPTIONS": "--max-old-space-size=4096",
         "SOURCEMAP_FILE": "/tmp/t3code-ios-main.jsbundle.map",

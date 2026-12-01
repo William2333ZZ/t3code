@@ -132,14 +132,15 @@ function AttentionGrid(props: { items: ReadonlyArray<AttentionItem>; nowMs: numb
 /** The operator's first screen: from the connected service when there is one, else from this app's threads. */
 export function OperatorHome() {
   const ops = useOpsOverview();
-  return ops.status === "ready" || ops.status === "lost" ? (
+  // Signed out with nothing to show from before, the home is what this app knows, with a way back in.
+  return (ops.status === "ready" || ops.status === "lost") && ops.overview !== null ? (
     <OpsHome state={ops} />
   ) : (
-    <LocalOperatorHome />
+    <LocalOperatorHome lost={ops.status === "lost"} />
   );
 }
 
-function LocalOperatorHome() {
+function LocalOperatorHome(props: { lost: boolean }) {
   const gt = useGT();
   const messages = useMessages();
   const ready = useAllEnvironmentShellsBootstrapped();
@@ -151,7 +152,7 @@ function LocalOperatorHome() {
 
   return (
     <main className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-12 pt-10 pb-8">
-      <OpsConnectCard />
+      <OpsConnectCard lost={props.lost} />
       <div className="flex items-center gap-4">
         <HomeCrew size={52} />
         <div>
