@@ -202,6 +202,33 @@ export const readPairingAppLink = (value: string): string | null => {
   return url.searchParams.get(PAIRING_APP_LINK_PARAM)?.trim() || null;
 };
 
+/**
+ * The address of a SuperSteward invitation page (`http://host/join/<code>`), which is what a person
+ * is sent. The page lists the app links that join them; asked for JSON, it gives them as data.
+ */
+export const readInvitationPageUrl = (value: string): string | null => {
+  const url = parseUrl(value.trim());
+  if (!url || (url.protocol !== "http:" && url.protocol !== "https:")) return null;
+  if (!/^\/join\/[A-Za-z0-9_-]{8,128}$/.test(url.pathname)) return null;
+  return `${url.origin}${url.pathname}`;
+};
+
+/** The app links an invitation page answered with, in the order it gave them; empty when it gave none. */
+export const invitationAppLinks = (answer: unknown): ReadonlyArray<string> => {
+  if (typeof answer !== "object" || answer === null || !("links" in answer)) return [];
+  const { links } = answer;
+  if (!Array.isArray(links)) return [];
+  return links.flatMap((entry: unknown) =>
+    typeof entry === "object" &&
+    entry !== null &&
+    "link" in entry &&
+    typeof entry.link === "string" &&
+    readPairingAppLink(entry.link) !== null
+      ? [entry.link]
+      : [],
+  );
+};
+
 export const resolveRemotePairingTarget = (input: {
   readonly pairingUrl?: string;
   readonly host?: string;

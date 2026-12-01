@@ -93,4 +93,36 @@ describe("joinTeamProjects", () => {
     expect(card.title).toBe("aibox-site");
     expect(cards.map((entry) => entry.title)).toContain("1.首页，产品理念");
   });
+
+  it("keeps a card for each conversation the desk put into one project", () => {
+    const game = {
+      name: "fps-game",
+      id: "p-48c738",
+      title: "小型第一人称枪战游戏",
+      desk_threads: ["thread-game", "thread-hud"],
+    } as unknown as OpsProject;
+    const cards = joinTeamProjects({
+      projects: [
+        project(iris, "hud", "设计枪战游戏对局界面", "2026-12-01T08:40:00Z"),
+        project(iris, "game", "做一个枪战游戏", "2026-12-01T08:35:00Z"),
+        project(polaris, "repo", "fps-game", "2026-12-01T08:50:00Z", "working"),
+        project(iris, "other", "活动报名页", "2026-12-01T08:20:00Z"),
+      ],
+      environments: parts,
+      teamProjects: [game],
+      customer: true,
+    });
+    expect(cards.map((card) => [card.projectRef.projectId, card.title, card.status])).toEqual([
+      ["hud", "设计枪战游戏对局界面", "working"],
+      ["game", "小型第一人称枪战游戏", "working"],
+      ["other", "活动报名页", "idle"],
+    ]);
+    // Each opens on its own conversation and still reaches the project's folders behind it.
+    expect(cards[0]!.members.map((member) => member.projectRef.projectId)).toEqual(["hud", "repo"]);
+    expect(cards[1]!.members.map((member) => member.projectRef.projectId)).toEqual([
+      "game",
+      "repo",
+    ]);
+    expect(cards[0]!.team?.name).toBe("fps-game");
+  });
 });
