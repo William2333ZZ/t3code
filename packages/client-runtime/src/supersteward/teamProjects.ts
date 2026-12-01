@@ -39,10 +39,10 @@ function teamProjectOf(project: OpsProject): TeamProject {
 }
 
 /**
- * One card per piece of work. A conversation with the front desk that asked for a project (the
- * service records which one) and the folders of that project on each employee's workstation are
- * the same work: they become one card, opened on the desk's conversation and named as the team
- * names the project. A customer is not shown what only the employees' workstations hold.
+ * One card per conversation, joined with the folders of its project on the employees' workstations
+ * and named as the team names the project. Conversations the desk put into one project each keep a
+ * card, so nobody loses theirs: the first is named for the project, a later one by its own words.
+ * A customer is not shown what only the employees' workstations hold.
  */
 export function joinTeamProjects(input: {
   readonly projects: ReadonlyArray<CustomerProject>;
@@ -76,6 +76,11 @@ export function joinTeamProjects(input: {
     groups.set(key, group);
   }
   const cards: FaceProject[] = [];
+  const shown: {
+    team: OpsProject | null;
+    ordered: CustomerProject[];
+    named: boolean;
+  }[] = [];
   for (const { team, members } of groups.values()) {
     const ordered = members
       .sort(
@@ -83,6 +88,25 @@ export function joinTeamProjects(input: {
           left.rank - right.rank || right.project.updatedAt.localeCompare(left.project.updatedAt),
       )
       .map((member) => member.project);
+    const conversations = members
+      .filter((member) => member.rank === 0)
+      .map((member) => member.project);
+    if (team === null || conversations.length < 2) {
+      shown.push({ team, ordered, named: true });
+      continue;
+    }
+    const folders = ordered.filter((member) => !conversations.includes(member));
+    const linked = team.desk_threads ?? [];
+    const first = conversations.reduce((earliest, conversation) =>
+      linked.indexOf(conversation.latestThread.id) < linked.indexOf(earliest.latestThread.id)
+        ? conversation
+        : earliest,
+    );
+    for (const conversation of conversations) {
+      shown.push({ team, ordered: [conversation, ...folders], named: conversation === first });
+    }
+  }
+  for (const { team, ordered, named } of shown) {
     const lead = ordered[0]!;
     if (input.customer && team === null) {
       // A customer's own conversations stay; work that only an employee's workstation holds does not.
@@ -102,7 +126,7 @@ export function joinTeamProjects(input: {
     );
     cards.push({
       ...lead,
-      title: team !== null ? (team.title ?? team.name) : lead.title,
+      title: team !== null && named ? (team.title ?? team.name) : lead.title,
       // Someone on the team at work on it means the work is under way, whatever the desk is doing.
       status: ordered.some((member) => member.status === "working") ? "working" : lead.status,
       updatedAt,
