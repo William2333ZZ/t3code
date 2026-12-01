@@ -14,16 +14,14 @@ import { useState } from "react";
 import { newMessageId, newThreadId } from "../lib/utils";
 import { resolveProjectDefaultProviderModelSelection } from "../providerInstances";
 import { waitForProject, waitForThreadShell } from "../state/entities";
-import {
-  readEnvironment,
-  readEnvironmentProviders,
-  usePrimaryEnvironmentId,
-} from "../state/environments";
+import { readEnvironment, readEnvironmentProviders } from "../state/environments";
 import { projectEnvironment } from "../state/projects";
 import { threadEnvironment } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { DEFAULT_INTERACTION_MODE } from "../types";
+import { sendableAttachments, type CustomerAttachment } from "./useCustomerAttachments";
+import { useCustomerWorkEnvironmentId } from "./useFrontDesk";
 
 const PROJECT_NAME_MAX_LENGTH = 40;
 
@@ -52,13 +50,16 @@ function readDefaultModelSelection(environmentId: EnvironmentId): ModelSelection
 /** Starts a project from one sentence: a new project, its first thread, and the first turn. */
 export function useCustomerStart() {
   const gt = useGT();
-  const environmentId = usePrimaryEnvironmentId();
+  const environmentId = useCustomerWorkEnvironmentId();
   const createProject = useAtomCommand(projectEnvironment.createNew, { reportFailure: false });
   const startTurn = useOrchestrationCommand(threadEnvironment.startTurn, { reportFailure: false });
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const run = async (prompt: string): Promise<ScopedProjectRef | null> => {
+  const run = async (
+    prompt: string,
+    attachments: ReadonlyArray<CustomerAttachment>,
+  ): Promise<ScopedProjectRef | null> => {
     const failed = gt("That didn't start. Please try again.");
     if (environmentId === null) {
       setError(failed);
@@ -68,6 +69,17 @@ export function useCustomerStart() {
     const modelSelection = readDefaultModelSelection(environmentId);
     if (modelSelection === null) {
       setError(gt("The assistant isn't ready yet. Please ask your administrator."));
+      return null;
+    }
+    // Uploads finish before anything is created, so a failed one leaves no empty project.
+    const threadId = newThreadId();
+    const sendable = await sendableAttachments(
+      environmentId,
+      scopeThreadRef(environmentId, threadId),
+      attachments,
+    ).catch(() => null);
+    if (sendable === null) {
+      setError(gt("A picture or file didn't upload. Please try again."));
       return null;
     }
     const created = await createProject({
@@ -85,14 +97,13 @@ export function useCustomerStart() {
     const runtimeMode =
       (settings ? resolveProjectSettings(settings, project.id, project).settings : null)
         ?.defaultRuntimeMode ?? DEFAULT_RUNTIME_MODE;
-    const threadId = newThreadId();
     const title = deriveThreadTitleSeed({ text: prompt, attachments: [] });
     const createdAt = new Date().toISOString();
     const started = await startTurn({
       environmentId,
       input: {
         threadId,
-        message: { messageId: newMessageId(), role: "user", text: prompt, attachments: [] },
+        message: { messageId: newMessageId(), role: "user", text: prompt, attachments: sendable },
         modelSelection,
         titleSeed: title,
         runtimeMode,
@@ -121,12 +132,15 @@ export function useCustomerStart() {
     return projectRef;
   };
 
-  const start = (prompt: string): Promise<ScopedProjectRef | null> => {
+  const start = (
+    prompt: string,
+    attachments: ReadonlyArray<CustomerAttachment> = [],
+  ): Promise<ScopedProjectRef | null> => {
     const text = prompt.trim();
     if (text.length === 0 || starting) return Promise.resolve(null);
     setStarting(true);
     setError(null);
-    return run(text)
+    return run(text, attachments)
       .catch(() => {
         setError(gt("That didn't start. Please try again."));
         return null;

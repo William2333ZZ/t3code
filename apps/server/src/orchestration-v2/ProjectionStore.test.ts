@@ -9264,6 +9264,68 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
     }),
   );
 
+  it.effect("offers a lately failed turn for an automatic retry, not an old or finished one", () =>
+    Effect.gen(function* () {
+      const store = yield* ProjectionStore.ProjectionStoreV2;
+      const threadId = yield* addRolledBackRecoveryCandidate("retry-shell");
+      const original = (yield* store.getThreadProjection(threadId)).runs[0]!;
+      const now = yield* DateTime.now;
+      yield* store.apply({
+        id: EventId.make("event:retry-shell:error"),
+        type: "turn-item.updated",
+        threadId,
+        occurredAt: now,
+        payload: {
+          id: TurnItemId.make("retry-shell:error"),
+          threadId,
+          runId: original.id,
+          nodeId: original.rootNodeId,
+          providerThreadId: null,
+          providerTurnId: null,
+          nativeItemRef: null,
+          parentItemId: null,
+          ordinal: 2,
+          status: "failed" as const,
+          title: "Provider error",
+          startedAt: now,
+          completedAt: now,
+          updatedAt: now,
+          type: "error" as const,
+          failure: {
+            class: "unknown" as const,
+            message: "The provider could not start this turn.",
+            code: null,
+            retryable: null,
+          },
+        },
+      });
+      const applyRun = (status: typeof original.status) =>
+        store.apply({
+          id: EventId.make(`event:retry-shell:run:${status}`),
+          type: "run.updated",
+          threadId,
+          occurredAt: now,
+          payload: { ...original, status, completedAt: now },
+        });
+      const found = (since: DateTime.Utc) =>
+        store
+          .getProviderRetryCandidates(since)
+          .pipe(Effect.map((rows) => rows.find((row) => row.id === threadId)));
+      yield* applyRun("failed");
+      assert.deepEqual(yield* found(DateTime.subtract(now, { hours: 1 })), {
+        id: threadId,
+        latestRunId: original.id,
+        latestRunCompletedAt: now,
+        latestRunMessageId: original.userMessageId,
+        failureClass: "unknown",
+        retryable: null,
+      });
+      assert.isUndefined(yield* found(DateTime.add(now, { seconds: 1 })));
+      yield* applyRun("completed");
+      assert.isUndefined(yield* found(DateTime.subtract(now, { hours: 1 })));
+    }),
+  );
+
   it.effect("does not freshly arm limit recovery for a subagent of a put-away parent", () =>
     Effect.gen(function* () {
       const store = yield* ProjectionStore.ProjectionStoreV2;

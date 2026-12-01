@@ -22,6 +22,11 @@ import { threadEnvironment } from "../state/threads";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { DEFAULT_INTERACTION_MODE, type ChatMessage } from "../types";
 import { deriveProgressSteps, toCustomerRows } from "./customerTimeline.logic";
+import {
+  optimisticAttachment,
+  sendableAttachments,
+  type CustomerAttachment,
+} from "./useCustomerAttachments";
 
 const NO_TURN_DIFFS: ReadonlyArray<never> = [];
 const NOTHING_EXPANDED: ReadonlySet<RunId> = new Set();
@@ -102,9 +107,12 @@ export function useCustomerThread(threadRef: ScopedThreadRef) {
     setThreadError: (_threadId, message) => setError(message),
   });
 
-  const send = async (text: string): Promise<boolean> => {
+  const send = async (
+    text: string,
+    attachments: ReadonlyArray<CustomerAttachment> = [],
+  ): Promise<boolean> => {
     const messageText = text.trim();
-    if (messageText.length === 0 || projection === null) return false;
+    if ((messageText.length === 0 && attachments.length === 0) || projection === null) return false;
     const plan = planComposerTurn({
       messageText,
       sendQueuesBehindSetup: false,
@@ -128,6 +136,7 @@ export function useCustomerThread(threadRef: ScopedThreadRef) {
       id: messageId,
       role: "user",
       text: messageText,
+      attachments: attachments.map(optimisticAttachment),
       runId: null,
       streaming: false,
       createdAt,
@@ -137,11 +146,20 @@ export function useCustomerThread(threadRef: ScopedThreadRef) {
     setOptimistic([...pendingMessages, message]);
     setSending(true);
     setError(null);
+    const sendable = await sendableAttachments(environmentId, threadRef, attachments).catch(
+      () => null,
+    );
+    if (sendable === null) {
+      setSending(false);
+      setOptimistic((current) => current.filter((entry) => entry.id !== messageId));
+      setError(gt("A picture or file didn't upload. Please try again."));
+      return false;
+    }
     const result = await startTurn({
       environmentId,
       input: {
         threadId,
-        message: { messageId, role: "user", text: messageText, attachments: [] },
+        message: { messageId, role: "user", text: messageText, attachments: sendable },
         runtimeMode: projection.thread.runtimeMode,
         interactionMode: DEFAULT_INTERACTION_MODE,
         dispatchMode: plan.turnDispatchMode,
@@ -164,11 +182,16 @@ export function useCustomerThread(threadRef: ScopedThreadRef) {
     rows: toCustomerRows(timelineRows),
     steps: projection === null ? NO_STEPS : deriveProgressSteps(projection),
     isWorking,
+    // The latest piece of work stopped on an error, and nothing has started since.
+    failed: !isWorking && activityRun?.status === "failed",
     workStartedAt,
     queuedCount: projection === null ? 0 : getUserQueuedThreadRuns(projection).length,
     pendingUserInput: requests.activePendingUserInput,
     answering: requests.activePendingIsResponding,
     hasPendingApproval: requests.pendingApprovals.length > 0,
+    pendingApprovals: requests.pendingApprovals,
+    respondingRequestIds: requests.respondingRequestIds,
+    onRespondToApproval: requests.onRespondToApproval,
     onSelectOption: requests.onSelectActivePendingUserInputOption,
     onChangeCustomAnswer: requests.onChangeActivePendingUserInputCustomAnswer,
     onAdvanceQuestion: requests.onAdvanceActivePendingUserInput,

@@ -37,11 +37,15 @@ describe("toCustomerRows", () => {
         row("proposed-plan"),
         row("context-compaction"),
         said("later", { text: "Add a phone field", inputIntent: "queued_turn" }),
+        said("told", {
+          text: "【团队通知】「报名页」已经上线:https://x/p/p-1/\n\n(给前台:告诉客户)",
+        }),
       ]),
     ).toEqual([
-      { kind: "user", id: "ask", text: "Make a sign-up page", queued: false },
+      { kind: "user", id: "ask", text: "Make a sign-up page", queued: false, attachments: [] },
       { kind: "assistant", id: "answer", text: "On it.", streaming: false, itemId: undefined },
-      { kind: "user", id: "later", text: "Add a phone field", queued: true },
+      { kind: "user", id: "later", text: "Add a phone field", queued: true, attachments: [] },
+      { kind: "notice", id: "told", text: "「报名页」已经上线:https://x/p/p-1/" },
     ]);
   });
 

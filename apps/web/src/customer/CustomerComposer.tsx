@@ -1,42 +1,93 @@
+import type { EnvironmentId } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 
-/** The one place a customer types: plain text, Enter to send. */
+import { AttachButton, CustomerAttachmentStrip, transferFiles } from "./CustomerAttachmentStrip";
+import { useCustomerAttachments, type CustomerAttachment } from "./useCustomerAttachments";
+
+/**
+ * The one place a customer types: text, Enter to send, with pictures and files added by the
+ * paperclip, a paste or a drop.
+ */
 export function CustomerComposer(props: {
-  onSend: (text: string) => Promise<boolean>;
+  environmentId: EnvironmentId;
+  onSend: (text: string, attachments: ReadonlyArray<CustomerAttachment>) => Promise<boolean>;
   working: boolean;
   onStop: () => void;
+  /** An operator writing into a customer's conversation. */
+  asFrontDesk?: boolean;
 }) {
   const gt = useGT();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const canSend = text.trim().length > 0 && !busy;
+  const [dragging, setDragging] = useState(false);
+  const attachments = useCustomerAttachments(props.environmentId);
+  const canSend =
+    (text.trim().length > 0 || attachments.items.length > 0) && !busy && !attachments.preparing;
 
   const submit = () => {
     if (!canSend) return;
     const sent = text;
+    const sentAttachments = attachments.take();
     setBusy(true);
     setText("");
-    void props.onSend(sent).then((ok) => {
+    void props.onSend(sent, sentAttachments).then((ok) => {
       setBusy(false);
-      // A failed send gives the words back, unless the customer has already typed on.
-      if (!ok) setText((current) => (current === "" ? sent : current));
+      if (ok) return;
+      // A failed send gives the words and files back, unless the customer has already typed on.
+      setText((current) => (current === "" ? sent : current));
+      attachments.restore(sentAttachments);
     });
   };
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-xl bg-card py-3.5 pr-3.5 pb-2.5 pl-4.5 shadow-(--customer-shadow-card)">
+    <div
+      className={
+        dragging
+          ? "flex flex-col gap-2.5 rounded-2xl bg-card py-3.5 pr-3.5 pb-2.5 pl-4.5 shadow-(--customer-shadow-card) outline-2 outline-primary outline-dashed"
+          : "flex flex-col gap-2.5 rounded-2xl bg-card py-3.5 pr-3.5 pb-2.5 pl-4.5 shadow-(--customer-shadow-card)"
+      }
+      onDragOver={(event) => {
+        if (!event.dataTransfer.types.includes("Files")) return;
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+      }}
+      onDrop={(event) => {
+        const files = transferFiles(event.dataTransfer);
+        setDragging(false);
+        if (files.length === 0) return;
+        event.preventDefault();
+        void attachments.add(files);
+      }}
+    >
+      {props.asFrontDesk ? (
+        <span className="self-start rounded-xl bg-primary px-2.5 text-(length:--customer-note) text-primary-foreground">
+          <T>Reply as the front desk</T>
+        </span>
+      ) : null}
       <textarea
         value={text}
         rows={1}
         aria-label={gt("Message", { $context: "label of the box where a message is typed" })}
         placeholder={
-          props.working
-            ? gt("Add anything that comes to mind, no need to wait")
-            : gt("Say what's off, or what you'd like added")
+          props.asFrontDesk
+            ? gt("The customer sees this in their conversation")
+            : props.working
+              ? gt("Add anything that comes to mind, no need to wait")
+              : gt("Say what's off, or what you'd like added")
         }
         className="field-sizing-content max-h-40 w-full resize-none bg-transparent outline-none placeholder:text-(--placeholder)"
         onChange={(event) => setText(event.target.value)}
+        onPaste={(event) => {
+          const files = transferFiles(event.clipboardData);
+          if (files.length === 0) return;
+          // Copied text with a picture beside it pastes as text; the picture still attaches.
+          if (event.clipboardData.getData("text/plain") === "") event.preventDefault();
+          void attachments.add(files);
+        }}
         onKeyDown={(event) => {
           // Enter also confirms an input-method candidate; that one is not a send.
           if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
@@ -44,8 +95,24 @@ export function CustomerComposer(props: {
           submit();
         }}
       />
+      <CustomerAttachmentStrip items={attachments.items} onRemove={attachments.remove} />
+      {attachments.error === null ? null : (
+        <div className="text-xs text-error-foreground" role="alert">
+          {attachments.error}
+        </div>
+      )}
       <div className="flex items-center gap-2">
-        <span className="flex-1" />
+        <AttachButton onFiles={(files) => void attachments.add(files)} disabled={busy} />
+        {props.asFrontDesk ? (
+          <span className="min-w-0 flex-1 text-xs text-(--placeholder)">
+            <T>
+              It goes into the conversation like the customer's own messages, and the assistant
+              answers it.
+            </T>
+          </span>
+        ) : (
+          <span className="flex-1" />
+        )}
         {props.working ? (
           <button
             type="button"

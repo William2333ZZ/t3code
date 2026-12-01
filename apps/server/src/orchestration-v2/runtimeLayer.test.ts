@@ -13483,7 +13483,7 @@ it.layer(layerSharedApplicationDataPlaneTest)("shared application data plane", (
 });
 
 it.layer(layerTest)("usage-limit recovery", (it) => {
-  it.effect.each(["interrupted", "usage_limit"] as const)(
+  it.effect.each(["interrupted", "usage_limit", "provider_error", "permission_error"] as const)(
     "manually resumes an %s run ahead of its queued message only once",
     (reason) =>
       Effect.gen(function* () {
@@ -13612,6 +13612,36 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
           scheduledResume = limitRecoveryCommand(armed, true, Date.parse(resetAt));
           assert.isNotNull(scheduledResume);
         }
+        if (reason === "provider_error" || reason === "permission_error") {
+          yield* events.write({
+            events: [
+              {
+                id: EventId.make(`manual-resume:error:${reason}`),
+                type: "turn-item.updated",
+                threadId,
+                occurredAt: now,
+                payload: {
+                  id: TurnItemId.make(`manual-resume:error:${reason}`),
+                  type: "error",
+                  threadId,
+                  runId: source.id,
+                  nodeId: source.rootNodeId,
+                  providerThreadId: null,
+                  providerTurnId: null,
+                  nativeItemRef: null,
+                  parentItemId: null,
+                  ordinal: 2,
+                  status: "failed",
+                  title: "Provider error",
+                  startedAt: now,
+                  completedAt: now,
+                  updatedAt: now,
+                  failure: { class: reason, message: "It failed.", code: null, retryable: null },
+                },
+              },
+            ],
+          });
+        }
         const resume = (suffix: string) => ({
           type: "message.dispatch" as const,
           commandId: CommandId.make(`manual-resume:${suffix}:${reason}`),
@@ -13624,6 +13654,15 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
           createdBy: "user" as const,
           creationSource: "web" as const,
         });
+        // A refused permission fails the same way again, so its turn is not resumed.
+        if (reason === "permission_error") {
+          assert.equal(
+            (yield* orchestrator.dispatch(resume("first")).pipe(Effect.exit))._tag,
+            "Failure",
+          );
+          assert.lengthOf((yield* orchestrator.getThreadProjection(threadId)).runs, 2);
+          return;
+        }
         yield* orchestrator.dispatch(resume("first"));
         const after = yield* orchestrator.getThreadProjection(threadId);
         assert.lengthOf(after.runs, 3);

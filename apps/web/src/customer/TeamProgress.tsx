@@ -1,0 +1,148 @@
+import { T, useGT, useMessages } from "gt-react";
+
+import { CheckIcon, CircleDotIcon, ClockIcon, XIcon } from "lucide-react";
+
+import { cn } from "../lib/utils";
+import { CustomerAvatar } from "./CustomerAvatar";
+import { OpsCompanion } from "./OpsCompanion";
+import type { OpsEmployee, OpsTask } from "./opsOverview.logic";
+import { taskNow, taskSteps, type StepState, type TaskTone } from "./projectBackstage.logic";
+
+const STEP_TONE: Record<StepState, string> = {
+  done: "bg-success",
+  active: "bg-info",
+  pending: "bg-border",
+  failed: "bg-destructive",
+};
+
+export const NOW_TONE: Record<TaskTone, string> = {
+  waiting: "text-muted-foreground",
+  working: "text-info",
+  done: "text-success-foreground",
+  failed: "text-error-foreground",
+};
+
+/** A request's steps as one thin bar, each step its own segment. */
+export function StepBar(props: { task: OpsTask; nowMs: number }) {
+  const messages = useMessages();
+  const steps = taskSteps(props.task, props.nowMs, messages);
+  return (
+    <ol className="grid grid-cols-6 gap-1" aria-hidden="true">
+      {steps.map((step) => (
+        <li key={step.key} className={cn("h-1 rounded-full", STEP_TONE[step.state])} />
+      ))}
+    </ol>
+  );
+}
+
+/** The team member holding a request: their companion when the service draws one. */
+export function TaskHolder(props: {
+  base: string;
+  employee: OpsEmployee | undefined;
+  /** The name of whoever holds it, when someone does. */
+  label?: string | null;
+  tone: TaskTone;
+  seed: string;
+  size: number;
+}) {
+  if (props.employee) {
+    return <OpsCompanion base={props.base} employee={props.employee} size={props.size} />;
+  }
+  if (props.label)
+    return <CustomerAvatar seed={props.seed} size={props.size} label={props.label} />;
+  // Nobody holds it: it is waiting, done or stopped, which a mark says better than a face.
+  const Mark = TONE_MARK[props.tone];
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "flex shrink-0 items-center justify-center rounded-full",
+        TONE_DISC[props.tone],
+      )}
+      style={{ width: props.size, height: props.size }}
+    >
+      <Mark style={{ width: props.size * 0.5, height: props.size * 0.5 }} />
+    </span>
+  );
+}
+
+const TONE_MARK = { waiting: ClockIcon, working: CircleDotIcon, done: CheckIcon, failed: XIcon };
+const TONE_DISC: Record<TaskTone, string> = {
+  waiting: "bg-muted text-muted-foreground",
+  working: "bg-info/15 text-info",
+  done: "bg-success/15 text-success-foreground",
+  failed: "bg-destructive/15 text-error-foreground",
+};
+
+/**
+ * What the team is doing with what was asked in this conversation: each request, who has it,
+ * and how far along it is. Shown beside the conversation so nobody has to turn it over to know.
+ */
+export function TeamProgress(props: {
+  tasks: ReadonlyArray<OpsTask>;
+  employees: ReadonlyArray<OpsEmployee>;
+  base: string;
+  nowMs: number;
+  /** The live site, once the project has one. */
+  address: string | null;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  if (props.tasks.length === 0) return null;
+  const shown = props.tasks.slice(0, 3);
+  const busy = shown.some((task) => taskNow(task, messages).tone === "working");
+  const live = shown.some((task) => task.live);
+  return (
+    <div
+      className="flex flex-col gap-3 rounded-2xl bg-card px-4 py-3.5 shadow-(--customer-shadow-card)"
+      data-testid="team-progress"
+    >
+      <div className="flex items-center gap-2">
+        <span className="flex-1 font-semibold">
+          {busy ? <T>The team is on it</T> : <T>What the team did</T>}
+        </span>
+        {live && props.address ? (
+          <a
+            href={props.address}
+            target="_blank"
+            rel="noreferrer"
+            className="rounded-full bg-success/15 px-3 py-0.5 text-(length:--customer-note) text-success-foreground hover:bg-success/25"
+          >
+            <T>Open the site</T>
+          </a>
+        ) : null}
+      </div>
+      {shown.map((task) => {
+        const now = taskNow(task, messages);
+        const employee =
+          now.who === null ? undefined : props.employees.find((entry) => entry.name === now.who);
+        return (
+          <div key={task.id} className="flex items-center gap-3">
+            <TaskHolder
+              base={props.base}
+              employee={employee}
+              label={now.who}
+              tone={now.tone}
+              seed={now.who ?? task.id}
+              size={34}
+            />
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <div className="truncate font-medium">{task.title}</div>
+              <div className={cn("truncate text-(length:--customer-note)", NOW_TONE[now.tone])}>
+                {now.line}
+              </div>
+              <StepBar task={task} nowMs={props.nowMs} />
+            </div>
+          </div>
+        );
+      })}
+      {props.tasks.length > shown.length ? (
+        <div className="text-(length:--customer-note) text-muted-foreground">
+          {gt("{count, plural, one {# earlier request} other {# earlier requests}}", {
+            count: props.tasks.length - shown.length,
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}

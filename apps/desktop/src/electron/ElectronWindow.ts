@@ -119,6 +119,9 @@ export class ElectronWindow extends Context.Service<
     readonly currentMainOrFirst: Effect.Effect<Option.Option<Electron.BrowserWindow>>;
     readonly focusedMainOrFirst: Effect.Effect<Option.Option<Electron.BrowserWindow>>;
     readonly setMain: (window: Electron.BrowserWindow) => Effect.Effect<void>;
+    /** The developer window the main window opened, trusted like the main one. */
+    readonly developer: Effect.Effect<Option.Option<Electron.BrowserWindow>>;
+    readonly setDeveloper: (window: Electron.BrowserWindow) => Effect.Effect<void>;
     readonly clearMain: (window: Option.Option<Electron.BrowserWindow>) => Effect.Effect<void>;
     readonly prepareReveal: (window: Electron.BrowserWindow) => Effect.Effect<boolean>;
     readonly reveal: (window: Electron.BrowserWindow) => Effect.Effect<void>;
@@ -147,6 +150,7 @@ export const make = Effect.gen(function* () {
   const captureRevealWindows = new Set<number>();
   yield* Effect.addFinalizer(() => Effect.sync(() => windowsForegroundFocus?.close()));
   const mainWindowRef = yield* Ref.make<Option.Option<Electron.BrowserWindow>>(Option.none());
+  const developerWindowRef = yield* Ref.make<Option.Option<Electron.BrowserWindow>>(Option.none());
   const auxiliaryWindows = new WeakSet<Electron.BrowserWindow>();
   const titleBarOverlayWindows = new WeakSet<Electron.BrowserWindow>();
 
@@ -181,6 +185,14 @@ export const make = Effect.gen(function* () {
       return Option.none<Electron.BrowserWindow>();
     }
     return main;
+  });
+
+  const liveDeveloper = Effect.gen(function* () {
+    const developer = yield* Ref.get(developerWindowRef);
+    if (Option.isNone(developer) || (yield* isWindowDestroyed(developer.value))) {
+      return Option.none<Electron.BrowserWindow>();
+    }
+    return developer;
   });
 
   const currentMainOrFirst = Effect.gen(function* () {
@@ -258,6 +270,12 @@ export const make = Effect.gen(function* () {
     focusedMainOrFirst,
     setMain: Effect.fn("ElectronWindow.setMain")(function (window) {
       return Ref.set(mainWindowRef, Option.some(window));
+    }),
+    developer: liveDeveloper,
+    setDeveloper: Effect.fn("ElectronWindow.setDeveloper")(function (window) {
+      // Never taken for the main window when the main one is gone.
+      auxiliaryWindows.add(window);
+      return Ref.set(developerWindowRef, Option.some(window));
     }),
     clearMain: Effect.fn("ElectronWindow.clearMain")(function (window) {
       return Ref.update(mainWindowRef, (current) => {

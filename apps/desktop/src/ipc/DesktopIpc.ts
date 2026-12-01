@@ -184,14 +184,18 @@ export const layer = (ipcMain: DesktopIpcMain) =>
     DesktopIpc,
     Effect.gen(function* () {
       const electronWindow = yield* ElectronWindow.ElectronWindow;
+      const isSender = (
+        window: Option.Option<Electron.BrowserWindow>,
+        event: DesktopIpcInvokeEvent,
+      ) =>
+        Option.isSome(window) &&
+        window.value.webContents.id === event.sender.id &&
+        window.value.webContents.mainFrame === event.senderFrame;
       return make(ipcMain, (event) =>
-        Effect.map(
-          electronWindow.main,
-          (main) =>
-            Option.isSome(main) &&
-            main.value.webContents.id === event.sender.id &&
-            main.value.webContents.mainFrame === event.senderFrame,
-        ),
+        Effect.gen(function* () {
+          if (isSender(yield* electronWindow.main, event)) return true;
+          return isSender(yield* electronWindow.developer, event);
+        }),
       );
     }),
   );

@@ -1,0 +1,137 @@
+/** What a SuperSteward service's operators' overview (`/ops/data`) says; only the fields read here. */
+export interface OpsOverview {
+  readonly generated_at: string;
+  readonly counters: {
+    readonly working: number;
+    readonly employees: number;
+    readonly queued: number;
+    readonly longest_wait_minutes: number | null;
+    readonly merged_today: number;
+    readonly bounced_today: number;
+    readonly attention: number;
+  };
+  readonly employees: ReadonlyArray<OpsEmployee>;
+  readonly queue: ReadonlyArray<OpsQueued>;
+  readonly tasks: ReadonlyArray<OpsTask>;
+  readonly projects: ReadonlyArray<OpsProject>;
+  readonly attention: ReadonlyArray<OpsAttention>;
+  /** What happened lately, newest first; a customer's overview has none. */
+  readonly events?: ReadonlyArray<OpsEvent>;
+}
+
+export interface OpsEvent {
+  readonly at: string | null;
+  readonly kind: string;
+  readonly text: string;
+}
+
+export type OpsEmployeeState =
+  | "making"
+  | "fixing"
+  | "awaiting"
+  | "verifying"
+  | "busy"
+  | "idle"
+  | "paused"
+  | "down"
+  | "unknown";
+
+export interface OpsEmployee {
+  readonly id: string;
+  readonly name: string;
+  readonly role: "worker" | "reviewer" | "desk" | string;
+  readonly companion?: string | null;
+  readonly state: OpsEmployeeState;
+  readonly doing: string | null;
+  readonly projects: ReadonlyArray<string>;
+}
+
+export interface OpsQueued {
+  readonly id: string;
+  readonly title: string;
+  readonly project: string;
+  readonly customer: string | null;
+  readonly waiting_minutes: number | null;
+  readonly place: number;
+}
+
+export interface OpsTask {
+  readonly id: string;
+  readonly title: string;
+  readonly project: string;
+  readonly customer: string | null;
+  readonly state: "queued" | "working" | "verifying" | "merged" | "failed";
+  readonly summary: string | null;
+  readonly worker: string | null;
+  readonly live: boolean;
+  readonly at: Readonly<Record<string, string>>;
+  // Older services leave these out.
+  readonly kind?: "bug" | "feature" | "tweak" | string;
+  readonly reviewer?: string | null;
+  readonly asked_by?: string | null;
+  readonly round?: number | null;
+  /** Where the work is with its reviewer: `reviewer`, or back with its `author`. */
+  readonly with?: string | null;
+  /** The automatic check of its pull request: `passed`, `failed`, `running`, … */
+  readonly check?: string | null;
+  readonly reason?: string | null;
+  readonly pull?: number | null;
+  /** The front desk conversation it was asked for in. */
+  readonly desk_thread?: string | null;
+}
+
+/** One time a project went live. */
+export interface OpsRelease {
+  readonly version: number;
+  readonly commit: string;
+  readonly published_at: string;
+  readonly tasks: ReadonlyArray<string>;
+  readonly serving: boolean;
+  readonly rollback_of?: number | null;
+}
+
+export interface OpsProject {
+  readonly name: string;
+  readonly customers: ReadonlyArray<string>;
+  readonly workers: ReadonlyArray<string>;
+  readonly counts: Readonly<Record<OpsTask["state"], number>>;
+  readonly environment: {
+    readonly address: string | null;
+    readonly state: string | null;
+    readonly serving: boolean;
+    readonly published_at?: string | null;
+  } | null;
+  // Older services leave these out.
+  /** A name that never changes; the published address is made from it. */
+  readonly id?: string;
+  readonly title?: string | null;
+  /** The front desk conversations it was asked for in. */
+  readonly desk_threads?: ReadonlyArray<string>;
+  /** Newest first. */
+  readonly versions?: ReadonlyArray<OpsRelease>;
+  /** Outside systems the project may call, as the customer's desk shows them; never their keys. */
+  readonly connections?: ReadonlyArray<OpsConnection>;
+  readonly documents?: {
+    readonly docs: ReadonlyArray<{
+      readonly path: string;
+      readonly verified_at: string | null;
+      readonly stale: boolean;
+    }>;
+  } | null;
+}
+
+export interface OpsConnection {
+  readonly name: string;
+  readonly host: string;
+  readonly has_key: boolean;
+  /** How the last try with its key went: ok, refused, unreachable, answered, untested, or no_key. */
+  readonly status: string | null;
+}
+
+export interface OpsAttention {
+  readonly title: string | null;
+  readonly project: string;
+  readonly reason: string | null;
+  readonly since: string | null;
+  readonly task: string | null;
+}

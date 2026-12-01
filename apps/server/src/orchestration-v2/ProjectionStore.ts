@@ -39,6 +39,7 @@ import type {
   OrchestrationV2OlderSettledCount,
   OrchestrationV2OlderSettledCursor,
   OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2ProviderFailureClass,
   OrchestrationV2ProviderThread,
   OrchestrationV2ProviderTurn,
   OrchestrationV2Run,
@@ -209,6 +210,17 @@ export type ProjectionLimitRecoveryCandidate = Pick<
   | "limitRecovery"
   | "snoozedUntil"
 >;
+
+/** A thread whose latest run failed for a reason another try may not hit, with what that run was. */
+export interface ProjectionProviderRetryCandidate {
+  readonly id: ThreadId;
+  readonly latestRunId: RunId;
+  readonly latestRunCompletedAt: DateTime.Utc;
+  /** The message that started the failed run: a retry's names the attempt it was. */
+  readonly latestRunMessageId: string;
+  readonly failureClass: OrchestrationV2ProviderFailureClass;
+  readonly retryable: boolean | null;
+}
 
 export type ProjectionThreadPullRequests = Pick<
   OrchestrationV2AppThread,
@@ -680,6 +692,10 @@ export interface ProjectionStoreV2Shape {
   readonly getLimitRecoveryWakeAt: (
     now: DateTime.Utc,
   ) => Effect.Effect<number | null, ProjectionStoreV2Error>;
+  /** Threads whose latest run failed at or after `since` and that nothing else holds. */
+  readonly getProviderRetryCandidates: (
+    since: DateTime.Utc,
+  ) => Effect.Effect<ReadonlyArray<ProjectionProviderRetryCandidate>, ProjectionStoreV2Error>;
   readonly getSettlementCandidates: (
     threadId?: ThreadId,
   ) => Effect.Effect<ReadonlyArray<ProjectionSettlementCandidate>, ProjectionStoreV2Error>;
@@ -5129,6 +5145,90 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
           (value): value is number => value != null,
         );
         return wakes.length === 0 ? null : Math.round(Math.min(...wakes));
+      },
+      Effect.mapError((cause) => new ProjectionStoreSetupError({ cause })),
+    );
+
+    const getProviderRetryCandidates = Effect.fn("ProjectionStore.getProviderRetryCandidates")(
+      function* (since: DateTime.Utc) {
+        const sinceIso = DateTime.formatIso(since);
+        const rows = yield* sql<{
+          readonly thread_id: string;
+          readonly run_id: string;
+          readonly completed_at: string;
+          readonly user_message_id: string | null;
+          readonly failure_payload_json: string;
+        }>`
+          SELECT t.thread_id, r.run_id, r.completed_at,
+            json_extract(r.payload_json, '$.userMessageId') AS user_message_id,
+            item.payload_json AS failure_payload_json
+          FROM orchestration_v2_projection_threads t
+          INNER JOIN orchestration_v2_projection_runs r ON r.run_id = (
+            SELECT latest.run_id FROM orchestration_v2_projection_runs latest
+            WHERE latest.thread_id = t.thread_id
+              AND latest.status <> 'queued'
+              AND NOT (
+                latest.status = 'cancelled'
+                AND json_extract(latest.payload_json, '$.startedAt') IS NULL
+              )
+            -- latestExecutedRun: the run that ended last (runRanAfter).
+            ORDER BY latest.completed_at IS NULL DESC, latest.completed_at DESC,
+              latest.ordinal DESC, latest.run_id DESC
+            LIMIT 1
+          ) AND r.status = 'failed'
+          INNER JOIN orchestration_v2_projection_turn_items item ON item.turn_item_id = (
+            SELECT error.turn_item_id FROM orchestration_v2_projection_turn_items error
+            WHERE error.thread_id = t.thread_id AND error.run_id = r.run_id
+              AND error.type = 'error' AND error.status = 'failed'
+              AND error.node_id IS json_extract(r.payload_json, '$.rootNodeId')
+            ORDER BY error.updated_at DESC, error.ordinal DESC, error.turn_item_id DESC
+            LIMIT 1
+          )
+          WHERE t.deleted_at IS NULL
+            -- Only threads with a run that failed lately, so idle ticks never sort old threads' runs.
+            AND t.thread_id IN (
+              SELECT failed.thread_id FROM orchestration_v2_projection_runs failed
+              WHERE failed.status = 'failed'
+                AND julianday(failed.completed_at) >= julianday(${sinceIso})
+            )
+            AND r.completed_at IS NOT NULL
+            AND julianday(r.completed_at) >= julianday(${sinceIso})
+            AND t.archived_at IS NULL
+            AND json_extract(t.payload_json, '$.settledOverride') IS NOT 'settled'
+            AND json_valid(item.payload_json)
+            -- A subagent of a settled, archived or deleted parent is abandoned work.
+            AND NOT EXISTS (
+              SELECT 1 FROM orchestration_v2_projection_threads parent
+              WHERE json_extract(t.payload_json, '$.lineage.relationshipToParent') = 'subagent'
+                AND parent.thread_id = json_extract(t.payload_json, '$.lineage.parentThreadId')
+                AND (
+                  json_extract(parent.payload_json, '$.settledOverride') = 'settled'
+                  OR json_extract(parent.payload_json, '$.archivedAt') IS NOT NULL
+                  OR parent.deleted_at IS NOT NULL
+                )
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM orchestration_v2_projection_runtime_requests request
+              WHERE request.thread_id = t.thread_id AND request.status = 'pending'
+            )
+          ORDER BY t.thread_id
+        `;
+        const candidates: Array<ProjectionProviderRetryCandidate> = [];
+        for (const row of rows) {
+          const item = yield* decodeTurnItemPayload(row.failure_payload_json);
+          if (item.type !== "error" || item.failure == null || row.user_message_id === null) {
+            continue;
+          }
+          candidates.push({
+            id: ThreadId.make(row.thread_id),
+            latestRunId: RunId.make(row.run_id),
+            latestRunCompletedAt: DateTime.makeUnsafe(row.completed_at),
+            latestRunMessageId: row.user_message_id,
+            failureClass: item.failure.class,
+            retryable: item.failure.retryable,
+          });
+        }
+        return candidates;
       },
       Effect.mapError((cause) => new ProjectionStoreSetupError({ cause })),
     );
@@ -9924,6 +10024,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
       getProviderControlContext: readOnReader(getProviderControlContext),
       getLimitRecoveryCandidates: readOnReader(getLimitRecoveryCandidates),
       getLimitRecoveryWakeAt: readOnReader(getLimitRecoveryWakeAt),
+      getProviderRetryCandidates: readOnReader(getProviderRetryCandidates),
       getRecoveryThreadIds: readOnReader(getRecoveryThreadIds),
       getUnreadableThreadIds: readOnReader(getUnreadableThreadIds),
       getThreadSnapshot: readOnReader(getThreadSnapshot),

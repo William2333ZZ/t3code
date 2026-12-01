@@ -1,0 +1,579 @@
+import { T, useGT } from "gt-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+
+import { observeResize } from "../lib/observeResize";
+import { cn } from "../lib/utils";
+import { OpsCompanion } from "./OpsCompanion";
+import type { OpsEmployee, OpsOverview, OpsTask } from "./opsOverview.logic";
+import { StepBar } from "./TeamProgress";
+import officeUrl from "./office/office.svg";
+import { OFFICE_LAYOUT } from "./office/officeLayout.gen";
+import {
+  heldTasks,
+  recentLaunches,
+  tasksAt,
+  townSpots,
+  walkMs,
+  walkPath,
+  type TownPlace,
+} from "./teamTown.logic";
+import { useNowMs } from "./useFaceData";
+
+/** A companion's width as a share of the drawing's. */
+const COMPANION_SHARE = 0.05;
+const { width: OFFICE_WIDTH, height: OFFICE_HEIGHT } = OFFICE_LAYOUT;
+
+type Spot = TownPlace | "launch";
+type Selection =
+  | { readonly kind: "person"; readonly id: string }
+  | { readonly kind: "place"; readonly place: Spot }
+  | null;
+
+const PLACES: ReadonlyArray<Spot> = ["dorm", "workshop", "review", "desk", "park", "launch"];
+/** The drawing calls the park its lounge. */
+const zoneOf = (place: Spot) => OFFICE_LAYOUT.zones[place === "park" ? "lounge" : place];
+
+interface Standing {
+  readonly at: readonly [number, number];
+  readonly aisle: readonly [number, number];
+}
+
+/** Where someone stands for their turn at a place; past its last spot they share the last one. */
+function standingAt(place: TownPlace, slot: number): Standing {
+  const spots: ReadonlyArray<Standing> = OFFICE_LAYOUT.spots[place];
+  return spots[Math.min(slot, spots.length - 1)]!;
+}
+
+const share = (value: number, of: number) => `${(value / of) * 100}%`;
+
+function usePlaceNames(): Record<Spot, { readonly name: string; readonly about: string }> {
+  const gt = useGT();
+  return {
+    desk: {
+      name: gt("Front desk", { $context: "a room in the team's office" }),
+      about: gt("Requests come in here and wait for a free engineer."),
+    },
+    workshop: {
+      name: gt("Workshop", { $context: "a room in the team's office" }),
+      about: gt("Engineers make and fix things here."),
+    },
+    review: {
+      name: gt("Review room", { $context: "a room in the team's office" }),
+      about: gt("Finished work is checked here before it goes live."),
+    },
+    launch: {
+      name: gt("Launch stage", { $context: "a room in the team's office" }),
+      about: gt("Each flag on the string is a request that went live."),
+    },
+    park: {
+      name: gt("Lounge", { $context: "a room in the team's office" }),
+      about: gt("Whoever is free waits here for the next thing."),
+    },
+    dorm: {
+      name: gt("Sleeping pods", { $context: "a room in the team's office" }),
+      about: gt("Workstations that are switched off rest here. They wake when there is work."),
+    },
+  };
+}
+
+type Tone = "working" | "waiting" | "checking" | "free" | "asleep";
+
+function useStateLine(): (employee: OpsEmployee) => { readonly text: string; readonly tone: Tone } {
+  const gt = useGT();
+  return (employee) => {
+    switch (employee.state) {
+      case "making":
+      case "busy":
+        return {
+          text: gt("Working", { $context: "an employee's state: doing a piece of work" }),
+          tone: "working",
+        };
+      case "fixing":
+        return {
+          text: gt("Fixing", { $context: "an employee's state: fixing what a check found" }),
+          tone: "working",
+        };
+      case "awaiting":
+        return {
+          text: gt("Waiting for the check", { $context: "an employee's state" }),
+          tone: "waiting",
+        };
+      case "verifying":
+        return {
+          text: gt("Checking", { $context: "an employee's state: checking someone's work" }),
+          tone: "checking",
+        };
+      case "paused":
+      case "down":
+      case "unknown":
+        return {
+          text: gt("Asleep", { $context: "an employee whose workstation is not running" }),
+          tone: "asleep",
+        };
+      default:
+        return employee.role === "desk"
+          ? {
+              text: gt("At the desk", { $context: "the front desk employee waiting for requests" }),
+              tone: "free",
+            }
+          : { text: gt("Free"), tone: "free" };
+    }
+  };
+}
+
+const TONE_DOT: Record<Tone, string> = {
+  working: "bg-info",
+  waiting: "bg-warning",
+  checking: "bg-success",
+  free: "bg-muted-foreground/50",
+  asleep: "bg-muted-foreground/30",
+};
+
+function useRoleName(): (role: string) => string {
+  const gt = useGT();
+  return (role) =>
+    role === "reviewer"
+      ? gt("Checks the work")
+      : role === "desk"
+        ? gt("Front desk")
+        : gt("Engineer", { $context: "an employee who writes the software" });
+}
+
+/** One employee in the office: walks the aisle to their spot, then acts out what they do. */
+function Townsperson(props: {
+  base: string;
+  employee: OpsEmployee;
+  standing: Standing;
+  /** Lifts what they say clear of the neighbour's, for every second person at a place. */
+  raised: boolean;
+  size: number;
+  line: string;
+  tone: Tone;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const { standing, tone } = props;
+  const ref = useRef<HTMLButtonElement | null>(null);
+  const from = useRef(standing);
+  const [walking, setWalking] = useState(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a walk is an animation the browser runs on the element when the spot changes
+  useEffect(() => {
+    const element = ref.current;
+    const start = from.current;
+    from.current = standing;
+    if (element === null || start === standing) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const path = walkPath(start, standing);
+    if (path.length === 0) return;
+    setWalking(true);
+    const walk = element.animate(
+      path.stops.map((stop) => ({
+        left: share(stop.at[0], OFFICE_WIDTH),
+        top: share(stop.at[1], OFFICE_HEIGHT),
+        offset: stop.offset,
+      })),
+      { duration: walkMs(path.length), easing: "linear" },
+    );
+    walk.onfinish = () => setWalking(false);
+    walk.oncancel = () => setWalking(false);
+    return () => walk.cancel();
+  }, [standing]);
+  const quiet = tone === "free" || tone === "asleep";
+  return (
+    <button
+      ref={ref}
+      type="button"
+      onClick={props.onSelect}
+      aria-pressed={props.selected}
+      aria-label={`${props.employee.name}: ${props.line}`}
+      className="office-person group absolute flex -translate-x-1/2 -translate-y-full flex-col items-center outline-none"
+      style={{
+        left: share(standing.at[0], OFFICE_WIDTH),
+        top: share(standing.at[1], OFFICE_HEIGHT),
+        // Whoever stands nearer the front is drawn over whoever stands behind.
+        zIndex: Math.round(standing.at[1]),
+      }}
+    >
+      <span
+        className={cn(
+          "office-lift flex max-w-40 items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-2 text-xs shadow-md",
+          props.selected ? "bg-primary text-primary-foreground" : "bg-card text-foreground",
+          // Whoever is resting says so only when asked, so the office reads as who is at work.
+          quiet && !props.selected
+            ? "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+            : null,
+          props.raised ? "mb-6" : "mb-0.5",
+        )}
+      >
+        <span className={cn("size-1.5 shrink-0 rounded-full", TONE_DOT[tone])} />
+        <span className="truncate">{props.line}</span>
+      </span>
+      <span
+        className={cn(
+          "office-lift relative flex",
+          tone === "asleep" ? "opacity-75 saturate-50" : null,
+        )}
+      >
+        <OpsCompanion
+          base={props.base}
+          employee={props.employee}
+          size={props.size}
+          {...(walking ? { animation: "running" as const } : {})}
+        />
+        {tone === "asleep" ? (
+          <span className="absolute -top-2 -right-1 text-xs font-bold text-info italic">z z</span>
+        ) : null}
+      </span>
+      <span aria-hidden="true" className="-mt-1.5 h-1.5 w-1/2 rounded-full bg-black/15 blur-xs" />
+      <span
+        className={cn(
+          "-mt-0.5 rounded-full px-1.5 text-2xs leading-4 font-semibold shadow-sm",
+          props.selected ? "bg-primary text-primary-foreground" : "bg-card/95 text-foreground",
+        )}
+      >
+        {props.employee.name}
+      </span>
+    </button>
+  );
+}
+
+function Card(props: { className?: string; children: ReactNode }) {
+  return (
+    <div className={cn("rounded-2xl bg-card p-4 shadow-(--customer-shadow-line)", props.className)}>
+      {props.children}
+    </div>
+  );
+}
+
+function TaskRow(props: { task: OpsTask; operator: boolean; nowMs: number }) {
+  const { task } = props;
+  return (
+    <li className="flex flex-col gap-1.5 rounded-xl bg-muted/50 px-3 py-2.5">
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <span className="font-medium">{task.title}</span>
+        {props.operator && task.customer ? (
+          <span className="text-xs text-muted-foreground">{task.customer}</span>
+        ) : null}
+      </div>
+      <StepBar task={task} nowMs={props.nowMs} />
+      {task.summary ? (
+        <span className="text-(length:--customer-note) text-muted-foreground">{task.summary}</span>
+      ) : null}
+    </li>
+  );
+}
+
+function Empty(props: { children: ReactNode }) {
+  return (
+    <div className="text-(length:--customer-note) text-muted-foreground">{props.children}</div>
+  );
+}
+
+function PersonChip(props: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={props.onClick}
+      className="flex items-center gap-1.5 rounded-full bg-muted/50 py-1 pr-3 pl-2 hover:bg-muted"
+    >
+      {props.children}
+    </button>
+  );
+}
+
+/**
+ * The team as an office: requests come in at the front desk, engineers work at the workshop's
+ * desks, work is checked in the review room, whoever is free waits in the lounge, and a flag goes
+ * up by the launch pad for each request that went live. Click a person or a room to see what is there.
+ */
+export function TeamTown(props: { base: string; overview: OpsOverview; operator: boolean }) {
+  const gt = useGT();
+  const stateLine = useStateLine();
+  const roleName = useRoleName();
+  const places = usePlaceNames();
+  const nowMs = useNowMs();
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const [width, setWidth] = useState(0);
+  const [selection, setSelection] = useState<Selection>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the companions are sized to the width the page gives the drawing
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (frame === null) return;
+    const fit = () => setWidth(frame.clientWidth);
+    fit();
+    return observeResize(frame, fit);
+  }, []);
+  const { employees, tasks, queue } = props.overview;
+  const events = props.overview.events ?? [];
+  const spots = townSpots(employees);
+  const launches = recentLaunches(tasks, 5);
+  const size = Math.max(30, Math.round(width * COMPANION_SHARE));
+  const busy = employees.filter((employee) => {
+    const tone = stateLine(employee).tone;
+    return tone === "working" || tone === "checking";
+  }).length;
+  const person =
+    selection?.kind === "person"
+      ? (employees.find((employee) => employee.id === selection.id) ?? null)
+      : null;
+  const place = selection?.kind === "place" ? selection.place : null;
+  const pickPerson = (id: string) =>
+    setSelection((current) =>
+      current?.kind === "person" && current.id === id ? null : { kind: "person", id },
+    );
+  const pickPlace = (where: Spot) =>
+    setSelection((current) =>
+      current?.kind === "place" && current.place === where ? null : { kind: "place", place: where },
+    );
+  const held = person === null ? [] : heldTasks(tasks, person.name);
+  const here =
+    place === null ? [] : employees.filter((employee) => spots.get(employee.id)?.place === place);
+  const made = place === "workshop" || place === "review" ? tasksAt(tasks, place) : [];
+
+  return (
+    <section className="flex flex-col gap-3.5">
+      <div
+        ref={frameRef}
+        className="team-office relative w-full overflow-hidden rounded-3xl bg-(--customer-canvas) shadow-(--customer-shadow-line)"
+        style={{ aspectRatio: `${OFFICE_WIDTH} / ${OFFICE_HEIGHT}` }}
+      >
+        <img src={officeUrl} alt="" className="absolute inset-0 size-full" draggable={false} />
+        <svg
+          viewBox={`0 0 ${OFFICE_WIDTH} ${OFFICE_HEIGHT}`}
+          className="absolute inset-0 size-full"
+        >
+          {PLACES.map((where) => (
+            <polygon
+              key={where}
+              role="button"
+              tabIndex={0}
+              aria-pressed={place === where}
+              aria-label={places[where].name}
+              className="office-zone"
+              points={zoneOf(where)
+                .outline.map(([x, y]) => `${x},${y}`)
+                .join(" ")}
+              onClick={() => pickPlace(where)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  pickPlace(where);
+                }
+              }}
+            />
+          ))}
+          {OFFICE_LAYOUT.flags.slice(0, launches.length).map(([x, y], index) => (
+            <path
+              key={`${x}-${y}`}
+              className="office-flag"
+              data-n={index % 5}
+              d={`M${x - 5} ${y} h10 l-5 12 Z`}
+            />
+          ))}
+        </svg>
+        {PLACES.map((where) => (
+          <span
+            key={where}
+            className={cn(
+              "pointer-events-none absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap shadow-sm",
+              place === where ? "bg-primary text-primary-foreground" : "bg-card/90 text-foreground",
+            )}
+            style={{
+              left: share(zoneOf(where).label[0], OFFICE_WIDTH),
+              top: share(zoneOf(where).label[1], OFFICE_HEIGHT),
+            }}
+          >
+            {places[where].name}
+            {where === "desk" && queue.length > 0 ? (
+              <span className="rounded-full bg-warning px-1.5 text-2xs leading-4 text-white">
+                {gt("{count} waiting", { count: queue.length })}
+              </span>
+            ) : null}
+          </span>
+        ))}
+        <div className="pointer-events-none absolute top-3 left-3 flex gap-1.5">
+          <span className="rounded-full bg-card px-2.5 py-1 text-xs font-medium shadow-sm">
+            {gt("{busy} of {all} at work", { busy, all: employees.length })}
+          </span>
+          {launches.length > 0 ? (
+            <span className="rounded-full bg-card px-2.5 py-1 text-xs font-medium shadow-sm">
+              {gt("{count, plural, =1 {1 launch lately} other {{count} launches lately}}", {
+                count: launches.length,
+              })}
+            </span>
+          ) : null}
+        </div>
+        {width > 0
+          ? employees.map((employee) => {
+              const spot = spots.get(employee.id);
+              if (spot === undefined) return null;
+              const line = stateLine(employee);
+              return (
+                <Townsperson
+                  key={employee.id}
+                  base={props.base}
+                  employee={employee}
+                  standing={standingAt(spot.place, spot.slot)}
+                  raised={spot.slot % 2 === 1}
+                  size={size}
+                  line={employee.doing ?? line.text}
+                  tone={line.tone}
+                  selected={person?.id === employee.id}
+                  onSelect={() => pickPerson(employee.id)}
+                />
+              );
+            })
+          : null}
+      </div>
+
+      <div
+        className={cn(
+          "grid gap-3.5",
+          events.length > 0 ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]" : null,
+        )}
+      >
+        <Card className="flex min-h-28 flex-col gap-3">
+          {person !== null ? (
+            <>
+              <div className="flex items-center gap-3">
+                <OpsCompanion base={props.base} employee={person} size={56} />
+                <div className="min-w-0">
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-base font-semibold">{person.name}</span>
+                    <span className="text-xs text-muted-foreground">{roleName(person.role)}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-(length:--customer-note)">
+                    <span
+                      className={cn("size-1.5 rounded-full", TONE_DOT[stateLine(person).tone])}
+                    />
+                    {person.doing ?? stateLine(person).text}
+                  </div>
+                </div>
+              </div>
+              {held.length > 0 ? (
+                <ul className="flex flex-col gap-2">
+                  {held.map((task) => (
+                    <TaskRow key={task.id} task={task} operator={props.operator} nowMs={nowMs} />
+                  ))}
+                </ul>
+              ) : (
+                <Empty>
+                  <T>Nothing in hand right now.</T>
+                </Empty>
+              )}
+              {props.operator && person.projects.length > 0 ? (
+                <div className="text-xs text-muted-foreground">
+                  {gt("Looks after: {projects}", { projects: person.projects.join("、") })}
+                </div>
+              ) : null}
+            </>
+          ) : place !== null ? (
+            <>
+              <div>
+                <div className="text-base font-semibold">{places[place].name}</div>
+                <div className="text-(length:--customer-note) text-muted-foreground">
+                  {places[place].about}
+                </div>
+              </div>
+              {here.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {here.map((employee) => (
+                    <PersonChip key={employee.id} onClick={() => pickPerson(employee.id)}>
+                      <OpsCompanion
+                        base={props.base}
+                        employee={employee}
+                        size={24}
+                        animation="idle"
+                      />
+                      <span className="font-medium">{employee.name}</span>
+                    </PersonChip>
+                  ))}
+                </div>
+              ) : null}
+              {place === "desk" && queue.length > 0 ? (
+                <ul className="flex flex-col gap-1.5">
+                  {queue.map((entry, index) => (
+                    <li
+                      key={entry.id}
+                      className="flex items-baseline gap-2 rounded-xl bg-muted/50 px-3 py-2"
+                    >
+                      <span className="text-xs font-semibold text-muted-foreground">
+                        {index + 1}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate font-medium">{entry.title}</span>
+                      {entry.waiting_minutes !== null ? (
+                        <span className="text-xs text-muted-foreground">
+                          {gt("{minutes} min", { minutes: entry.waiting_minutes })}
+                        </span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : made.length > 0 ? (
+                <ul className="flex flex-col gap-2">
+                  {made.map((task) => (
+                    <TaskRow key={task.id} task={task} operator={props.operator} nowMs={nowMs} />
+                  ))}
+                </ul>
+              ) : place === "launch" && launches.length > 0 ? (
+                <ul className="flex flex-wrap gap-1.5">
+                  {launches.map((task) => (
+                    <li
+                      key={task.id}
+                      className="rounded-full bg-success/10 px-2.5 py-1 text-(length:--customer-note) font-medium text-success-foreground"
+                    >
+                      {task.title}
+                    </li>
+                  ))}
+                </ul>
+              ) : here.length === 0 ? (
+                <Empty>
+                  <T>Nothing here right now.</T>
+                </Empty>
+              ) : null}
+            </>
+          ) : (
+            <div className="flex flex-1 flex-col justify-center gap-2.5">
+              <Empty>
+                <T>Click a person or a room in the office to see what is going on there.</T>
+              </Empty>
+              <div className="flex flex-wrap gap-2">
+                {employees.map((employee) => (
+                  <PersonChip key={employee.id} onClick={() => pickPerson(employee.id)}>
+                    <span
+                      className={cn("size-1.5 rounded-full", TONE_DOT[stateLine(employee).tone])}
+                    />
+                    <span className="font-medium">{employee.name}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {stateLine(employee).text}
+                    </span>
+                  </PersonChip>
+                ))}
+              </div>
+            </div>
+          )}
+        </Card>
+        {events.length > 0 ? (
+          <Card className="flex flex-col gap-2">
+            <div className="text-(length:--customer-note) font-semibold">
+              <T>Lately</T>
+            </div>
+            <ol className="flex flex-col gap-2">
+              {events.slice(0, 6).map((event) => (
+                <li
+                  key={`${event.at}-${event.text}`}
+                  className="flex gap-2.5 text-(length:--customer-note)"
+                >
+                  <span className="w-10 shrink-0 text-xs leading-5 text-muted-foreground tabular-nums">
+                    {event.at ? event.at.slice(11, 16) : ""}
+                  </span>
+                  <span className="min-w-0">{event.text}</span>
+                </li>
+              ))}
+            </ol>
+          </Card>
+        ) : null}
+      </div>
+    </section>
+  );
+}

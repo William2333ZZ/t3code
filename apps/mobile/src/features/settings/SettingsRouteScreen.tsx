@@ -33,6 +33,7 @@ import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilt
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
 import { filterSettingsSections } from "./settings-search";
 import { usePaneRole } from "../../components/ui/Pane";
+import { setMobileFace } from "../customer/customerFace";
 import { useGT, useMessages } from "gt-react-native";
 
 export function SettingsRouteScreen() {
@@ -255,6 +256,17 @@ function useSettingsIndexSections(): SettingsListSection[] {
     page(target, icon, label, { disabled: noServerTargets });
   // The same pages and groups as Settings on web, minus what mobile has no setting for.
   return [
+    {
+      rows: [
+        // The way back to the screens customers use, which this app opens on.
+        {
+          id: "customer-face",
+          icon: "house",
+          label: gt("Back to the customer view"),
+          onPress: () => setMobileFace("customer"),
+        },
+      ],
+    },
     {
       rows: [
         page("SettingsOrganization", "gearshape", gt("General")),
