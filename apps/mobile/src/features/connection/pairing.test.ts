@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   buildPairingUrl,
   extractPairingUrlFromQrPayload,
+  invitationLinks,
   linkedAuthorityOf,
   pairingFormPathForLink,
   parsePairingUrl,
@@ -122,5 +123,40 @@ describe("linkedAuthorityOf", () => {
     ["something that is not a link", "https://gw.test/pair#token=code"],
   ])("reads nothing from %s", (_name, value) => {
     expect(linkedAuthorityOf(value)).toBeNull();
+  });
+});
+
+describe("invitationLinks", () => {
+  const appLink =
+    "supersteward://pair?pairingUrl=https%3A%2F%2Fbox%3A8443%2Fe%2Firis%2F%23token%3Dabc";
+  const page = (status: number, body: unknown) =>
+    (() => Promise.resolve(Response.json(body, { status }))) as unknown as typeof fetch;
+
+  it("reads the app links an invitation page lists", async () => {
+    const asked: Array<string> = [];
+    const ask = ((url: string) => {
+      asked.push(url);
+      return Promise.resolve(Response.json({ links: [{ link: appLink }, { link: "nope" }] }));
+    }) as unknown as typeof fetch;
+    expect(await invitationLinks(" http://box:8080/join/AbCdEfGh12345678 ", ask)).toEqual([
+      appLink,
+    ]);
+    expect(asked).toEqual(["http://box:8080/join/AbCdEfGh12345678"]);
+  });
+
+  it("has none left when the page refuses or cannot be reached", async () => {
+    expect(await invitationLinks("http://box:8080/join/AbCdEfGh12345678", page(404, {}))).toEqual(
+      [],
+    );
+    const down = (() => Promise.reject(new Error("offline"))) as unknown as typeof fetch;
+    expect(await invitationLinks("http://box:8080/join/AbCdEfGh12345678", down)).toEqual([]);
+  });
+
+  it("passes an app link or pairing url through and refuses anything else", async () => {
+    expect(await invitationLinks(appLink, page(200, {}))).toEqual([appLink]);
+    expect(await invitationLinks("https://box:8443/#token=abc", page(200, {}))).toEqual([
+      "https://box:8443/#token=abc",
+    ]);
+    expect(await invitationLinks("hello", page(200, {}))).toBeNull();
   });
 });

@@ -7,6 +7,7 @@ import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { rememberLinkedAuthority } from "../../native/linkedAuthorities";
+import { invitationLinks } from "../connection/pairing";
 import { pairEnvironment } from "../../state/use-remote-environment-registry";
 import { RAISED } from "./CustomerAvatar";
 import { SuperStewardMark } from "./SuperStewardMark";
@@ -22,39 +23,43 @@ export function invitationPairingUrl(link: string): string | null {
 const joining = new Set<string>();
 
 /**
- * Joins the team an invitation link leads to, once the person confirms where it leads: any app or
- * page can open such a link. The certificate the link carries is remembered first, so the team's
- * own certificate is trusted for that host alone.
+ * Joins the team the invitation links lead to, once the person confirms where they lead: any app or
+ * page can open such a link. The certificate a link carries is remembered first, so the team's own
+ * certificate is trusted for that host alone. Joined when any link paired.
  */
 export function joinTeam(
-  link: string,
+  links: ReadonlyArray<string>,
   messages: { readonly title: (origin: string) => string; readonly confirm: string },
 ): Promise<{ readonly ok: boolean; readonly error: string | null }> {
-  const pairingUrl = invitationPairingUrl(link);
-  if (pairingUrl === null) return Promise.resolve({ ok: false, error: null });
-  let origin: string;
-  try {
-    origin = new URL(pairingUrl).origin;
-  } catch {
-    return Promise.resolve({ ok: false, error: null });
-  }
+  const targets = links.flatMap((link) => {
+    const pairingUrl = invitationPairingUrl(link);
+    return pairingUrl !== null && URL.canParse(pairingUrl) ? [{ link, pairingUrl }] : [];
+  });
+  const first = targets[0];
+  if (first === undefined) return Promise.resolve({ ok: false, error: null });
   return new Promise((resolve) => {
     Dialog.confirm({
-      title: messages.title(origin),
+      title: messages.title(new URL(first.pairingUrl).origin),
       confirmText: messages.confirm,
       onCancel: () => resolve({ ok: false, error: null }),
       onConfirm: () => {
-        // A one-time token: a second press would only fail on it.
-        if (joining.has(pairingUrl)) {
-          resolve({ ok: false, error: null });
-          return;
-        }
-        joining.add(pairingUrl);
-        rememberLinkedAuthority(link.trim());
-        void pairEnvironment(pairingUrl).then((outcome) => {
-          if (!outcome.ok) joining.delete(pairingUrl);
-          resolve(outcome);
-        });
+        void (async () => {
+          let ok = false;
+          let error: string | null = null;
+          for (const { link, pairingUrl } of targets) {
+            // A one-time token: a second press would only fail on it.
+            if (joining.has(pairingUrl)) continue;
+            joining.add(pairingUrl);
+            rememberLinkedAuthority(link.trim());
+            const outcome = await pairEnvironment(pairingUrl);
+            if (outcome.ok) ok = true;
+            else {
+              joining.delete(pairingUrl);
+              error ??= outcome.error;
+            }
+          }
+          resolve({ ok, error: ok ? null : error });
+        })();
       },
     });
   });
@@ -72,12 +77,20 @@ export function CustomerJoin(props: {
 
   const submit = async () => {
     setProblem(null);
-    if (invitationPairingUrl(link) === null) {
-      setProblem(gt("This link isn't an invitation link."));
+    setBusy(true);
+    const links = await invitationLinks(link);
+    if (links === null || links.length === 0) {
+      setBusy(false);
+      setProblem(
+        links === null
+          ? gt("This link isn't an invitation link.")
+          : gt(
+              "This invitation has run out or was already used. Ask whoever sent it for a new one.",
+            ),
+      );
       return;
     }
-    setBusy(true);
-    const outcome = await joinTeam(link, {
+    const outcome = await joinTeam(links, {
       title: (origin) => gt("Connect to your team at {origin}?", { origin }),
       confirm: gt("Connect"),
     });
