@@ -1624,7 +1624,8 @@ html[data-theme-id="t3-chat"] [data-app-sidebar] {
 
 /* Recompute contrast wherever a subtree owns its own semantic color palette. */
 :root,
-[data-app-sidebar] {
+[data-app-sidebar],
+[data-customer-ui] {
   --contrast-toolbar-foreground: color-mix(
     in oklab,
     color-mix(
@@ -1866,6 +1867,8 @@ code {
 }
 
 .drag-region button,
+/* SuperSteward's drag strip lies over the top of its pages: their controls stay clickable. */
+[data-customer-ui] :is(button, input, textarea, select, a, [role="button"]),
 .drag-region input,
 .drag-region textarea,
 .drag-region select,
@@ -2682,4 +2685,135 @@ code {
 
 .messages-timeline-scroll:focus-visible {
   outline: none;
+}
+
+/* The customer UI (src/customer) is light whatever theme the app is in. Its tokens sit on the
+   wrapper, so they win over the root's, including the inline ones a custom theme writes there. */
+[data-customer-ui] {
+  color-scheme: light;
+  --radius: 0.875rem;
+  --font-sans:
+    "Inter Variable", Inter, "PingFang SC", "Microsoft YaHei", -apple-system, system-ui, sans-serif;
+  --background: #f4f5f7;
+  --foreground: #16181d;
+  --card: #fff;
+  --card-foreground: #16181d;
+  --popover: #fff;
+  --popover-foreground: #16181d;
+  --primary: #16181d;
+  --primary-foreground: #fff;
+  --secondary: #eef0f3;
+  --secondary-foreground: #16181d;
+  --muted: #eef0f3;
+  --muted-foreground: #6b7280;
+  --placeholder: #9aa1ad;
+  --accent: #eef0f3;
+  --accent-foreground: #16181d;
+  --border: #e3e5ea;
+  --input: #e3e5ea;
+  --ring: #4f6bff;
+  --info: #4f6bff;
+  --info-foreground: #3346c2;
+  --success: #22a06b;
+  --success-foreground: #17794f;
+  --warning: #f0a020;
+  --warning-foreground: #a66a00;
+  --error: #e5484d;
+  --error-foreground: #b4232a;
+  --customer-canvas: #f8f9fb;
+  --customer-mark: #8ea2ff;
+  --customer-note: 0.8125rem;
+  --customer-shadow-line: 0 1px 2px rgb(16 24 40 / 6%);
+  --customer-shadow-card: var(--customer-shadow-line), 0 8px 24px rgb(16 24 40 / 6%);
+  --customer-shadow-raised: var(--customer-shadow-line), 0 16px 40px rgb(16 24 40 / 8%);
+  --customer-sidebar: #fbfbfc;
+  --customer-sidebar-line: #eceef2;
+  --customer-nav-ink: #3c4250;
+  /* Code keeps the customer's light palette whatever theme the app itself is in. */
+  --code-background: #f6f7f9;
+  --code-foreground: #16181d;
+}
+
+/* A Petdex companion (src/customer/Companion.tsx): 192x208 frames, 8 to a row, one row per
+   animation. The component sets the row, frame count, duration and iteration count. */
+@keyframes customer-companion-frames {
+  from {
+    background-position-x: 0;
+  }
+  to {
+    background-position-x: calc(var(--companion-width) * var(--companion-frames) * -1);
+  }
+}
+
+[data-customer-ui] .customer-companion {
+  display: inline-block;
+  flex: none;
+  width: var(--companion-width);
+  height: calc(var(--companion-width) * 208 / 192);
+  background-repeat: no-repeat;
+  background-size: calc(var(--companion-width) * 8) auto;
+  background-position-y: calc(var(--companion-width) * 208 / 192 * var(--companion-row) * -1);
+  animation: customer-companion-frames var(--companion-duration) steps(var(--companion-frames))
+    var(--companion-iterations);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-customer-ui] .customer-companion {
+    animation: none;
+  }
+}
+
+/* The team's office is a drawing with its own colours; these style what the app lays over it. */
+[data-customer-ui] .team-office .office-zone {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  cursor: pointer;
+  outline: none;
+  transition:
+    fill 0.15s,
+    stroke 0.15s;
+}
+[data-customer-ui] .team-office .office-zone:hover,
+[data-customer-ui] .team-office .office-zone:focus-visible {
+  fill: rgb(79 107 255 / 7%);
+  stroke: rgb(79 107 255 / 45%);
+}
+[data-customer-ui] .team-office .office-zone[aria-pressed="true"] {
+  fill: rgb(79 107 255 / 10%);
+  stroke: #4f6bff;
+}
+[data-customer-ui] .team-office .office-flag {
+  stroke: #4a4652;
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+}
+[data-customer-ui] .team-office .office-flag[data-n="0"] {
+  fill: #f08a4b;
+}
+[data-customer-ui] .team-office .office-flag[data-n="1"] {
+  fill: #4f6bff;
+}
+[data-customer-ui] .team-office .office-flag[data-n="2"] {
+  fill: #22a06b;
+}
+[data-customer-ui] .team-office .office-flag[data-n="3"] {
+  fill: #8a6be0;
+}
+[data-customer-ui] .team-office .office-flag[data-n="4"] {
+  fill: #f0a020;
+}
+[data-customer-ui] .team-office .office-person .office-lift {
+  transition: transform 0.15s ease-out;
+}
+[data-customer-ui] .team-office .office-person:hover .office-lift,
+[data-customer-ui] .team-office .office-person:focus-visible .office-lift,
+[data-customer-ui] .team-office .office-person[aria-pressed="true"] .office-lift {
+  transform: translateY(-5px);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-customer-ui] .team-office .office-person .office-lift {
+    transition: none;
+  }
 }

@@ -70,6 +70,7 @@ import {
   FolderGit2Icon,
   FolderIcon,
   FolderPlusIcon,
+  HouseIcon,
   MessageSquareDashedIcon,
   LinkIcon,
   MessageSquareIcon,
@@ -101,6 +102,7 @@ import {
 import type { LegendListRef } from "@legendapp/list/react";
 import { useAtomValue } from "@effect/atom-react";
 
+import { returnToSuperSteward } from "../customer/developerWindow";
 import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
 import { useDesktopLocalBootstraps } from "../connection/useDesktopLocalBootstraps";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
@@ -1723,6 +1725,17 @@ function OpenCommandPaletteDialog(props: {
       },
     });
   }
+
+  actionItems.push({
+    kind: "action",
+    value: "action:supersteward-face",
+    searchTerms: ["supersteward", "operations", "customer", "face", "home"],
+    title: gt("Open SuperSteward"),
+    icon: <HouseIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      returnToSuperSteward();
+    },
+  });
 
   actionItems.push({
     kind: "action",

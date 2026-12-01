@@ -6,7 +6,7 @@ import { createContext, use, useDeferredValue, useEffect, useMemo, type ReactNod
 import { Platform, TurboModuleRegistry, View, type TurboModule } from "react-native";
 
 import { mobilePreferencesAtom } from "../state/preferences";
-import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "./locales";
+import { DEFAULT_LANGUAGE_PREFERENCE, DEFAULT_LOCALE, SUPPORTED_LOCALES } from "./locales";
 import { setActiveLocale } from "./messages";
 
 const FormattingLocaleContext = createContext(DEFAULT_LOCALE);
@@ -57,8 +57,8 @@ function readSystemLocales(): ReadonlyArray<string> {
 export function useLanguagePreference(): string {
   const preferences = useAtomValue(mobilePreferencesAtom);
   return AsyncResult.isSuccess(preferences)
-    ? (preferences.value.language ?? DEFAULT_LOCALE)
-    : DEFAULT_LOCALE;
+    ? (preferences.value.language ?? DEFAULT_LANGUAGE_PREFERENCE)
+    : DEFAULT_LANGUAGE_PREFERENCE;
 }
 
 /** Translates the app into the saved language; "system" follows the device. Mounted once in App. */

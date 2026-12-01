@@ -57,7 +57,7 @@ import {
   DESKTOP_RENDERER_ORIGINS,
   MCP_HTTP_PATH,
 } from "./httpCors.ts";
-import { requestUrl } from "./requestUrl.ts";
+import { requestRoutePath, requestUrl } from "./requestUrl.ts";
 
 const OTLP_TRACES_PROXY_PATH = "/api/observability/v1/traces";
 const LOOPBACK_HOSTNAMES = new Set(["127.0.0.1", "::1", "localhost"]);
@@ -479,12 +479,12 @@ export const layerAssetRoute = HttpRouter.add(
   `${ASSET_ROUTE_PREFIX}/*`,
   Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
-    const url = requestUrl(request);
-    if (Option.isNone(url)) {
+    const path = requestRoutePath(request);
+    if (Option.isNone(path)) {
       return HttpServerResponse.text("Bad Request", { status: 400 });
     }
 
-    const suffix = url.value.pathname.slice(`${ASSET_ROUTE_PREFIX}/`.length);
+    const suffix = path.value.slice(`${ASSET_ROUTE_PREFIX}/`.length);
     const separatorIndex = suffix.indexOf("/");
     if (separatorIndex <= 0) {
       return HttpServerResponse.text("Not Found", { status: 404 });
@@ -538,12 +538,12 @@ export const layerAttachmentUploadRoute = HttpRouter.add(
   `${ATTACHMENT_UPLOAD_ROUTE_PREFIX}/*`,
   Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
-    const url = requestUrl(request);
-    if (Option.isNone(url)) {
+    const path = requestRoutePath(request);
+    if (Option.isNone(path)) {
       return HttpServerResponse.text("Bad Request", { status: 400 });
     }
 
-    const token = url.value.pathname.slice(`${ATTACHMENT_UPLOAD_ROUTE_PREFIX}/`.length);
+    const token = path.value.slice(`${ATTACHMENT_UPLOAD_ROUTE_PREFIX}/`.length);
     if (!token) {
       return HttpServerResponse.text("Not Found", { status: 404 });
     }

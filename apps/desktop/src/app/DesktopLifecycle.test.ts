@@ -75,6 +75,8 @@ function layerElectronWindow(destroyAll: Effect.Effect<void> = Effect.void) {
     currentMainOrFirst: Effect.die("unexpected current window read"),
     focusedMainOrFirst: Effect.die("unexpected focused window read"),
     setMain: () => Effect.void,
+    developer: Effect.succeedNone,
+    setDeveloper: () => Effect.void,
     clearMain: () => Effect.void,
     prepareReveal: () => Effect.succeed(false),
     reveal: () => Effect.void,

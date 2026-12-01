@@ -1233,6 +1233,8 @@ export interface DesktopBridge {
   };
   webLinks: {
     setReady: (ready: boolean) => Promise<void>;
+    /** Hands a pasted `supersteward://pair` link to the app as if the system had opened it. */
+    pair: (link: string) => Promise<boolean>;
     onOpen: (listener: (url: string) => void) => () => void;
   };
   appActivation: {

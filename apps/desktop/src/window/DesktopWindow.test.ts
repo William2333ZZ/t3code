@@ -316,6 +316,8 @@ function layerTest(input: {
         ? Ref.get(input.mainWindow)
         : Effect.succeedSome(input.focusedWindow),
     setMain: (window) => Ref.set(input.mainWindow, Option.some(window)),
+    developer: Effect.succeedNone,
+    setDeveloper: () => Effect.void,
     clearMain: () => Ref.set(input.mainWindow, Option.none()),
     prepareReveal: () => Effect.succeed(false),
     reveal: (window) => Effect.sync(() => input.onReveal?.(window)),
@@ -446,6 +448,8 @@ const makeSplashScenario = (createOutcomes: readonly (Electron.BrowserWindow | n
       currentMainOrFirst,
       focusedMainOrFirst: currentMainOrFirst,
       setMain: (window) => Ref.set(mainWindow, Option.some(window)),
+      developer: Effect.succeedNone,
+      setDeveloper: () => Effect.void,
       clearMain: () => Ref.set(mainWindow, Option.none()),
       prepareReveal: () => Effect.succeed(false),
       reveal: (window) => Ref.update(revealedWindows, (windows) => [...windows, window]),
@@ -579,6 +583,27 @@ describe("DesktopWindow", () => {
         navigationUrl: "data:text/html,other",
       }),
     );
+
+    assert.isTrue(
+      DesktopWindow.isDeveloperWindowUrl({
+        applicationUrl: "supersteward://app/",
+        navigationUrl: "supersteward://app/?window=developer",
+      }),
+    );
+    for (const navigationUrl of [
+      "supersteward://app/",
+      "supersteward://app/?window=other",
+      "supersteward://other/?window=developer",
+      "https://example.com/?window=developer",
+    ]) {
+      assert.isFalse(
+        DesktopWindow.isDeveloperWindowUrl({
+          applicationUrl: "supersteward://app/",
+          navigationUrl,
+        }),
+        navigationUrl,
+      );
+    }
   });
 
   it.effect(

@@ -29,3 +29,13 @@ export const requestUrl = (request: HttpServerRequest.HttpServerRequest): Option
     return addressed;
   });
 };
+
+/**
+ * The path this server was asked for, as its routes match it: without a gateway's `/e/<name>`,
+ * which the gateway strips before forwarding. `requestUrl` puts the prefix back for addresses
+ * handed to the client; a route reading its own path from that would read the prefix as part of
+ * its tokens and names.
+ */
+export const requestRoutePath = (
+  request: HttpServerRequest.HttpServerRequest,
+): Option.Option<string> => Option.map(HttpServerRequest.toURL(request), (url) => url.pathname);

@@ -1,0 +1,103 @@
+import type { ProjectEntry } from "@t3tools/contracts";
+
+export const DOCS_DIRECTORY = "docs";
+
+/** Whether a listing of the project's root holds a docs/ folder. */
+export function hasDocsFolder(entries: ReadonlyArray<ProjectEntry>): boolean {
+  return entries.some((entry) => entry.kind === "directory" && entry.path === DOCS_DIRECTORY);
+}
+
+/** The folders directly inside a listed folder of docs/, by path. */
+export function projectDocFolders(entries: ReadonlyArray<ProjectEntry>): ReadonlyArray<string> {
+  return entries
+    .filter((entry) => entry.kind === "directory" && entry.path.startsWith(`${DOCS_DIRECTORY}/`))
+    .map((entry) => entry.path)
+    .sort((left, right) => left.localeCompare(right));
+}
+
+const DOC_IMAGE = /\.(png|jpe?g|gif|webp)$/i;
+
+/** Whether a document is a picture, shown as itself rather than read as text. */
+export function isDocImage(path: string): boolean {
+  return DOC_IMAGE.test(path);
+}
+
+/** The Markdown files and pictures of a listed folder of docs/, a README first, then by path. */
+export function projectDocFiles(entries: ReadonlyArray<ProjectEntry>): ReadonlyArray<string> {
+  return readmeFirst(
+    entries
+      .filter(
+        (entry) =>
+          entry.kind === "file" &&
+          entry.path.startsWith(`${DOCS_DIRECTORY}/`) &&
+          (/\.(md|markdown)$/i.test(entry.path) || isDocImage(entry.path)),
+      )
+      .map((entry) => entry.path),
+  );
+}
+
+function readmeFirst(paths: ReadonlyArray<string>): ReadonlyArray<string> {
+  const isReadme = (path: string) => /(^|\/)readme\.(md|markdown)$/i.test(path);
+  return [...paths].sort(
+    (left, right) => Number(isReadme(right)) - Number(isReadme(left)) || left.localeCompare(right),
+  );
+}
+
+export type DocNode =
+  | {
+      readonly kind: "folder";
+      readonly path: string;
+      readonly name: string;
+      readonly children: ReadonlyArray<DocNode>;
+    }
+  | { readonly kind: "file"; readonly path: string; readonly name: string };
+
+/** Paths under docs/ as a folder tree: in each folder its folders first, then its files, a README first. */
+export function docTree(paths: ReadonlyArray<string>): ReadonlyArray<DocNode> {
+  type Folder = { folders: Map<string, Folder>; files: string[] };
+  const root: Folder = { folders: new Map(), files: [] };
+  for (const path of paths) {
+    const parts = path.split("/").slice(path.startsWith(`${DOCS_DIRECTORY}/`) ? 1 : 0);
+    let at = root;
+    for (const part of parts.slice(0, -1)) {
+      const next = at.folders.get(part) ?? { folders: new Map(), files: [] };
+      at.folders.set(part, next);
+      at = next;
+    }
+    at.files.push(path);
+  }
+  const build = (folder: Folder, prefix: string): ReadonlyArray<DocNode> => [
+    ...[...folder.folders.entries()]
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([name, inner]): DocNode => {
+        const path = `${prefix}/${name}`;
+        return { kind: "folder", path, name, children: build(inner, path) };
+      }),
+    ...readmeFirst(folder.files).map((path): DocNode => ({
+      kind: "file",
+      path,
+      name: docTitle(path),
+    })),
+  ];
+  return build(root, DOCS_DIRECTORY);
+}
+
+/** A file's or folder's name for a list: its last path segment, without a Markdown extension. */
+export function docTitle(path: string): string {
+  return (path.split("/").at(-1) ?? path).replace(/\.(md|markdown)$/i, "");
+}
+
+/**
+ * The documents a team project shows a customer: what was asked for and how the product stands.
+ * The engineers' guides and decisions (where the code is, how it goes online, the stack, templates)
+ * are theirs; an operator sees every one.
+ */
+export function customerDocPaths(paths: ReadonlyArray<string>): ReadonlyArray<string> {
+  return paths.filter((path) => {
+    const inside = path.slice(DOCS_DIRECTORY.length + 1);
+    if (inside === "设计/产品现状.md") return true;
+    if (!inside.startsWith("需求/")) return false;
+    const name = inside.slice("需求/".length);
+    return name !== "README.md" && !name.startsWith("_");
+  });
+}

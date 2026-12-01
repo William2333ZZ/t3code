@@ -1,3 +1,4 @@
+import { gatewayPrefixOf } from "@t3tools/shared/url";
 import {
   type AssetCreateUrlInput,
   type AssetCreateUrlResult,
@@ -57,9 +58,19 @@ function parseAssetCollectionKey(
   }
 }
 
+/**
+ * An address the server gave relative to its root, on this environment. Behind a gateway the
+ * environment's root is its `/e/<name>` prefix, not the origin's, so a root-relative path keeps it.
+ */
 export function resolveAssetUrl(httpBaseUrl: string, relativeUrl: string): string | null {
   try {
-    return new URL(relativeUrl, httpBaseUrl).toString();
+    const base = new URL(httpBaseUrl);
+    const prefix = gatewayPrefixOf(base);
+    const path =
+      prefix !== "" && relativeUrl.startsWith("/") && !relativeUrl.startsWith("//")
+        ? `${prefix}${relativeUrl}`
+        : relativeUrl;
+    return new URL(path, base).toString();
   } catch {
     return null;
   }

@@ -50,6 +50,9 @@ import {
 import { useUiStateStore } from "../uiStateStore";
 import { configureClientTracing } from "../observability/clientTracing";
 import { resolveInitialServerAuthGateState } from "../environments/primary";
+import { CustomerLinkCoordinator } from "../customer/CustomerLinkCoordinator";
+import { isCustomerPath } from "../customer/customerMode";
+import { enforceUiMode } from "../customer/customerRedirect";
 import { GUEST_PAGE_PATH } from "../guestPage";
 import { hasHostedPairingRequest, isHostedStaticApp } from "../hostedPairing";
 import { useHostedPromptLinkLanding } from "../components/promptLinks/HostedPromptLinkLanding";
@@ -95,8 +98,12 @@ export const Route = createRootRoute({
       // Idempotent, so every navigation can ask for it.
       void configureClientTracing();
     }
+    // Members get the customer UI (src/customer); this redirects whichever UI is on the other's routes.
+    const customerUi =
+      authGateState.status === "authenticated" && enforceUiMode(authGateState.identity, location);
     if (
       authGateState.status === "authenticated" &&
+      !customerUi &&
       getDesktopSnapShotBridge() &&
       shouldResumeSnapShotSetupOnStartup() &&
       location.pathname !== "/settings/snap-shot"
@@ -170,6 +177,18 @@ function RootRouteBranch() {
     pathname === "/approve-agent"
   ) {
     return <Outlet />;
+  }
+
+  // The customer UI brings its own frame; none of the developer shell mounts around it, except what
+  // lets an invitation's Connect link reach the app.
+  if (isCustomerPath(pathname)) {
+    return (
+      <>
+        <Outlet />
+        {primaryEnvironmentAuthenticated ? <CustomerLinkCoordinator /> : null}
+        <ConfirmDialogHost />
+      </>
+    );
   }
 
   // Handle links before onboarding redirects lose them.

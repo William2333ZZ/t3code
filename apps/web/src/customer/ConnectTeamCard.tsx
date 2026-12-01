@@ -1,0 +1,111 @@
+import { readPairingAppLink } from "@t3tools/shared/remote";
+import { T, useGT } from "gt-react";
+import { useState } from "react";
+
+import { Button } from "../components/ui/button";
+import { Input } from "../components/ui/input";
+import { connectPairing } from "../connection/onboarding";
+import { useAtomCommand } from "../state/use-atom-command";
+
+/**
+ * Where a customer pastes the link from their invitation page when its Connect button did nothing.
+ * The customer face has no settings page, so without this they would have no way in.
+ */
+function ConnectTeamCard(props: { full?: boolean } = {}) {
+  const gt = useGT();
+  const [link, setLink] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const connect = useAtomCommand(connectPairing, { reportFailure: true });
+
+  const submit = async () => {
+    const value = link.trim();
+    setProblem(null);
+    const appLink = readPairingAppLink(value);
+    const bridge = window.desktopBridge?.webLinks;
+    setBusy(true);
+    try {
+      // The app link carries the team's certificate; the desktop app takes it the way it takes a click.
+      if (appLink !== null && bridge !== undefined) {
+        if (await bridge.pair(value)) setLink("");
+        else setProblem(gt("This link isn't an invitation link."));
+        return;
+      }
+      const pairingUrl = appLink ?? value;
+      if (!/^https?:\/\//.test(pairingUrl)) {
+        setProblem(gt("This link isn't an invitation link."));
+        return;
+      }
+      const result = await connect({ pairingUrl });
+      if (result._tag === "Success") setLink("");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section
+      className={
+        props.full
+          ? "w-[520px] max-w-full rounded-2xl bg-card px-7 py-6 shadow-(--customer-shadow-card)"
+          : "w-[760px] max-w-full rounded-2xl bg-card px-5 py-4 shadow-(--customer-shadow-line)"
+      }
+    >
+      <h2 className={props.full ? "text-2xl font-bold" : "font-semibold"}>
+        <T>Connect your team</T>
+      </h2>
+      <p className="mt-0.5 text-(length:--customer-note) text-muted-foreground">
+        <T>
+          On your invitation page, press Connect. If nothing happens, press Copy link there and
+          paste it here.
+        </T>
+      </p>
+      <form
+        className="mt-3 flex gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
+        }}
+      >
+        <Input
+          className="flex-1"
+          value={link}
+          onChange={(event) => setLink(event.target.value)}
+          placeholder={gt("Paste the link from your invitation")}
+          aria-label={gt("Invitation link")}
+        />
+        <Button type="submit" disabled={busy || link.trim() === ""}>
+          <T>Connect</T>
+        </Button>
+      </form>
+      {problem !== null ? (
+        <p className="mt-2 text-(length:--customer-note) text-error-foreground" role="alert">
+          {problem}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+/**
+ * The first screen of someone who has not joined a team yet: SuperSteward is the team's app, so
+ * there is nothing to show before it. Once a team is connected the app opens as usual.
+ */
+export function JoinTeamScreen() {
+  return (
+    <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 overflow-y-auto scrollbar-gutter-both bg-background px-6 py-10">
+      <div className="flex flex-col items-center gap-2 text-center">
+        <h1 className="text-4xl/11 font-bold tracking-tight">
+          <T>Join your team</T>
+        </h1>
+        <p className="max-w-[520px] text-base text-muted-foreground">
+          <T>
+            Whoever invited you sent a link to an invitation page. Connect from there, and your team
+            appears here.
+          </T>
+        </p>
+      </div>
+      <ConnectTeamCard full />
+    </main>
+  );
+}
