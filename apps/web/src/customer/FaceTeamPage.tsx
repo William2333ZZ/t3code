@@ -1,4 +1,6 @@
+import { useLocation } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
+import { useEffect, useRef, useState } from "react";
 
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { useEnvironmentIdentities } from "../state/session";
@@ -14,6 +16,7 @@ import { useCustomerFace } from "./customerFace";
 import { cardOwner } from "./projectsByPerson.logic";
 import { TeamPeople } from "./TeamPeople";
 import { TeamTown } from "./TeamTown";
+import { useOpsOverview } from "./opsSource";
 import { useTeamOverview } from "./teamSource";
 import { useFaceProjects } from "./useFaceData";
 
@@ -42,19 +45,48 @@ function useStateLabels(): Record<EmployeeWorkState, string> {
  */
 export function FaceTeamPage() {
   const operator = useCustomerFace().face === "operator";
-  const ops = useTeamOverview();
+  const desk = useTeamOverview();
+  const console = useOpsOverview();
+  // A manager signed in to the console sees everything it knows; anyone else, what the front desk shows them.
+  const ops = operator && console.status === "ready" ? console : desk;
   const { projects } = useFaceProjects();
   const projectsByPerson = new Map<string, number>();
   for (const project of projects) {
     const owner = cardOwner(project);
     if (owner !== null) projectsByPerson.set(owner, (projectsByPerson.get(owner) ?? 0) + 1);
   }
+  // The projects page sends a manager here to add someone: `#people` opens the form and shows it.
+  const wantsPeople = useLocation({ select: (location) => location.hash === "people" });
+  const [adding, setAdding] = useState(wantsPeople);
+  const peopleRef = useRef<HTMLDivElement | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolling the page to the people section is the browser's to do
+  useEffect(() => {
+    if (wantsPeople) peopleRef.current?.scrollIntoView({ block: "start" });
+  }, [wantsPeople]);
   if ((ops.status === "ready" || ops.status === "lost") && ops.overview !== null) {
     return (
       <main className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-12 pt-10 pb-8">
-        <h1 className="text-2xl font-bold">{operator ? <T>Team</T> : <T>My team</T>}</h1>
+        <div className="flex items-center gap-3">
+          <h1 className="flex-1 text-2xl font-bold">{operator ? <T>Team</T> : <T>My team</T>}</h1>
+          {operator ? (
+            <button
+              type="button"
+              onClick={() => {
+                setAdding(true);
+                peopleRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+              className="rounded-lg bg-primary px-3.5 py-1.5 font-medium text-primary-foreground"
+            >
+              <T>Add a person</T>
+            </button>
+          ) : null}
+        </div>
         <TeamTown base={ops.base} overview={ops.overview} operator={operator} />
-        {operator ? <TeamPeople projectsByPerson={projectsByPerson} /> : null}
+        {operator ? (
+          <div ref={peopleRef} className="scroll-mt-6">
+            <TeamPeople projectsByPerson={projectsByPerson} adding={adding} onAdding={setAdding} />
+          </div>
+        ) : null}
       </main>
     );
   }

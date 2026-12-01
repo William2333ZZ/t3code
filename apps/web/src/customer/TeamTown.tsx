@@ -9,6 +9,7 @@ import { StepBar } from "./TeamProgress";
 import officeUrl from "./office/office.svg";
 import { OFFICE_LAYOUT } from "./office/officeLayout.gen";
 import {
+  doingOf,
   heldTasks,
   recentLaunches,
   tasksAt,
@@ -121,6 +122,35 @@ function useStateLine(): (employee: OpsEmployee) => { readonly text: string; rea
   };
 }
 
+/** What to write over someone's head: the request in hand when one says so, else their state. */
+function useDoingLine(): (
+  employee: OpsEmployee,
+  tasks: ReadonlyArray<OpsTask>,
+  fallback: string,
+) => string {
+  const gt = useGT();
+  return (employee, tasks, fallback) => {
+    if (employee.doing) return employee.doing;
+    const doing = doingOf(tasks, employee.name);
+    if (doing !== null) {
+      const what = {
+        making: gt("Making: {title}", { title: doing.title }),
+        fixing: gt("Fixing: {title}", { title: doing.title }),
+        awaiting: gt("Waiting for the check: {title}", { title: doing.title }),
+        checking: gt("Checking: {title}", { title: doing.title }),
+      }[doing.kind];
+      return doing.round === null
+        ? what
+        : gt("{what} · round {round}", { what, round: doing.round });
+    }
+    // A front desk that is busy with no request of its own is in a conversation.
+    if (employee.role === "desk" && (employee.state === "busy" || employee.state === "making")) {
+      return gt("Talking with a customer");
+    }
+    return fallback;
+  };
+}
+
 const TONE_DOT: Record<Tone, string> = {
   working: "bg-info",
   waiting: "bg-warning",
@@ -196,7 +226,7 @@ function Townsperson(props: {
     >
       <span
         className={cn(
-          "office-lift flex max-w-40 items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-2 text-xs shadow-md",
+          "office-lift flex max-w-52 items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-2 text-xs shadow-md",
           props.selected ? "bg-primary text-primary-foreground" : "bg-card text-foreground",
           // Whoever is resting says so only when asked, so the office reads as who is at work.
           quiet && !props.selected
@@ -289,6 +319,7 @@ function PersonChip(props: { onClick: () => void; children: ReactNode }) {
 export function TeamTown(props: { base: string; overview: OpsOverview; operator: boolean }) {
   const gt = useGT();
   const stateLine = useStateLine();
+  const doingLine = useDoingLine();
   const roleName = useRoleName();
   const places = usePlaceNames();
   const nowMs = useNowMs();
@@ -331,11 +362,15 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
   const made = place === "workshop" || place === "review" ? tasksAt(tasks, place) : [];
 
   return (
-    <section className="flex flex-col gap-3.5">
+    // On a wide window the office and what it says sit side by side; the office never grows taller than the window.
+    <section className="grid items-start gap-3.5 2xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div
         ref={frameRef}
-        className="team-office relative w-full overflow-hidden rounded-3xl bg-(--customer-canvas) shadow-(--customer-shadow-line)"
-        style={{ aspectRatio: `${OFFICE_WIDTH} / ${OFFICE_HEIGHT}` }}
+        className="team-office relative mx-auto w-full overflow-hidden rounded-3xl bg-(--customer-canvas) shadow-(--customer-shadow-line)"
+        style={{
+          aspectRatio: `${OFFICE_WIDTH} / ${OFFICE_HEIGHT}`,
+          maxWidth: `calc((100dvh - 11rem) * ${OFFICE_WIDTH} / ${OFFICE_HEIGHT})`,
+        }}
       >
         <img src={officeUrl} alt="" className="absolute inset-0 size-full" draggable={false} />
         <svg
@@ -416,7 +451,7 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
                   standing={standingAt(spot.place, spot.slot)}
                   raised={spot.slot % 2 === 1}
                   size={size}
-                  line={employee.doing ?? line.text}
+                  line={doingLine(employee, tasks, line.text)}
                   tone={line.tone}
                   selected={person?.id === employee.id}
                   onSelect={() => pickPerson(employee.id)}
@@ -428,7 +463,7 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
 
       <div
         className={cn(
-          "grid gap-3.5",
+          "grid gap-3.5 2xl:grid-cols-1",
           events.length > 0 ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]" : null,
         )}
       >
@@ -446,7 +481,7 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
                     <span
                       className={cn("size-1.5 rounded-full", TONE_DOT[stateLine(person).tone])}
                     />
-                    {person.doing ?? stateLine(person).text}
+                    {doingLine(person, tasks, stateLine(person).text)}
                   </div>
                 </div>
               </div>

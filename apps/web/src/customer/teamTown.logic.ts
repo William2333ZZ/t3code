@@ -115,3 +115,33 @@ export function tasksAt(
 ): ReadonlyArray<OpsTask> {
   return tasks.filter((task) => task.state === (place === "workshop" ? "working" : "verifying"));
 }
+
+/** What someone is doing with a request, when the requests say more than their state does. */
+export interface Doing {
+  readonly kind: "making" | "fixing" | "awaiting" | "checking";
+  readonly title: string;
+  /** Which round of checking it is on, from the second one. */
+  readonly round: number | null;
+}
+
+/**
+ * The request an employee has in hand and what they are doing with it, read from the requests
+ * themselves. The service leaves this out for a customer, whose own requests still say it; what
+ * someone is writing comes before what they wait to hear about.
+ */
+export function doingOf(tasks: ReadonlyArray<OpsTask>, name: string): Doing | null {
+  const ranked = heldTasks(tasks, name)
+    .map((task): Doing & { readonly rank: number } => {
+      const round = (task.round ?? 0) > 1 ? (task.round ?? null) : null;
+      if (task.worker === name) {
+        if (task.state === "working") return { kind: "making", title: task.title, round, rank: 0 };
+        return task.with === "author"
+          ? { kind: "fixing", title: task.title, round, rank: 1 }
+          : { kind: "awaiting", title: task.title, round, rank: 3 };
+      }
+      return { kind: "checking", title: task.title, round, rank: 2 };
+    })
+    .toSorted((left, right) => left.rank - right.rank);
+  const first = ranked[0];
+  return first === undefined ? null : { kind: first.kind, title: first.title, round: first.round };
+}

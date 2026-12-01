@@ -315,11 +315,16 @@ function PersonRow(props: {
  * The people on the team, for a manager: who has joined, and adding someone with one invitation link
  * to send them. It needs the console connection, since only a manager may change who is on the team.
  */
-export function TeamPeople(props: { projectsByPerson: ReadonlyMap<string, number> }) {
+export function TeamPeople(props: {
+  projectsByPerson: ReadonlyMap<string, number>;
+  /** Whether the form that adds someone is open; the page's own button opens it too. */
+  adding: boolean;
+  onAdding: (open: boolean) => void;
+}) {
   const ops = useOpsOverview();
   const reason = useReason();
   const [listing, setListing] = useState<Listing>({ status: "loading" });
-  const [adding, setAdding] = useState(false);
+  const { adding, onAdding: setAdding } = props;
   const [invitation, setInvitation] = useState<OpsInvitation | null>(null);
   const connected = ops.status === "ready" || ops.status === "loading";
 
