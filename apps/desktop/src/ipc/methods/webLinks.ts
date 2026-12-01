@@ -1,7 +1,13 @@
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import { HttpClient } from "effect/http";
 import * as Schema from "effect/Schema";
 
-import { readPairingAppLink } from "@t3tools/shared/remote";
+import {
+  invitationAppLinks,
+  readInvitationPageUrl,
+  readPairingAppLink,
+} from "@t3tools/shared/remote";
 
 import * as DesktopEnvironment from "../../app/DesktopEnvironment.ts";
 import * as DesktopWebLinks from "../../app/DesktopWebLinks.ts";
@@ -23,23 +29,49 @@ export const setReady = DesktopIpc.makeIpcMethod({
   }),
 });
 
+const INVITATION_TIMEOUT = Duration.seconds(15);
+
 /**
- * A `supersteward://pair` link the person pasted, handled exactly like one the system opened: its
- * certificate authority is remembered for its host first, then the page asks before pairing.
+ * The app links behind an invitation page. Asked here, not from the page: the app's own pages are
+ * served securely and may not read a plain-http address, which an invitation page is.
+ */
+const invitationLinks = Effect.fn("desktop.ipc.webLinks.invitationLinks")(function* (page: string) {
+  const http = yield* HttpClient.HttpClient;
+  return yield* http.get(page, { headers: { accept: "application/json" } }).pipe(
+    Effect.flatMap((response) => (response.status === 200 ? response.json : Effect.succeed(null))),
+    Effect.map(invitationAppLinks),
+    Effect.timeout(INVITATION_TIMEOUT),
+    Effect.orElseSucceed((): ReadonlyArray<string> => []),
+  );
+});
+
+/**
+ * A link the person pasted: a `supersteward://pair` link, or the invitation page they were sent,
+ * whose links are fetched first. Each is handled exactly like one the system opened: its certificate
+ * authority is remembered for its host, then the page asks before pairing.
  */
 export const pair = DesktopIpc.makeIpcMethod({
   channel: IpcChannels.WEB_LINK_PAIR_CHANNEL,
   payload: Schema.String,
   result: Schema.Boolean,
   handler: Effect.fn("desktop.ipc.webLinks.pair")(function* (link) {
-    if (readPairingAppLink(link) === null) return false;
+    const invitation = readInvitationPageUrl(link);
+    const links =
+      invitation !== null
+        ? yield* invitationLinks(invitation)
+        : readPairingAppLink(link) !== null
+          ? [link]
+          : [];
+    if (links.length === 0) return false;
     const environment = yield* DesktopEnvironment.DesktopEnvironment;
-    const authority = readLinkedAuthority(link);
-    if (authority !== null) {
-      rememberLinkedAuthority(linkedAuthoritiesPath(environment.stateDir), authority);
-    }
     const webLinks = yield* DesktopWebLinks.DesktopWebLinks;
-    yield* webLinks.receive(link);
+    for (const appLink of links) {
+      const authority = readLinkedAuthority(appLink);
+      if (authority !== null) {
+        rememberLinkedAuthority(linkedAuthoritiesPath(environment.stateDir), authority);
+      }
+      yield* webLinks.receive(appLink);
+    }
     return true;
   }),
 });

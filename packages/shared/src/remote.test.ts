@@ -2,6 +2,8 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   buildPairingAppLink,
+  invitationAppLinks,
+  readInvitationPageUrl,
   readPairingAppLink,
   RemoteBackendUrlMissingError,
   RemotePairingTokenMissingError,
@@ -170,5 +172,40 @@ describe("remote", () => {
     expect(
       readPairingAppLink(`https://pair?pairingUrl=${encodeURIComponent(pairingUrl)}`),
     ).toBeNull();
+  });
+});
+
+describe("invitation pages", () => {
+  it("knows the link a person is sent, and nothing that only resembles it", () => {
+    expect(readInvitationPageUrl(" http://box:8080/join/AbCdEfGh12345678?x=1 ")).toBe(
+      "http://box:8080/join/AbCdEfGh12345678",
+    );
+    for (const other of [
+      "supersteward://pair?pairingUrl=https%3A%2F%2Fbox%2F%23token%3Dabc",
+      "http://box/join/",
+      "http://box/join/a/b",
+      "http://box/joined/AbCdEfGh12345678",
+      "file:///join/AbCdEfGh12345678",
+      "AbCdEfGh12345678",
+    ]) {
+      expect(readInvitationPageUrl(other)).toBeNull();
+    }
+  });
+
+  it("takes only app links from what the page answers", () => {
+    const link = "supersteward://pair?pairingUrl=https%3A%2F%2Fbox%2F%23token%3Dabc";
+    expect(
+      invitationAppLinks({
+        name: "MrShi",
+        links: [
+          { name: "Iris", link },
+          { link: "https://elsewhere.example/" },
+          { name: "x" },
+          null,
+        ],
+      }),
+    ).toEqual([link]);
+    expect(invitationAppLinks({ error: "run out" })).toEqual([]);
+    expect(invitationAppLinks("<html>")).toEqual([]);
   });
 });

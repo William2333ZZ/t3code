@@ -1,4 +1,4 @@
-import { readPairingAppLink } from "@t3tools/shared/remote";
+import { readInvitationPageUrl, readPairingAppLink } from "@t3tools/shared/remote";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 
@@ -8,8 +8,8 @@ import { connectPairing } from "../connection/onboarding";
 import { useAtomCommand } from "../state/use-atom-command";
 
 /**
- * Where a customer pastes the link from their invitation page when its Connect button did nothing.
- * The customer face has no settings page, so without this they would have no way in.
+ * Where a customer pastes the invitation link they were sent, when opening it did not bring them
+ * here by itself. The customer face has no settings page, so without this they would have no way in.
  */
 function ConnectTeamCard(props: { full?: boolean } = {}) {
   const gt = useGT();
@@ -26,9 +26,21 @@ function ConnectTeamCard(props: { full?: boolean } = {}) {
     setBusy(true);
     try {
       // The app link carries the team's certificate; the desktop app takes it the way it takes a click.
-      if (appLink !== null && bridge !== undefined) {
+      // It takes the invitation page's own address too, and reads the app link from it.
+      const invitation = readInvitationPageUrl(value) !== null;
+      if ((appLink !== null || invitation) && bridge !== undefined) {
         if (await bridge.pair(value)) setLink("");
-        else setProblem(gt("This link isn't an invitation link."));
+        else if (invitation) {
+          setProblem(
+            gt(
+              "This invitation has run out or was already used. Ask whoever sent it for a new one.",
+            ),
+          );
+        } else setProblem(gt("This link isn't an invitation link."));
+        return;
+      }
+      if (invitation) {
+        setProblem(gt("Open this link in your browser and press Join there."));
         return;
       }
       const pairingUrl = appLink ?? value;
@@ -56,8 +68,7 @@ function ConnectTeamCard(props: { full?: boolean } = {}) {
       </h2>
       <p className="mt-0.5 text-(length:--customer-note) text-muted-foreground">
         <T>
-          On your invitation page, press Connect. If nothing happens, press Copy link there and
-          paste it here.
+          Paste the invitation link you were sent. Opening that link in a browser joins you too.
         </T>
       </p>
       <form
@@ -71,7 +82,7 @@ function ConnectTeamCard(props: { full?: boolean } = {}) {
           className="flex-1"
           value={link}
           onChange={(event) => setLink(event.target.value)}
-          placeholder={gt("Paste the link from your invitation")}
+          placeholder={gt("Paste your invitation link")}
           aria-label={gt("Invitation link")}
         />
         <Button type="submit" disabled={busy || link.trim() === ""}>
@@ -99,10 +110,7 @@ export function JoinTeamScreen() {
           <T>Join your team</T>
         </h1>
         <p className="max-w-[520px] text-base text-muted-foreground">
-          <T>
-            Whoever invited you sent a link to an invitation page. Connect from there, and your team
-            appears here.
-          </T>
+          <T>Whoever invited you sent you a link. Paste it below, and your team appears here.</T>
         </p>
       </div>
       <ConnectTeamCard full />
