@@ -5,6 +5,8 @@ import { useEffect, useRef, type ReactNode } from "react";
 import ChatMarkdown from "../components/ChatMarkdown";
 import { observeResize } from "../lib/observeResize";
 import { useAssistantMessageText } from "../state/entities";
+import { readDeskChoices } from "@t3tools/client-runtime/supersteward/deskChoices";
+import { ClosedChoices } from "./CustomerChoiceCard";
 import { blockNonWebLinks } from "./customerLinks";
 import { CustomerWorkingLine } from "./CustomerProgressCard";
 import { MessageAttachments } from "./MessageAttachments";
@@ -15,6 +17,8 @@ const STICK_TO_END_PX = 48;
 function AssistantRow(props: {
   threadRef: ScopedThreadRef;
   row: Extract<CustomerRow, { kind: "assistant" }>;
+  /** True while this reply's questions are the card under the conversation. */
+  choicesOpen: boolean;
   onDocument: (path: string) => void;
 }) {
   // A streaming reply's row holds still while its text grows; the text comes from its own atom.
@@ -22,16 +26,23 @@ function AssistantRow(props: {
     props.row.streaming ? props.threadRef : null,
     props.row.itemId,
   );
-  const text = liveText ?? props.row.text;
-  if (text === "") return null;
+  const full = liveText ?? props.row.text;
+  if (full === "") return null;
+  const { text, questions } = readDeskChoices(full);
   return (
-    <div onClickCapture={(event) => blockNonWebLinks(event, props.onDocument)}>
-      <ChatMarkdown
-        appearance="light"
-        text={text}
-        cwd={undefined}
-        isStreaming={props.row.streaming}
-      />
+    <div
+      className="flex flex-col gap-2"
+      onClickCapture={(event) => blockNonWebLinks(event, props.onDocument)}
+    >
+      {text === "" ? null : (
+        <ChatMarkdown
+          appearance="light"
+          text={text}
+          cwd={undefined}
+          isStreaming={props.row.streaming}
+        />
+      )}
+      {questions.length > 0 && !props.choicesOpen ? <ClosedChoices questions={questions} /> : null}
     </div>
   );
 }
@@ -43,6 +54,8 @@ export function CustomerConversation(props: {
   /** False when a progress card already says the team is working. */
   showWorkingLine: boolean;
   workStartedAt: string | null;
+  /** The reply whose questions are being asked in a card below, if any. */
+  openChoicesId: string | null;
   /** Opens a document the assistant linked to. */
   onDocument: (path: string) => void;
   children: ReactNode;
@@ -101,6 +114,7 @@ export function CustomerConversation(props: {
                   key={row.id}
                   threadRef={props.threadRef}
                   row={row}
+                  choicesOpen={row.id === props.openChoicesId}
                   onDocument={props.onDocument}
                 />
               );

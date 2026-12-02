@@ -26,6 +26,8 @@ import { CustomerProgressCard } from "./CustomerProgressCard";
 import { conversationTasks, teamHands } from "./projectBackstage.logic";
 import { TeamProgress } from "./TeamProgress";
 import { customerStatus } from "./customerProjects.logic";
+import { openDeskChoices } from "@t3tools/client-runtime/supersteward/deskChoices";
+import { CustomerChoiceCard } from "./CustomerChoiceCard";
 import { CustomerQuestionCard } from "./CustomerQuestionCard";
 import { CustomerTeamStrip } from "./CustomerTeamStrip";
 import { OperatorBackstage } from "./OperatorBackstage";
@@ -147,6 +149,7 @@ function ThreadWorkspace(props: {
   const [document, setDocument] = useState<string | null>(null);
   // Behind the scenes: the project's way through the team, or this conversation's own detail.
   const [conversationDetail, setConversationDetail] = useState(false);
+  const [skippedChoices, setSkippedChoices] = useState<string | null>(null);
   const ops = useTeamOverview();
   const messages = useMessages();
   const overview = ops.status === "ready" || ops.status === "lost" ? ops.overview : null;
@@ -160,6 +163,10 @@ function ThreadWorkspace(props: {
       : teamWorking
         ? "working"
         : employeeWorkState(customerStatus(shell), shell.latestRun, nowMs);
+  const asked = thread.isWorking
+    ? null
+    : openDeskChoices(thread.rows, (row) => (row.kind === "assistant" ? row : null));
+  const choices = asked !== null && asked.id !== skippedChoices && !operator ? asked : null;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex h-14 shrink-0 items-center gap-3 px-5">
@@ -189,6 +196,7 @@ function ThreadWorkspace(props: {
             onDocument={openDocument}
             threadRef={threadRef}
             rows={thread.rows}
+            openChoicesId={choices?.id ?? null}
             showWorkingLine={teamWorking && thread.steps.length === 0}
             workStartedAt={thread.workStartedAt}
           >
@@ -216,6 +224,15 @@ function ThreadWorkspace(props: {
                 onSelectOption={thread.onSelectOption}
                 onChangeCustomAnswer={thread.onChangeCustomAnswer}
                 onAdvance={thread.onAdvanceQuestion}
+              />
+            ) : null}
+            {choices !== null ? (
+              <CustomerChoiceCard
+                key={choices.id}
+                questions={choices.questions}
+                busy={thread.isWorking}
+                onSend={thread.send}
+                onSkip={() => setSkippedChoices(choices.id)}
               />
             ) : null}
             {thread.hasPendingApproval && !backstage ? (
