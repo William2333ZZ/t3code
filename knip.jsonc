@@ -44,6 +44,13 @@
         "sign-macos.ts",
         "prepare-server-compile-cache.cjs",
         "smoke-desktop-app.ts",
+        // Local SuperSteward smoke runners (invoked by path, not imported).
+        "acp-exit-smoke.mjs",
+        "issue-pr-handling-smoke.mjs",
+        "kn-store-webhook-smoke.mjs",
+        "mixed-project-smoke.mjs",
+        "project-binding-smoke.mjs",
+        "project-members-smoke.mjs",
         "verify-windows-desktop-artifact.ts",
       ],
       "ignoreDependencies": ["esbuild"],

@@ -205,7 +205,9 @@ function namedProjectReadme(name: string): string {
 }
 
 function describeCommitFailure(stderr: string): string {
-  if (/identity unknown|tell me who you are|no (name|email) was given/i.test(stderr)) {
+  if (
+    /identity unknown|tell me who you are|no (name|email) was given|未提供邮件地址/i.test(stderr)
+  ) {
     return "Git has no name or email on this machine. Set user.name and user.email, then commit.";
   }
   const lines = stderr
@@ -482,6 +484,23 @@ const make = Effect.gen(function* () {
         .pipe(Effect.mapError((cause) => new NamedProjectCreateError({ workspaceRoot, cause }))),
     ]).pipe(Effect.onExit((exit) => (Exit.isSuccess(exit) ? Effect.void : removeFolder)));
     const [commitError, id] = prepared;
+    if (commitError === undefined) {
+      yield* Effect.gen(function* () {
+        const head = yield* git.execute({
+          operation: "ManagedProjectFolders.initialRevision",
+          cwd: workspaceRoot,
+          args: ["rev-parse", "HEAD"],
+          timeoutMs: 10_000,
+        });
+        yield* fileSystem.writeFileString(
+          path.join(workspaceRoot, ".git", "steward-initial-project.json"),
+          JSON.stringify({ version: 1, projectId: id, revision: head.stdout.trim() }),
+        );
+      }).pipe(
+        Effect.mapError((cause) => new NamedProjectFolderError({ folder: workspaceRoot, cause })),
+        Effect.onExit((exit) => (Exit.isSuccess(exit) ? Effect.void : removeFolder)),
+      );
+    }
     const project = yield* projects
       .create({
         commandId: CommandId.make(`named-project:${id}`),

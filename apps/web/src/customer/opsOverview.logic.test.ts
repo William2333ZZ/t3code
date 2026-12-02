@@ -123,9 +123,13 @@ describe("projectStatus", () => {
 });
 
 describe("parseOpsLink", () => {
-  it("takes the service and the code from a console link, over https only", () => {
+  it("takes the service and the code from a console link over https, or http on loopback", () => {
     expect(parseOpsLink(" https://box:41010/ops/enter/abc_-1 ")).toEqual({
       base: "https://box:41010",
+      code: "abc_-1",
+    });
+    expect(parseOpsLink("http://127.0.0.1:41010/ops/enter/abc_-1")).toEqual({
+      base: "http://127.0.0.1:41010",
       code: "abc_-1",
     });
     expect(parseOpsLink("http://box/ops/enter/abc")).toBeNull();

@@ -11,8 +11,10 @@ import {
   employeeWorkState,
   type EmployeeWorkState,
 } from "./companion.logic";
+import { ConnectTeamCard } from "./ConnectTeamCard";
 import { usePrimaryEmployee } from "./CustomerHome";
 import { useCustomerFace } from "./customerFace";
+import { OpsConnectCard } from "./OpsPanels";
 import { cardOwner } from "./projectsByPerson.logic";
 import { TeamPeople } from "./TeamPeople";
 import { TeamTown } from "./TeamTown";
@@ -98,6 +100,7 @@ function LocalTeamPage() {
   const operator = useCustomerFace().face === "operator";
   const employee = usePrimaryEmployee();
   const labels = useStateLabels();
+  const console = useOpsOverview();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const identity = useEnvironmentIdentities(
     primaryEnvironmentId === null ? [] : [primaryEnvironmentId],
@@ -160,11 +163,23 @@ function LocalTeamPage() {
           </div>
         ) : null}
         {employee === undefined ? (
-          <div className="text-(length:--customer-note) text-muted-foreground">
-            <T>This machine does not name its assistant yet.</T>
+          <div className="flex flex-col gap-2 text-(length:--customer-note) text-muted-foreground">
+            <div>
+              <T>This machine does not name its assistant yet.</T>
+            </div>
+            <div>
+              <T>
+                The town appears when this app is connected to the team's front desk. Ask an
+                operator to register this workstation, or paste an invitation below.
+              </T>
+            </div>
           </div>
         ) : null}
       </section>
+      <div className="flex flex-col gap-4">
+        {operator ? <OpsConnectCard lost={console.status === "lost"} /> : null}
+        <ConnectTeamCard />
+      </div>
       {operator && projectsByOwner.size > 0 ? (
         <section className="flex flex-col gap-2">
           <h2 className="text-base font-semibold">

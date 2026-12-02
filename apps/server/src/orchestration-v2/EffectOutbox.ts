@@ -380,6 +380,40 @@ export const layer: Layer.Layer<EffectOutboxV2, never, SqlClient.SqlClient> = La
               )
             )
         )
+        AND NOT (
+          candidate.effect_type = 'provider-turn.start'
+          AND EXISTS (
+            SELECT 1
+            FROM orchestration_v2_projection_threads AS target
+            JOIN orchestration_v2_projection_threads AS sibling ON sibling.project_id = target.project_id
+            WHERE target.thread_id = candidate.thread_id AND sibling.thread_id != target.thread_id
+              AND json_extract(target.payload_json, '$.lineage.parentThreadId') IS NULL
+              AND json_extract(target.payload_json, '$.delegatedFrom') IS NULL
+              AND json_extract(sibling.payload_json, '$.lineage.parentThreadId') IS NULL
+              AND json_extract(sibling.payload_json, '$.delegatedFrom') IS NULL
+              AND (EXISTS (
+                SELECT 1 FROM orchestration_v2_effect_outbox AS active
+                WHERE active.thread_id = sibling.thread_id AND active.status = 'running'
+                  AND active.effect_type = 'provider-turn.start'
+              ) OR EXISTS (
+                -- A run is projected as starting before its start is claimed. Let eligible
+                -- pending starts compete in the outer claim order (including retry backoff).
+                -- A different run's pending start must never mask this run's activity.
+                SELECT 1 FROM orchestration_v2_projection_runs AS run
+                WHERE run.thread_id = sibling.thread_id AND run.status IN ('starting', 'running', 'waiting')
+                  AND NOT (
+                    run.status = 'starting' AND json_extract(run.payload_json, '$.startedAt') IS NULL
+                    AND COALESCE((
+                      SELECT start.status FROM orchestration_v2_effect_outbox AS start
+                      WHERE start.thread_id = run.thread_id AND start.effect_type = 'provider-turn.start'
+                        AND json_extract(start.payload_json, '$.runId') = run.run_id
+                      -- Recovery may have enqueued a replacement after cancellation.
+                      ORDER BY start.rowid DESC LIMIT 1
+                    ), '') IN ('pending', 'failed', 'cancelled')
+                  )
+              ))
+          )
+        )
         AND ${
           maxRunningTitleGenerations === undefined
             ? sql`1 = 1`

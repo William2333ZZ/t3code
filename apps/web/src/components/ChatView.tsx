@@ -292,11 +292,13 @@ import {
   useThreadStatus,
   useThreadHistory,
   useQuietThreadShell,
+  useQuietThreadShells,
   useThreadCheckpointSummaries,
 } from "../state/entities";
 import { useEnvironmentShellHasSnapshot } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
 import { DraftHeroHeadline } from "./chat/DraftHeroHeadline";
+import { canWaitForProject, hasActiveProjectSibling } from "./chat/projectWait";
 import { ExpandedImageDialogHost, openExpandedImagePreview } from "./chat/ExpandedImageDialog";
 import {
   BranchRestoreConfirmHost,
@@ -454,6 +456,21 @@ type ChatViewProps =
 const DismissedFallbackWindowSchema = Schema.NullOr(Schema.String);
 
 const ignoreComposerFocus = () => {};
+
+function ProjectWaitNotice({
+  thread,
+}: {
+  thread: NonNullable<ReturnType<typeof useQuietThreadShell>>;
+}) {
+  const gt = useGT();
+  const siblings = useQuietThreadShells();
+  const blocked = hasActiveProjectSibling(thread, siblings);
+  return blocked ? (
+    <div role="status" className="px-4 py-2 text-sm text-muted-foreground">
+      {gt("Waiting for another task in this project to finish.")}
+    </div>
+  ) : null;
+}
 
 export default function ChatView(props: ChatViewProps) {
   const gt = useGT();
@@ -3566,6 +3583,10 @@ export default function ChatView(props: ChatViewProps) {
             />
           </header>
         )}
+
+        {canWaitForProject(serverThreadShell) ? (
+          <ProjectWaitNotice thread={serverThreadShell} />
+        ) : null}
 
         <div className="relative flex min-h-0 min-w-0 flex-1">
           <ThreadFindCanvas

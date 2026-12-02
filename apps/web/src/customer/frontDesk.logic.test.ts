@@ -1,7 +1,7 @@
 import { EnvironmentId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { frontDeskEnvironmentId } from "./frontDesk.logic";
+import { frontDeskEnvironmentId, teamHasFrontDesk } from "./frontDesk.logic";
 import type { OpsOverview } from "./opsOverview.logic";
 
 const here = EnvironmentId.make("here");
@@ -52,5 +52,29 @@ describe("frontDeskEnvironmentId", () => {
     expect(
       frontDeskEnvironmentId([{ environmentId: here, employee: undefined, connected: true }], null),
     ).toBeNull();
+  });
+
+  it("knows the team has a desk even when that environment is not connected", () => {
+    expect(
+      teamHasFrontDesk(
+        [
+          { environmentId: vega, employee: employee("vega", "worker"), connected: true },
+          { environmentId: iris, employee: employee("iris", "desk"), connected: false },
+        ],
+        null,
+      ),
+    ).toBe(true);
+    expect(
+      teamHasFrontDesk(
+        [{ environmentId: vega, employee: employee("vega", "worker"), connected: true }],
+        { employees: [{ id: "iris", role: "desk" }] } as unknown as Pick<OpsOverview, "employees">,
+      ),
+    ).toBe(true);
+    expect(
+      teamHasFrontDesk(
+        [{ environmentId: vega, employee: employee("vega", "worker"), connected: true }],
+        null,
+      ),
+    ).toBe(false);
   });
 });

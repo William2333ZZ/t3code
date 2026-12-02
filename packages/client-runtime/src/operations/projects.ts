@@ -51,6 +51,14 @@ export function availableScratchWorkspaceRoot(
     : null;
 }
 
+export function availableNewProjectsRoot(
+  phase: EnvironmentConnectionPhase | undefined,
+  canOperate: boolean,
+  root: string | null | undefined,
+): string | null {
+  return canOperate && canCreateProjectInEnvironment(phase) ? (root ?? null) : null;
+}
+
 export interface AddProjectRemoteSourceReadinessEntry {
   readonly ready: boolean;
   readonly hint: string | null;

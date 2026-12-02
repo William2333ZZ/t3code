@@ -111,9 +111,17 @@ a merge conflict can be judged quickly.
 
 New files: `packages/contracts/src/person.ts`, `apps/server/src/auth/PersonBindings.ts`,
 `apps/server/src/orchestration-v2/threadOwner.ts`, `apps/server/src/environment/ServerEmployee.ts`, `apps/server/src/cli/threadOwner.ts`,
-`apps/web/src/components/chat/EmployeeCard.tsx`, `apps/web/src/customer/`, `apps/web/src/routes/c*.tsx`.
+`apps/web/src/components/chat/EmployeeCard.tsx`, `apps/web/src/customer/`, `apps/web/src/routes/c*.tsx`,
+`apps/server/src/project/projectAccess.ts`, `apps/server/src/project/ProjectMembers.ts`.
 
 **No numbered migration.** People are stored in a `person_bindings` table that
-`PersonBindings` creates itself. Upstream numbers its migrations in one sequence and its migrator
-skips every id up to the highest one recorded, so a migration numbered here would collide with
-the next one upstream adds.
+`PersonBindings` creates itself. Project members use a `project_members` table created the same way.
+Upstream numbers its migrations in one sequence and its migrator skips every id up to the highest
+one recorded, so a migration numbered here would collide with the next one upstream adds.
+
+### Project members (ToC)
+
+Only the service provider may add or remove project members; a consumer session cannot. Creating a
+project as a named person adds that person automatically. Until a project has at least one member,
+snapshots stay open (legacy). Once membership exists, HTTP project snapshot and mutate hide or
+refuse projects the caller is not allowed to see.

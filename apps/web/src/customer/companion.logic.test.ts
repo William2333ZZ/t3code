@@ -58,8 +58,14 @@ describe("employeeWorkState", () => {
 });
 
 describe("companion sheets", () => {
-  it("accepts absolute https and data-image addresses", () => {
+  it("accepts absolute https, loopback http, and data-image addresses", () => {
     expect(companionSheetUrl("https://pets.example/a.webp")).toBe("https://pets.example/a.webp");
+    expect(companionSheetUrl("http://127.0.0.1:41010/ops/pets/tiko.png")).toBe(
+      "http://127.0.0.1:41010/ops/pets/tiko.png",
+    );
+    expect(companionSheetUrl("http://localhost:41010/ops/pets/tiko.png")).toBe(
+      "http://localhost:41010/ops/pets/tiko.png",
+    );
     expect(companionSheetUrl("data:image/webp;base64,AAAA")).toBe("data:image/webp;base64,AAAA");
   });
 

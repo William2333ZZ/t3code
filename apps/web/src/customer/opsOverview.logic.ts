@@ -166,7 +166,11 @@ export function parseOpsLink(
   if (!URL.canParse(text)) return null;
   const url = new URL(text);
   const match = /^\/ops\/(?:enter|token)\/([A-Za-z0-9_-]{1,128})$/.exec(url.pathname);
-  if (url.protocol !== "https:" || match === null) return null;
+  // HTTPS everywhere in production; plain HTTP is accepted only on a loopback host for local gateways.
+  const loopback =
+    url.hostname === "127.0.0.1" || url.hostname === "localhost" || url.hostname === "[::1]";
+  const allowed = url.protocol === "https:" || (url.protocol === "http:" && loopback);
+  if (!allowed || match === null) return null;
   return { base: url.origin, code: match[1]! };
 }
 

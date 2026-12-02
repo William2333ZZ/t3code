@@ -88,13 +88,20 @@ export function busiestWorkState(states: ReadonlyArray<EmployeeWorkState>): Empl
 }
 
 /**
- * The sheet URL a client may draw: an absolute https address or a data image. A relative one would
- * resolve against whichever client draws it, not the environment. Anything else gets the robot.
+ * The sheet URL a client may draw: an absolute https address, a loopback http address (local
+ * gateways), or a data image. A relative one would resolve against whichever client draws it, not
+ * the environment. Anything else gets the robot.
  */
 export function companionSheetUrl(raw: string | undefined): string | null {
   if (raw === undefined || !URL.canParse(raw)) return null;
   const url = new URL(raw);
   if (url.protocol === "https:") return url.href;
+  if (
+    url.protocol === "http:" &&
+    (url.hostname === "127.0.0.1" || url.hostname === "localhost" || url.hostname === "[::1]")
+  ) {
+    return url.href;
+  }
   return url.protocol === "data:" && /^data:image\//i.test(url.href) ? url.href : null;
 }
 

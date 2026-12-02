@@ -393,10 +393,13 @@ export default defineConfig(({ command }) => {
         clientFiles: ["./src/main.tsx"],
       },
       watch: { exclude: rolldownWatchExclude },
-      ...(devProxyTarget
-        ? {
-            // Share prefixes with the backend catch-all so the proxy and 404 lists cannot drift.
-            proxy: Object.fromEntries(
+      proxy: {
+        ...(process.env.T3_LOCAL_STEWARD_GATEWAY === "1"
+          ? { "/e/": { target: "http://127.0.0.1:41010", ws: true } }
+          : {}),
+        ...(devProxyTarget
+          ? // Share prefixes with the backend catch-all so the proxy and 404 lists cannot drift.
+            Object.fromEntries(
               DEV_PROXIED_PATH_PREFIXES.map((prefix) => [
                 prefix,
                 {
@@ -405,9 +408,9 @@ export default defineConfig(({ command }) => {
                   ...(prefix === "/ws" || prefix === "/api" ? { ws: true } : {}),
                 },
               ]),
-            ),
-          }
-        : {}),
+            )
+          : {}),
+      },
       // Electron needs an explicit HMR host; elsewhere derive it from page origin for Tailscale/LAN.
       ...(explicitHost
         ? {

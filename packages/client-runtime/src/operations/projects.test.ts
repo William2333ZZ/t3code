@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
 
 import {
+  availableNewProjectsRoot,
   findExistingAddProject,
   getCloneDestinationForPickedFolder,
   getCloneDestinationPath,
@@ -19,6 +20,24 @@ import type { EnvironmentProject } from "../state/models.ts";
 import { isFilesystemBrowseQuery } from "../state/projects.ts";
 
 describe("add project shared logic", () => {
+  it("offers the configured project root only on an operable, connected machine", () => {
+    const root = "/srv/projects";
+    expect(availableNewProjectsRoot("connected", true, root)).toBe(root);
+    expect(availableNewProjectsRoot("connected", false, root)).toBeNull();
+    expect(availableNewProjectsRoot("connected", true, null)).toBeNull();
+    for (const phase of [
+      undefined,
+      "offline",
+      "available",
+      "connecting",
+      "reconnecting",
+      "error",
+      "unsupported",
+    ] as const) {
+      expect(availableNewProjectsRoot(phase, true, root)).toBeNull();
+    }
+  });
+
   it("starts the Add Project picker on a browsable path for a relative base directory", () => {
     expect(isFilesystemBrowseQuery(getAddProjectInitialQuery("Desktop/dev"))).toBe(true);
     expect(getAddProjectInitialQuery("Desktop/dev")).toBe("~/Desktop/dev/");

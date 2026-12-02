@@ -11,7 +11,7 @@ import { useAtomCommand } from "../state/use-atom-command";
  * Where a customer pastes the invitation link they were sent, when opening it did not bring them
  * here by itself. The customer face has no settings page, so without this they would have no way in.
  */
-function ConnectTeamCard(props: { full?: boolean } = {}) {
+export function ConnectTeamCard(props: { full?: boolean } = {}) {
   const gt = useGT();
   const [link, setLink] = useState("");
   const [problem, setProblem] = useState<string | null>(null);

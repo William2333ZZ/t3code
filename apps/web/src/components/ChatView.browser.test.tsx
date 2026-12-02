@@ -133,6 +133,46 @@ vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
   trackRpcRequestSent: () => {},
 }));
 
+it("restores the provider start failure and a ready composer from the thread snapshot", async () => {
+  const thread = threadWithHistory("failed-provider-start", 1);
+  const reason = "This conversation is open in another Codex client.";
+  using _environment = installFakeEnvironment([
+    {
+      ...thread,
+      runs: [{ ...thread.runs[0]!, startedAt: null, status: "failed" }],
+      items: [
+        thread.items[0]!,
+        {
+          ...thread.items[1]!,
+          type: "error",
+          title: "Provider turn failed to start",
+          status: "failed",
+          failure: { class: "provider_error", message: reason, code: null, retryable: null },
+        },
+      ],
+    },
+  ]);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  await expect.element(page.getByRole("alert").getByText(reason, { exact: true })).toBeVisible();
+  await userEvent.click(page.getByTestId("composer-editor"));
+  await insertText("Try again");
+  await expect.element(page.getByRole("button", { name: "Submit message" })).toBeEnabled();
+  await expect
+    .element(page.getByRole("button", { name: "Stop generation" }))
+    .not.toBeInTheDocument();
+});
+
 it("opens a linked Linear issue from an inactive thread's sidebar badge", async () => {
   const style = document.createElement("style");
   style.textContent = stylesheet;

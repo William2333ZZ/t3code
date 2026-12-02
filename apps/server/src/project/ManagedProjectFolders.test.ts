@@ -452,6 +452,19 @@ it.effect("starts a named project as a committed repository, and suffixes a take
         assert.equal(project.title, "Pinball Stats");
         assert.equal(project.workspaceRoot, first.workspaceRoot);
 
+        assert.deepEqual(
+          JSON.parse(
+            yield* fileSystem.readFileString(
+              path.join(first.workspaceRoot, ".git", "steward-initial-project.json"),
+            ),
+          ),
+          {
+            version: 1,
+            projectId: first.projectId,
+            revision: yield* gitOutput(first.workspaceRoot, ["rev-parse", "HEAD"]),
+          },
+        );
+
         const readme = yield* fileSystem.readFileString(
           path.join(first.workspaceRoot, "README.md"),
         );

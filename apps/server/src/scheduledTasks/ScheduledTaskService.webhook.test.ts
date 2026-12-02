@@ -2008,11 +2008,14 @@ it.effect.each([false, true])(
   },
 );
 
-it.effect("checks filters after the signature and max age, and runs only matching deliveries", () =>
+it.effect("binds signed GitHub issues and pull requests to one repository, task and project", () =>
   withService(({ service, launches }) =>
     Effect.gen(function* () {
+      const repository = "LanShanPi/kn_store";
       const { task } = yield* service.upsert(
         yield* webhookTaskInput({
+          threadMode: "new_thread",
+          prompt: "Triage {{headers.x-github-event}} in {{body.repository.full_name}}",
           schedule: {
             type: "webhook",
             signature: {
@@ -2023,26 +2026,40 @@ it.effect("checks filters after the signature and max age, and runs only matchin
             },
             maxDeliveryAgeMinutes: 30,
             filters: [
-              { path: "headers.x-github-event", op: "equals", value: "pull_request" },
+              { path: "headers.x-github-event", op: "in", value: ["issues", "pull_request"] },
               { path: "body.action", op: "in", value: ["opened", "reopened"] },
+              { path: "body.repository.full_name", op: "equals", value: repository },
+              { path: "headers.x-github-delivery", op: "exists" },
             ],
+            dedupe: { replayKey: "{{headers.x-github-delivery}}" },
           },
         }),
       );
       const delivery = (
         event: string,
         action: string,
-        options: { readonly signed?: boolean; readonly receivedAt?: string } = {},
+        options: {
+          readonly secret?: string;
+          readonly receivedAt?: string;
+          readonly repo?: string;
+        } = {},
       ) => {
         const body = new TextEncoder().encode(
-          JSON.stringify({ action, pull_request: { url: "https://github.com/org/repo/pull/45" } }),
+          JSON.stringify({
+            action,
+            repository: { full_name: options.repo ?? repository },
+            ...(event === "issues" ? { issue: { number: 12 } } : { pull_request: { number: 45 } }),
+          }),
         );
-        const signature = `sha256=${NodeCrypto.createHmac("sha256", "s3cret").update(body).digest("hex")}`;
+        const signature = `sha256=${NodeCrypto.createHmac("sha256", options.secret ?? "s3cret")
+          .update(body)
+          .digest("hex")}`;
         return requestFor(task, {
           headers: {
             "content-type": "application/json",
             "x-github-event": event,
-            ...(options.signed === false ? {} : { "x-hub-signature-256": signature }),
+            "x-github-delivery": `test-delivery-${event}`,
+            "x-hub-signature-256": signature,
           },
           body,
           bodyText: new TextDecoder().decode(body),
@@ -2055,8 +2072,10 @@ it.effect("checks filters after the signature and max age, and runs only matchin
       const old = DateTime.formatIso(DateTime.subtract(now, { minutes: 31 }));
 
       // A request failing a filter is still refused first for its signature or age.
-      const unsigned = yield* service.triggerWebhook(delivery("push", "opened", { signed: false }));
-      assert.equal(unsigned._tag, "rejected_signature");
+      const invalid = yield* service.triggerWebhook(
+        delivery("push", "opened", { secret: "wrong" }),
+      );
+      assert.equal(invalid._tag, "rejected_signature");
       const tooOld = yield* service.triggerWebhook(delivery("push", "opened", { receivedAt: old }));
       assert.equal(tooOld._tag, "expired");
 
@@ -2064,14 +2083,29 @@ it.effect("checks filters after the signature and max age, and runs only matchin
       const wrongAction = yield* service.triggerWebhook(delivery("pull_request", "closed"));
       assert.deepInclude(wrongEvent, { _tag: "accepted", outcome: "filtered" });
       assert.deepInclude(wrongAction, { _tag: "accepted", outcome: "filtered" });
+      const wrongRepo = yield* service.triggerWebhook(
+        delivery("issues", "opened", { repo: "other/kn_store" }),
+      );
+      assert.deepInclude(wrongRepo, { _tag: "accepted", outcome: "filtered" });
       assert.equal(yield* Queue.size(launches), 0);
       const [listed] = (yield* service.list()).tasks;
       assert.equal(listed?.runCount, 0);
       assert.equal(listed?.lastRunStatus, "never");
 
-      const matched = yield* service.triggerWebhook(delivery("pull_request", "opened"));
-      assert.deepInclude(matched, { _tag: "accepted", outcome: "accepted" });
-      assert.include((yield* Queue.take(launches)).initialMessage?.text ?? "", "pull/45");
+      for (const event of ["issues", "pull_request"]) {
+        const request = delivery(event, "opened");
+        const matched = yield* service.triggerWebhook(request);
+        assert.deepInclude(matched, { _tag: "accepted", outcome: "accepted" });
+        const launch = yield* Queue.take(launches);
+        assert.equal(launch.projectId, "project-webhook");
+        assert.equal(launch.initialMessage?.scheduledTaskId, task.id);
+        assert.include(launch.initialMessage?.text ?? "", `>${event}<`);
+        assert.deepInclude(yield* service.triggerWebhook(request), {
+          _tag: "accepted",
+          outcome: "duplicate",
+        });
+      }
+      assert.equal(yield* Queue.size(launches), 0);
 
       const deliveries = (yield* service.listWebhookDeliveries({
         id: task.id,
@@ -2083,6 +2117,7 @@ it.effect("checks filters after the signature and max age, and runs only matchin
       assert.sameDeepMembers(filtered, [
         [true, "Filter 1 (headers.x-github-event) did not match."],
         [true, "Filter 2 (body.action) did not match."],
+        [true, "Filter 3 (body.repository.full_name) did not match."],
       ]);
     }),
   ),

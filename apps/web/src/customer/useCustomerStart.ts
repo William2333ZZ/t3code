@@ -62,7 +62,11 @@ export function useCustomerStart() {
   ): Promise<ScopedProjectRef | null> => {
     const failed = gt("That didn't start. Please try again.");
     if (environmentId === null) {
-      setError(failed);
+      setError(
+        gt(
+          "Connect to the front desk first. New work starts there (not on an engineer's machine) so the team can build, review and publish it.",
+        ),
+      );
       return null;
     }
     // Resolved before anything is created, so an environment with no model leaves nothing behind.

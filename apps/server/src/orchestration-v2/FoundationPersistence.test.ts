@@ -2738,6 +2738,130 @@ it.layer(layerTest)("orchestration V2 foundation persistence", (it) => {
     }),
   );
 
+  it.effect.each(["completed", "failed"] as const)(
+    "serializes project starts until the run is %s",
+    (terminal) =>
+      Effect.gen(function* () {
+        const outbox = yield* EffectOutbox.EffectOutboxV2;
+        const sink = yield* EventSink.EventSinkV2;
+        const now = yield* DateTime.now;
+        const sameProjectA = makeThread(ThreadId.make("project-queue-a"), now);
+        const sameProjectB = {
+          ...makeThread(ThreadId.make("project-queue-b"), now),
+          projectId: sameProjectA.projectId,
+        };
+        const otherProject = makeThread(ThreadId.make("project-queue-c"), now);
+        yield* sink.write({
+          events: [
+            threadCreatedEvent({ id: "project-queue:create-a", thread: sameProjectA, now }),
+            threadCreatedEvent({ id: "project-queue:create-b", thread: sameProjectB, now }),
+            threadCreatedEvent({ id: "project-queue:create-c", thread: otherProject, now }),
+          ],
+        });
+        const effects = [
+          [sameProjectA.id, "a"],
+          [sameProjectB.id, "b"],
+          [otherProject.id, "c"],
+        ] as const;
+        yield* outbox.enqueue(
+          effects.map(([threadId, suffix]) => ({
+            id: `effect:project-queue:${suffix}`,
+            commandId: CommandId.make(`command:project-queue:${suffix}`),
+            threadId,
+            request: {
+              type: "provider-turn.start" as const,
+              runId: RunId.make(`run:project-queue:${suffix}`),
+            },
+          })),
+        );
+        const startingRuns = effects.map(([threadId, suffix]): OrchestrationV2Run => ({
+          id: RunId.make(`run:project-queue:${suffix}`),
+          threadId,
+          ordinal: 1,
+          providerInstanceId,
+          modelSelection,
+          providerThreadId: null,
+          userMessageId: MessageId.make(`message:project-queue:${suffix}`),
+          rootNodeId: null,
+          activeAttemptId: null,
+          status: "starting",
+          queuePosition: null,
+          requestedAt: now,
+          startedAt: null,
+          completedAt: null,
+          checkpointId: null,
+          contextHandoffId: null,
+        }));
+        yield* sink.write({
+          events: startingRuns.map((run) => ({
+            id: EventId.make(`project-queue:created:${run.id}`),
+            type: "run.created" as const,
+            threadId: run.threadId,
+            runId: run.id,
+            occurredAt: now,
+            payload: run,
+          })),
+        });
+        const run = startingRuns[0]!;
+        const update = (status: OrchestrationV2Run["status"]) =>
+          sink.write({
+            events: [
+              {
+                id: EventId.make(`project-queue:${status}`),
+                type: "run.updated",
+                threadId: run.threadId,
+                runId: run.id,
+                occurredAt: now,
+                payload: {
+                  ...run,
+                  status,
+                  startedAt: now,
+                  completedAt: status === terminal ? now : null,
+                },
+              },
+            ],
+          });
+        const claims = yield* Effect.forEach(
+          ["worker-1", "worker-2", "worker-3"],
+          (workerId) => outbox.claimNext({ workerId }),
+          { concurrency: "unbounded" },
+        );
+        const owners = claims.flatMap(Option.toArray);
+        assert.sameMembers(
+          owners.map((row) => row.threadId),
+          [sameProjectA.id, otherProject.id],
+        );
+        const pending = Option.getOrThrow(yield* outbox.get("effect:project-queue:b"));
+        assert.equal(pending.status, "pending");
+        assert.equal(pending.attemptCount, 0);
+        const sameProjectOwner = owners.find((row) => row.threadId === sameProjectA.id)!;
+        const otherProjectOwner = owners.find((row) => row.threadId === otherProject.id)!;
+        assert.isTrue(Option.isNone(yield* outbox.claimNext({ workerId: "early" })));
+        yield* outbox.succeed({
+          effectId: otherProjectOwner.id,
+          workerId: otherProjectOwner.leaseOwner!,
+        });
+        yield* outbox.succeed({
+          effectId: sameProjectOwner.id,
+          workerId: sameProjectOwner.leaseOwner!,
+        });
+        assert.isTrue(Option.isNone(yield* outbox.claimNext({ workerId: "after-accept" })));
+        yield* update("running");
+        assert.isTrue(Option.isNone(yield* outbox.nextClaimableAt()));
+        yield* update("waiting");
+        assert.isTrue(Option.isNone(yield* outbox.nextClaimableAt()));
+        yield* update(terminal);
+        const afterFailure = yield* outbox.claimNext({ workerId: "project-queue-worker-3" });
+        assert.isTrue(Option.isSome(afterFailure));
+        assert.equal(Option.getOrThrow(afterFailure).threadId, sameProjectB.id);
+
+        yield* outbox.succeed({
+          effectId: Option.getOrThrow(afterFailure).id,
+          workerId: "project-queue-worker-3",
+        });
+      }).pipe(Effect.provide(Layer.fresh(layerTest))),
+  );
+
   it.effect("wakes a settle waiter when its effect finishes", () =>
     Effect.gen(function* () {
       const outbox = yield* EffectOutbox.EffectOutboxV2;
