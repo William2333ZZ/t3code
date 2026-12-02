@@ -1,4 +1,9 @@
-import { readHostedPairingRequest } from "@t3tools/shared/remote";
+import {
+  invitationAppLinks,
+  readHostedPairingRequest,
+  readInvitationPageUrl,
+  readPairingAppLink,
+} from "@t3tools/shared/remote";
 import { gatewayPrefixOf } from "@t3tools/shared/url";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-react-native";
@@ -128,4 +133,51 @@ export function linkedAuthorityOf(
     host: target.hostname,
     certificate: base64.padEnd(Math.ceil(base64.length / 4) * 4, "="),
   };
+}
+
+const INVITATION_TIMEOUT_MS = 15_000;
+
+/**
+ * The links behind what the person pasted: an invitation page's own, asked of the page as data, or
+ * the pasted link itself. Null when it is no invitation at all; empty when the page has none left.
+ */
+export async function invitationLinks(
+  pasted: string,
+  ask: typeof fetch = fetch,
+): Promise<ReadonlyArray<string> | null> {
+  const page = readInvitationPageUrl(pasted);
+  if (page === null) {
+    const link = pasted.trim();
+    return readPairingAppLink(link) !== null || /^https?:\/\//.test(link) ? [link] : null;
+  }
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), INVITATION_TIMEOUT_MS);
+  try {
+    const answer = await ask(page, {
+      headers: { accept: "application/json" },
+      signal: abort.signal,
+    });
+    return answer.ok ? invitationAppLinks(await answer.json()) : [];
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Pairs with each link an invitation gives, in turn. Joined when any paired; `noneLeft` when it gave none. */
+export async function pairEachInvitationLink(
+  pasted: string,
+  pair: (link: string) => Promise<{ readonly ok: boolean; readonly error: string | null }>,
+  noneLeft: string,
+): Promise<{ readonly ok: boolean; readonly error: string | null }> {
+  const links = (await invitationLinks(pasted)) ?? [];
+  let failure = links.length > 0 ? null : noneLeft;
+  let joined = false;
+  for (const link of links) {
+    const outcome = await pair(link);
+    if (outcome.ok) joined = true;
+    else failure ??= outcome.error;
+  }
+  return { ok: joined, error: joined ? null : failure };
 }

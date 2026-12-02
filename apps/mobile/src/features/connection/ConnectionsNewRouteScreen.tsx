@@ -24,8 +24,14 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { AppText as Text, AppTextInput, type AppTextInputProps } from "../../components/ui/AppText";
 import { FrostedCutout } from "../../components/ui/FrostedCutout";
-import { buildPairingUrl, extractPairingUrlFromQrPayload, parsePairingUrl } from "./pairing";
+import {
+  buildPairingUrl,
+  extractPairingUrlFromQrPayload,
+  pairEachInvitationLink,
+  parsePairingUrl,
+} from "./pairing";
 import { rememberLinkedAuthority } from "../../native/linkedAuthorities";
+import { readInvitationPageUrl } from "@t3tools/shared/remote";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { hasCloudPublicConfig } from "../cloud/publicConfig";
@@ -172,13 +178,26 @@ function PairingForm({
     }
   };
 
+  // An invitation page's address pairs with every link the page lists; anything else is one pairing url.
+  const connect = (pairingUrl: string) =>
+    codeInput.trim() !== "" || readInvitationPageUrl(hostInput) === null
+      ? onConnectPress(pairingUrl, routeFor)
+      : pairEachInvitationLink(
+          hostInput,
+          (link) => {
+            rememberLinkedAuthority(link);
+            return onConnectPress(extractPairingUrlFromQrPayload(link));
+          },
+          gt("This invitation has run out or was already used. Ask whoever sent it for a new one."),
+        );
+
   const handleSubmit = async () => {
     const pairingUrl = buildPairingUrl(hostInput, codeInput);
     setOwnAttempt(true);
     setSubmitError(null);
     setIsSubmitting(true);
     onChangeConnectionPairingUrl(pairingUrl);
-    const outcome = await onConnectPress(pairingUrl, routeFor);
+    const outcome = await connect(pairingUrl);
     setIsSubmitting(false);
     setSubmitError(outcome.error);
     void Haptics.notificationAsync(
