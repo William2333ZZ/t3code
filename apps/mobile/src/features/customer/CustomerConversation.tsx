@@ -1,4 +1,12 @@
 import { isPendingUserInputOptionSelected } from "@t3tools/client-runtime/state/pending-user-input";
+import {
+  type DeskChoiceAnswer,
+  type DeskChoiceQuestion,
+  deskChoiceReply,
+  isDeskChoiceAnswered,
+  openDeskChoices,
+  readDeskChoices,
+} from "@t3tools/client-runtime/supersteward/deskChoices";
 import type { OpsTask } from "@t3tools/client-runtime/supersteward/teamOverview";
 import { T, useGT, useLocale, useMessages } from "gt-react-native";
 import { type ComponentRef, useRef, useState } from "react";
@@ -27,8 +35,141 @@ import { refreshTeam } from "./teamSource";
 const NOTHING_EXPANDED: ReadonlySet<never> = new Set();
 const noSideChat = async () => false;
 
+const NOTHING: DeskChoiceAnswer = { picked: [], typed: "" };
+
+/** The front desk's questions, answered by picking options or typing; the picks go back as a message. */
+function Choices(props: {
+  readonly questions: ReadonlyArray<DeskChoiceQuestion>;
+  readonly onSend: (text: string) => void;
+  readonly onSkip: () => void;
+}) {
+  const gt = useGT();
+  const [answers, setAnswers] = useState<ReadonlyArray<DeskChoiceAnswer>>(() =>
+    props.questions.map(() => NOTHING),
+  );
+  const [sent, setSent] = useState(false);
+  // One question with one pick is answered by the tap itself.
+  const quick = props.questions.length === 1 && !props.questions[0]!.multi;
+  const send = (next: ReadonlyArray<DeskChoiceAnswer>) => {
+    const text = deskChoiceReply(props.questions, next);
+    if (text === "") return;
+    setSent(true);
+    props.onSend(text);
+  };
+  // Through the latest state, so two quick picks both count.
+  const change = (index: number, to: (answer: DeskChoiceAnswer) => DeskChoiceAnswer) => {
+    const apply = (all: ReadonlyArray<DeskChoiceAnswer>) =>
+      all.map((entry, at) => (at === index ? to(entry) : entry));
+    setAnswers(apply);
+    return apply(answers);
+  };
+  return (
+    <View className="gap-3 rounded-3xl border border-primary/40 bg-card px-4 py-3.5">
+      {props.questions.map((question, index) => {
+        const answer = answers[index]!;
+        return (
+          <View key={question.question + question.options[0]?.label} className="gap-2">
+            {question.question === "" ? null : (
+              <Text className="text-base text-foreground">
+                {question.question}
+                {question.multi ? (
+                  <Text className="text-sm text-foreground-secondary">
+                    {"  "}
+                    <T>Pick any</T>
+                  </Text>
+                ) : null}
+              </Text>
+            )}
+            {question.options.map((option) => {
+              const selected = answer.picked.includes(option.label);
+              return (
+                <Pressable
+                  key={option.label}
+                  accessibilityRole={question.multi ? "checkbox" : "radio"}
+                  accessibilityState={{ checked: selected, disabled: sent }}
+                  disabled={sent}
+                  onPress={() => {
+                    const next = change(index, (was) =>
+                      question.multi
+                        ? {
+                            ...was,
+                            picked: was.picked.includes(option.label)
+                              ? was.picked.filter((label) => label !== option.label)
+                              : [...was.picked, option.label],
+                          }
+                        : { picked: [option.label], typed: "" },
+                    );
+                    if (quick) send(next);
+                  }}
+                  className={cn(
+                    "flex-row items-center gap-2 rounded-2xl border px-3.5 py-3",
+                    selected ? "border-primary bg-primary/10" : "border-border bg-input",
+                  )}
+                >
+                  <Text className="shrink font-t3-medium text-base text-foreground">
+                    {option.label}
+                  </Text>
+                  {option.recommended ? (
+                    <Text className="text-xs text-primary">
+                      <T>Recommended</T>
+                    </Text>
+                  ) : null}
+                </Pressable>
+              );
+            })}
+            <AppTextInput
+              value={answer.typed}
+              onChangeText={(typed) =>
+                change(index, (was) => ({ picked: question.multi ? was.picked : [], typed }))
+              }
+              placeholder={gt("Or say it in your own words")}
+              editable={!sent}
+              multiline
+            />
+          </View>
+        );
+      })}
+      <View className="flex-row items-center justify-end gap-2">
+        <Button label={gt("Skip")} tone="text" onPress={props.onSkip} disabled={sent} />
+        <Button
+          label={gt("Send answer")}
+          onPress={() => send(answers)}
+          disabled={sent || !answers.some(isDeskChoiceAnswered)}
+        />
+      </View>
+    </View>
+  );
+}
+
+/** Questions that can no longer be answered here, kept so the conversation still reads whole. */
+function ClosedChoices(props: { readonly questions: ReadonlyArray<DeskChoiceQuestion> }) {
+  return (
+    <View className="gap-2">
+      {props.questions.map((question) => (
+        <View key={question.question + question.options[0]?.label} className="gap-1">
+          {question.question === "" ? null : (
+            <Text className="text-sm text-foreground-secondary">{question.question}</Text>
+          )}
+          <View className="flex-row flex-wrap gap-1.5">
+            {question.options.map((option) => (
+              <Text
+                key={option.label}
+                className="rounded-xl border border-border px-2.5 py-0.5 text-sm text-foreground-secondary"
+              >
+                {option.label}
+              </Text>
+            ))}
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function Row(props: {
   readonly row: CustomerRow;
+  /** True while this reply's questions are the card under the conversation. */
+  readonly choicesOpen: boolean;
   readonly speaker: string | null;
   readonly onLink: (href: string) => void;
 }) {
@@ -51,7 +192,8 @@ function Row(props: {
           ) : null}
         </View>
       );
-    case "assistant":
+    case "assistant": {
+      const { text, questions } = readDeskChoices(row.text);
       return (
         <View className="gap-1.5">
           {props.speaker !== null ? (
@@ -60,13 +202,19 @@ function Row(props: {
               <Text className="font-t3-bold text-sm text-foreground">{props.speaker}</Text>
             </View>
           ) : null}
-          <SelectableMarkdownText
-            markdown={row.text}
-            textStyle={styles.nativeTextStyle}
-            onLinkPress={props.onLink}
-          />
+          {text === "" ? null : (
+            <SelectableMarkdownText
+              markdown={text}
+              textStyle={styles.nativeTextStyle}
+              onLinkPress={props.onLink}
+            />
+          )}
+          {questions.length > 0 && !props.choicesOpen ? (
+            <ClosedChoices questions={questions} />
+          ) : null}
         </View>
       );
+    }
     case "notice":
       return (
         <View
@@ -269,11 +417,26 @@ export function CustomerConversation(props: {
       locale,
     ),
   );
+  const [skippedChoices, setSkippedChoices] = useState<string | null>(null);
+  const asked = rows.some((row) => row.kind === "working")
+    ? null
+    : openDeskChoices(rows, (row) => (row.kind === "assistant" ? row : null));
+  const choices = asked !== null && asked.id !== skippedChoices ? asked : null;
+  const afterSend = () => {
+    if (selectedThread) refreshTeam(selectedThread.environmentId);
+  };
   const canSend = draftMessage.trim() !== "";
   const send = () => {
     if (!canSend) return;
+    void composer.onSendMessage().then(afterSend);
+  };
+  // The send reads the draft, so the picks go through it; what the customer was typing comes back.
+  const sendChoices = (text: string) => {
+    const typing = draftMessage;
+    composer.onChangeDraftMessage(text);
     void composer.onSendMessage().then(() => {
-      if (selectedThread) refreshTeam(selectedThread.environmentId);
+      if (typing.trim() !== "") composer.onChangeDraftMessage(typing);
+      afterSend();
     });
   };
 
@@ -290,6 +453,7 @@ export function CustomerConversation(props: {
           <Row
             key={row.id}
             row={row}
+            choicesOpen={row.id === choices?.id}
             speaker={
               row.kind === "assistant" && rows[index - 1]?.kind !== "assistant"
                 ? (props.deskName ?? gt("Assistant"))
@@ -299,6 +463,14 @@ export function CustomerConversation(props: {
           />
         ))}
         <TeamWork tasks={props.tasks} />
+        {choices !== null ? (
+          <Choices
+            key={choices.id}
+            questions={choices.questions}
+            onSend={sendChoices}
+            onSkip={() => setSkippedChoices(choices.id)}
+          />
+        ) : null}
         <Question />
       </ScrollView>
       <View className="bg-screen px-3 pt-2" style={{ paddingBottom: Math.max(insets.bottom, 8) }}>

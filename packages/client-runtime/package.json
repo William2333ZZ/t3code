@@ -675,6 +675,10 @@
       "types": "./src/supersteward/customerProjects.ts",
       "default": "./src/supersteward/customerProjects.ts"
     },
+    "./supersteward/deskChoices": {
+      "types": "./src/supersteward/deskChoices.ts",
+      "default": "./src/supersteward/deskChoices.ts"
+    },
     "./supersteward/documentLinks": {
       "types": "./src/supersteward/documentLinks.ts",
       "default": "./src/supersteward/documentLinks.ts"
