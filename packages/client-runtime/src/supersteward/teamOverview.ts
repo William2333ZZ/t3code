@@ -55,6 +55,20 @@ export interface OpsQueued {
   readonly place: number;
 }
 
+/** Something that happened to a request between being handed in and being settled. */
+export interface OpsTaskEvent {
+  readonly at: string;
+  readonly kind: "review" | "returned" | "awaiting" | "gave_up" | string;
+  readonly round?: number | null;
+  /** Why it came back: the `review`, the automatic `check`, or no `tests`. */
+  readonly why?: string | null;
+  /** What the review found, one line each, as the reviewer wrote them. */
+  readonly problems?: ReadonlyArray<string>;
+  readonly detail?: string | null;
+  /** A round past the usual number, given because each round found fewer problems. */
+  readonly extra?: boolean;
+}
+
 export interface OpsTask {
   readonly id: string;
   readonly title: string;
@@ -78,6 +92,16 @@ export interface OpsTask {
   readonly pull?: number | null;
   /** The front desk conversation it was asked for in. */
   readonly desk_thread?: string | null;
+  /** The plan the customer agreed to that this is a piece of, and which piece. */
+  readonly plan?: {
+    readonly id: string;
+    readonly title: string;
+    readonly piece: number;
+    readonly of: number;
+  } | null;
+  /** The piece before it, while this one waits for that one to be settled. */
+  readonly after?: string | null;
+  readonly events?: ReadonlyArray<OpsTaskEvent>;
 }
 
 /** One time a project went live. */

@@ -7,6 +7,12 @@ import { CustomerAvatar } from "./CustomerAvatar";
 import { OpsCompanion } from "./OpsCompanion";
 import type { OpsEmployee, OpsTask } from "./opsOverview.logic";
 import { taskNow, taskSteps, type StepState, type TaskTone } from "./projectBackstage.logic";
+import {
+  progressGroups,
+  taskTimeline,
+  timelineOpen,
+  type TimelineTone,
+} from "./taskTimeline.logic";
 
 const STEP_TONE: Record<StepState, string> = {
   done: "bg-success",
@@ -74,6 +80,57 @@ const TONE_DISC: Record<TaskTone, string> = {
   failed: "bg-destructive/15 text-error-foreground",
 };
 
+const ENTRY_DOT: Record<TimelineTone, string> = {
+  plain: "bg-border",
+  good: "bg-success",
+  bad: "bg-destructive",
+};
+
+/** What happened to a request so far, step by step; open by itself when it came back or stopped. */
+function TaskTimeline(props: { task: OpsTask }) {
+  const messages = useMessages();
+  const entries = taskTimeline(props.task, messages);
+  if (entries.length === 0) return null;
+  return (
+    <details
+      open={timelineOpen(props.task)}
+      className="text-(length:--customer-note)"
+      data-testid="task-timeline"
+    >
+      <summary className="cursor-pointer text-muted-foreground select-none hover:text-foreground">
+        <T>What happened</T>
+      </summary>
+      <ol className="mt-1.5 flex flex-col gap-1.5">
+        {entries.map((entry) => (
+          <li key={entry.key} className="flex gap-2">
+            <span
+              aria-hidden="true"
+              className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", ENTRY_DOT[entry.tone])}
+            />
+            <span className="w-10 shrink-0 text-muted-foreground tabular-nums">
+              {new Date(Date.parse(entry.at)).toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: false,
+              })}
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className={entry.tone === "bad" ? "text-error-foreground" : undefined}>
+                {entry.line}
+              </span>
+              {entry.notes.map((note) => (
+                <span key={note} className="break-words text-muted-foreground">
+                  {note}
+                </span>
+              ))}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
 /**
  * What the team is doing with what was asked in this conversation: each request, who has it,
  * and how far along it is. Shown beside the conversation so nobody has to turn it over to know.
@@ -89,7 +146,8 @@ export function TeamProgress(props: {
   const gt = useGT();
   const messages = useMessages();
   if (props.tasks.length === 0) return null;
-  const shown = props.tasks.slice(0, 3);
+  const { groups, earlier } = progressGroups(props.tasks);
+  const shown = groups.flatMap((group) => group.tasks);
   const busy = shown.some((task) => taskNow(task, messages).tone === "working");
   const live = shown.some((task) => task.live);
   return (
@@ -112,34 +170,51 @@ export function TeamProgress(props: {
           </a>
         ) : null}
       </div>
-      {shown.map((task) => {
-        const now = taskNow(task, messages);
-        const employee =
-          now.who === null ? undefined : props.employees.find((entry) => entry.name === now.who);
-        return (
-          <div key={task.id} className="flex items-center gap-3">
-            <TaskHolder
-              base={props.base}
-              employee={employee}
-              label={now.who}
-              tone={now.tone}
-              seed={now.who ?? task.id}
-              size={34}
-            />
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <div className="truncate font-medium">{task.title}</div>
-              <div className={cn("truncate text-(length:--customer-note)", NOW_TONE[now.tone])}>
-                {now.line}
-              </div>
-              <StepBar task={task} nowMs={props.nowMs} />
+      {groups.map((group) => (
+        <div key={group.key} className="flex flex-col gap-3" data-testid="progress-group">
+          {group.plan ? (
+            <div className="flex items-baseline gap-2 border-t border-border/60 pt-2.5">
+              <span className="min-w-0 flex-1 truncate font-medium">{group.plan.title}</span>
+              <span className="shrink-0 text-(length:--customer-note) text-muted-foreground">
+                {gt("{live} of {of} pieces live", { live: group.plan.live, of: group.plan.of })}
+              </span>
             </div>
-          </div>
-        );
-      })}
-      {props.tasks.length > shown.length ? (
+          ) : null}
+          {group.tasks.map((task) => {
+            const now = taskNow(task, messages);
+            const employee =
+              now.who === null
+                ? undefined
+                : props.employees.find((entry) => entry.name === now.who);
+            return (
+              <div key={task.id} className="flex items-start gap-3">
+                <TaskHolder
+                  base={props.base}
+                  employee={employee}
+                  label={now.who}
+                  tone={now.tone}
+                  seed={now.who ?? task.id}
+                  size={34}
+                />
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <div className="truncate font-medium">
+                    {task.plan ? `${task.plan.piece}. ${task.title}` : task.title}
+                  </div>
+                  <div className={cn("truncate text-(length:--customer-note)", NOW_TONE[now.tone])}>
+                    {now.line}
+                  </div>
+                  <StepBar task={task} nowMs={props.nowMs} />
+                  <TaskTimeline task={task} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ))}
+      {earlier > 0 ? (
         <div className="text-(length:--customer-note) text-muted-foreground">
           {gt("{count, plural, one {# earlier request} other {# earlier requests}}", {
-            count: props.tasks.length - shown.length,
+            count: earlier,
           })}
         </div>
       ) : null}

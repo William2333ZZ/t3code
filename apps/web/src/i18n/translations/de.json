@@ -13144,5 +13144,19 @@
   "faa3bb26abb39c93": "Review-Leitfaden fehlgeschlagen",
   "b7df38b7d8792d78": "Leitfaden öffnen",
   "9e91e9a77b664e4e": "Review-Leitfaden konnte nicht gestartet werden",
-  "e760dea5b7cd766b": "Mit etwas beschäftigt, das nicht zu den hier aufgeführten Anfragen gehört."
+  "e760dea5b7cd766b": "Mit etwas beschäftigt, das nicht zu den hier aufgeführten Anfragen gehört.",
+  "0b5e7afee3c39199": "{live} von {of} Teilen live",
+  "e6025a7d8f099194": "Was passiert ist",
+  "ecf274569e128ac4": "Beginnt, sobald der Teil davor fertig ist",
+  "7e5148614236f518": "{name} hat damit begonnen",
+  "d967ebaa2614fc1c": "Arbeit begonnen",
+  "47c588812aed7811": "Prüfrunde {round}: eine weitere, da jede Runde weniger gefunden hat",
+  "4245f3e6bf7090b5": "Zur Prüfung geschickt, Runde {round}",
+  "d9f443a0a752f116": "Die automatische Prüfung wurde nicht bestanden",
+  "6b0e79c26fc1303d": "Zurückgegeben: Die Änderung kam ohne Tests",
+  "898ffa569e5c8d59": "Runde {round} kam mit Änderungswünschen zurück",
+  "d47c1049d6cb2d27": "Runde {round} kam zurück mit {count, plural, one {# Problem} other {# Problemen}}",
+  "2f03d9ee3c24bdf2": "Geprüft. Wartet auf die Freigabe des Verantwortlichen",
+  "0aeee7ec43a8bd72": "Nach {round} Runden angehalten: Ihre Entscheidung ist nötig",
+  "e3e48f288df00de0": "Geprüft und zusammengeführt"
 }
