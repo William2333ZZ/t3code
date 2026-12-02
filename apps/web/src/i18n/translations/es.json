@@ -13153,5 +13153,7 @@
   "d47c1049d6cb2d27": "La ronda {round} volvió con {count, plural, one {# problema} other {# problemas}}",
   "2f03d9ee3c24bdf2": "Verificado. Esperando a que el responsable apruebe la fusión",
   "0aeee7ec43a8bd72": "Detenido tras {round} rondas: necesita tu decisión",
-  "e3e48f288df00de0": "Verificado y fusionado"
+  "e3e48f288df00de0": "Verificado y fusionado",
+  "d1e1d14ecf03007c": "El revisor se detuvo sin dar un veredicto. Se le pidió de nuevo",
+  "c918a83c2670f4d0": "El revisor se detuvo dos veces sin veredicto: necesita a una persona"
 }

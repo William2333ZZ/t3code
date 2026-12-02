@@ -133,6 +133,15 @@ export function taskTimeline(
         "bad",
         event.problems ?? [],
       );
+    } else if (event.kind === "quiet") {
+      add(
+        key,
+        event.at,
+        event.again
+          ? resolve(msg("The reviewer stopped without a verdict. Asked again"))
+          : resolve(msg("The reviewer stopped twice without a verdict: it needs a person")),
+        "bad",
+      );
     } else if (event.kind === "awaiting") {
       add(key, event.at, resolve(msg("Verified. Waiting for the owner to approve the merge")));
     } else if (event.kind === "gave_up") {

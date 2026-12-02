@@ -13158,5 +13158,7 @@
   "d47c1049d6cb2d27": "Le tour {round} est revenu avec {count, plural, one {# problème} other {# problèmes}}",
   "2f03d9ee3c24bdf2": "Vérifié. En attente de l'accord du responsable pour fusionner",
   "0aeee7ec43a8bd72": "Arrêté après {round} tours : votre décision est nécessaire",
-  "e3e48f288df00de0": "Vérifié et fusionné"
+  "e3e48f288df00de0": "Vérifié et fusionné",
+  "d1e1d14ecf03007c": "Le vérificateur s'est arrêté sans verdict. Redemandé",
+  "c918a83c2670f4d0": "Le vérificateur s'est arrêté deux fois sans verdict : il faut une personne"
 }

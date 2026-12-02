@@ -58,7 +58,7 @@ export interface OpsQueued {
 /** Something that happened to a request between being handed in and being settled. */
 export interface OpsTaskEvent {
   readonly at: string;
-  readonly kind: "review" | "returned" | "awaiting" | "gave_up" | string;
+  readonly kind: "review" | "returned" | "quiet" | "awaiting" | "gave_up" | string;
   readonly round?: number | null;
   /** Why it came back: the `review`, the automatic `check`, or no `tests`. */
   readonly why?: string | null;
@@ -67,6 +67,8 @@ export interface OpsTaskEvent {
   readonly detail?: string | null;
   /** A round past the usual number, given because each round found fewer problems. */
   readonly extra?: boolean;
+  /** For `quiet` (the reviewer stopped without a verdict): whether it was asked again. */
+  readonly again?: boolean;
 }
 
 export interface OpsTask {

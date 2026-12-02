@@ -13158,5 +13158,7 @@
   "d47c1049d6cb2d27": "Runde {round} kam zurück mit {count, plural, one {# Problem} other {# Problemen}}",
   "2f03d9ee3c24bdf2": "Geprüft. Wartet auf die Freigabe des Verantwortlichen",
   "0aeee7ec43a8bd72": "Nach {round} Runden angehalten: Ihre Entscheidung ist nötig",
-  "e3e48f288df00de0": "Geprüft und zusammengeführt"
+  "e3e48f288df00de0": "Geprüft und zusammengeführt",
+  "d1e1d14ecf03007c": "Der Prüfer hat ohne Ergebnis aufgehört. Erneut angefragt",
+  "c918a83c2670f4d0": "Der Prüfer hat zweimal ohne Ergebnis aufgehört: Ein Mensch muss draufschauen"
 }
