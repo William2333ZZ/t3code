@@ -4,7 +4,12 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { observeResize } from "../lib/observeResize";
 import { cn } from "../lib/utils";
 import { OpsCompanion } from "./OpsCompanion";
-import type { OpsEmployee, OpsOverview, OpsTask } from "./opsOverview.logic";
+import {
+  opsEmployeeBusy,
+  type OpsEmployee,
+  type OpsOverview,
+  type OpsTask,
+} from "./opsOverview.logic";
 import { StepBar } from "./TeamProgress";
 import officeUrl from "./office/office.svg";
 import { OFFICE_LAYOUT } from "./office/officeLayout.gen";
@@ -493,7 +498,13 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
                 </ul>
               ) : (
                 <Empty>
-                  <T>Nothing in hand right now.</T>
+                  {opsEmployeeBusy(person.state) ? (
+                    // At work with no request to show: the work was given to them directly, or it
+                    // is someone else's request, which this viewer is not shown.
+                    <T>Busy with something that is not among the requests listed here.</T>
+                  ) : (
+                    <T>Nothing in hand right now.</T>
+                  )}
                 </Empty>
               )}
               {props.operator && person.projects.length > 0 ? (
