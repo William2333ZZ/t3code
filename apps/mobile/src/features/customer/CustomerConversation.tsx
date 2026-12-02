@@ -102,11 +102,26 @@ function Choices(props: {
                     if (quick) send(next);
                   }}
                   className={cn(
-                    "flex-row items-center gap-2 rounded-2xl border px-3.5 py-3",
+                    "flex-row items-center gap-3 rounded-2xl border px-3.5 py-3",
                     selected ? "border-primary bg-primary/10" : "border-border bg-input",
                   )}
                 >
-                  <Text className="shrink font-t3-medium text-base text-foreground">
+                  <View
+                    className={cn(
+                      "size-5 items-center justify-center border",
+                      question.multi ? "rounded-md" : "rounded-full",
+                      selected ? "border-primary bg-primary" : "border-border",
+                    )}
+                  >
+                    {selected ? (
+                      <SymbolView
+                        name="checkmark"
+                        size={11}
+                        tintColorClassName="accent-primary-foreground"
+                      />
+                    ) : null}
+                  </View>
+                  <Text className="flex-1 font-t3-medium text-base text-foreground">
                     {option.label}
                   </Text>
                   {option.recommended ? (
