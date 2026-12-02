@@ -13144,5 +13144,19 @@
   "faa3bb26abb39c93": "Échec du guide de revue",
   "b7df38b7d8792d78": "Ouvrir le guide",
   "9e91e9a77b664e4e": "Impossible de démarrer un guide de revue",
-  "e760dea5b7cd766b": "Occupé par quelque chose qui ne fait pas partie des demandes affichées ici."
+  "e760dea5b7cd766b": "Occupé par quelque chose qui ne fait pas partie des demandes affichées ici.",
+  "0b5e7afee3c39199": "{live} parties sur {of} en ligne",
+  "e6025a7d8f099194": "Ce qui s'est passé",
+  "ecf274569e128ac4": "Commence quand la partie précédente est terminée",
+  "7e5148614236f518": "{name} a commencé",
+  "d967ebaa2614fc1c": "Travail commencé",
+  "47c588812aed7811": "Vérification n° {round} : une de plus, car chaque tour a trouvé moins de problèmes",
+  "4245f3e6bf7090b5": "Envoyé en vérification, tour {round}",
+  "d9f443a0a752f116": "Le contrôle automatique n'est pas passé",
+  "6b0e79c26fc1303d": "Renvoyé : la modification est arrivée sans tests",
+  "898ffa569e5c8d59": "Le tour {round} est revenu avec des modifications demandées",
+  "d47c1049d6cb2d27": "Le tour {round} est revenu avec {count, plural, one {# problème} other {# problèmes}}",
+  "2f03d9ee3c24bdf2": "Vérifié. En attente de l'accord du responsable pour fusionner",
+  "0aeee7ec43a8bd72": "Arrêté après {round} tours : votre décision est nécessaire",
+  "e3e48f288df00de0": "Vérifié et fusionné"
 }

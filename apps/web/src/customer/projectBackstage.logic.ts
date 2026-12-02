@@ -154,7 +154,13 @@ export function taskNow(task: OpsTask, resolve: MessageResolver = m): TaskNow {
     case "failed":
       return { line: resolve(msg("Didn't go through")), who: null, tone: "failed" };
     case "queued":
-      return { line: resolve(msg("Waiting for a free engineer")), who: null, tone: "waiting" };
+      return task.after
+        ? {
+            line: resolve(msg("Starts when the piece before it is done")),
+            who: null,
+            tone: "waiting",
+          }
+        : { line: resolve(msg("Waiting for a free engineer")), who: null, tone: "waiting" };
     case "working":
       return task.worker
         ? {

@@ -13151,5 +13151,19 @@
   "faa3bb26abb39c93": "Granskningsguiden misslyckades",
   "b7df38b7d8792d78": "Öppna guiden",
   "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide",
-  "e760dea5b7cd766b": "Upptagen med något som inte finns bland förfrågningarna som visas här."
+  "e760dea5b7cd766b": "Upptagen med något som inte finns bland förfrågningarna som visas här.",
+  "0b5e7afee3c39199": "{live} av {of} delar live",
+  "e6025a7d8f099194": "Vad som hände",
+  "ecf274569e128ac4": "Börjar när delen före är klar",
+  "7e5148614236f518": "{name} började med det",
+  "d967ebaa2614fc1c": "Arbetet påbörjades",
+  "47c588812aed7811": "Granskningsomgång {round}: en till, eftersom varje omgång hittade mindre",
+  "4245f3e6bf7090b5": "Skickat för granskning, omgång {round}",
+  "d9f443a0a752f116": "Den automatiska kontrollen gick inte igenom",
+  "6b0e79c26fc1303d": "Tillbakaskickat: ändringen kom utan tester",
+  "898ffa569e5c8d59": "Omgång {round} kom tillbaka för ändringar",
+  "d47c1049d6cb2d27": "Omgång {round} kom tillbaka med {count, plural, one {# problem} other {# problem}}",
+  "2f03d9ee3c24bdf2": "Granskat. Väntar på att ägaren godkänner sammanslagningen",
+  "0aeee7ec43a8bd72": "Stoppat efter {round} omgångar: det behöver ditt beslut",
+  "e3e48f288df00de0": "Granskat och sammanslaget"
 }

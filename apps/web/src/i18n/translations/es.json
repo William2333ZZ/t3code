@@ -13139,5 +13139,19 @@
   "faa3bb26abb39c93": "Falló la guía de revisión",
   "b7df38b7d8792d78": "Abrir guía",
   "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión",
-  "e760dea5b7cd766b": "Ocupado con algo que no está entre las solicitudes que aparecen aquí."
+  "e760dea5b7cd766b": "Ocupado con algo que no está entre las solicitudes que aparecen aquí.",
+  "0b5e7afee3c39199": "{live} de {of} partes publicadas",
+  "e6025a7d8f099194": "Qué pasó",
+  "ecf274569e128ac4": "Empieza cuando termine la parte anterior",
+  "7e5148614236f518": "{name} empezó a trabajar en ello",
+  "d967ebaa2614fc1c": "Trabajo iniciado",
+  "47c588812aed7811": "Ronda {round} de verificación: una más, porque cada ronda encontró menos",
+  "4245f3e6bf7090b5": "Enviado a verificación, ronda {round}",
+  "d9f443a0a752f116": "La comprobación automática no pasó",
+  "6b0e79c26fc1303d": "Devuelto: el cambio llegó sin pruebas",
+  "898ffa569e5c8d59": "La ronda {round} volvió con cambios pedidos",
+  "d47c1049d6cb2d27": "La ronda {round} volvió con {count, plural, one {# problema} other {# problemas}}",
+  "2f03d9ee3c24bdf2": "Verificado. Esperando a que el responsable apruebe la fusión",
+  "0aeee7ec43a8bd72": "Detenido tras {round} rondas: necesita tu decisión",
+  "e3e48f288df00de0": "Verificado y fusionado"
 }
