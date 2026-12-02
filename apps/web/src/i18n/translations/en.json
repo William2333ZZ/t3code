@@ -13168,5 +13168,7 @@
   "d47c1049d6cb2d27": "Round {round} came back with {count, plural, one {# problem} other {# problems}}",
   "2f03d9ee3c24bdf2": "Verified. Waiting for the owner to approve the merge",
   "0aeee7ec43a8bd72": "Stopped after {round} rounds: it needs your decision",
-  "e3e48f288df00de0": "Verified and merged"
+  "e3e48f288df00de0": "Verified and merged",
+  "d1e1d14ecf03007c": "The reviewer stopped without a verdict. Asked again",
+  "c918a83c2670f4d0": "The reviewer stopped twice without a verdict: it needs a person"
 }

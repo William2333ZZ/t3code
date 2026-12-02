@@ -13165,5 +13165,7 @@
   "d47c1049d6cb2d27": "Omgång {round} kom tillbaka med {count, plural, one {# problem} other {# problem}}",
   "2f03d9ee3c24bdf2": "Granskat. Väntar på att ägaren godkänner sammanslagningen",
   "0aeee7ec43a8bd72": "Stoppat efter {round} omgångar: det behöver ditt beslut",
-  "e3e48f288df00de0": "Granskat och sammanslaget"
+  "e3e48f288df00de0": "Granskat och sammanslaget",
+  "d1e1d14ecf03007c": "Granskaren stannade utan besked. Frågad igen",
+  "c918a83c2670f4d0": "Granskaren stannade två gånger utan besked: en människa behöver titta"
 }

@@ -59,6 +59,7 @@ describe("taskTimeline", () => {
         problems: ["补给可以无限重复捡", "H 键提示对不上"],
       },
       { at: "2026-12-02T08:10:00+0000", kind: "returned", why: "check", detail: "测试失败" },
+      { at: "2026-12-02T08:20:00+0000", kind: "quiet", round: 3, again: true },
       { at: "2026-12-02T08:30:03+0000", kind: "review", round: 4, extra: true },
       { at: "2026-12-02T08:37:59+0000", kind: "gave_up", round: 4 },
       { at: "2026-12-02T08:38:00+0000", kind: "something new" },
@@ -72,14 +73,16 @@ describe("taskTimeline", () => {
       "review:0",
       "returned:1",
       "returned:2",
-      "review:3",
-      "gave_up:4",
+      "quiet:3",
+      "review:4",
+      "gave_up:5",
     ]);
     expect(entries[2]!.notes).toEqual(["补给可以无限重复捡", "H 键提示对不上"]);
     expect(entries[3]!.notes).toEqual(["测试失败"]);
     expect(entries.map((entry) => entry.tone)).toEqual([
       "plain",
       "plain",
+      "bad",
       "bad",
       "bad",
       "plain",
