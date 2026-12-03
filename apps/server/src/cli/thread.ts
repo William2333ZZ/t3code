@@ -1,5 +1,6 @@
 import {
   OrchestratorMcpFailure,
+  OrchestratorMcpThreadInterruptResult,
   OrchestratorMcpThreadListResult,
   OrchestratorMcpThreadReadResult,
   OrchestratorMcpThreadSendResult,
@@ -1037,6 +1038,42 @@ const threadSendCommand = Command.make("send", {
   ),
 );
 
+const threadStopCommand = Command.make("stop", {
+  ...projectLocationFlags,
+  thread: threadArgument,
+  reason: Flag.String("reason").pipe(
+    Flag.withDescription("Why it is stopped, kept with the turn."),
+    Flag.optional,
+  ),
+  json: jsonFlag,
+}).pipe(
+  Command.withDescription(
+    "Stop a thread as its Stop button does: its running turn is interrupted and its queued messages are held.",
+  ),
+  Command.withHandler((flags) =>
+    Effect.gen(function* () {
+      const threadId = yield* decodeThreadId(flags.thread);
+      yield* withThreadTools(
+        flags,
+        Effect.fn("cli.thread.stop")(function* (tools) {
+          const stopped = yield* tools.call(
+            "t3_thread_interrupt",
+            {
+              threadId,
+              stop: true,
+              ...(Option.isSome(flags.reason) ? { reason: flags.reason.value } : {}),
+            },
+            OrchestratorMcpThreadInterruptResult,
+          );
+          yield* flags.json
+            ? printJson(stopped)
+            : Console.log(stopped.status === "no_active_run" ? "Nothing was running." : "Stopped.");
+        }),
+      );
+    }).pipe(reportThreadErrors),
+  ),
+);
+
 const threadShowCommand = Command.make("show", {
   ...projectLocationFlags,
   thread: threadArgument,
@@ -1106,6 +1143,7 @@ export const threadCommand = Command.make("thread").pipe(
     threadListCommand,
     threadStartCommand,
     threadSendCommand,
+    threadStopCommand,
     threadShowCommand,
     threadOwnerCommand,
   ]),
