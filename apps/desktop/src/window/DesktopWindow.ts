@@ -414,6 +414,35 @@ export const make = Effect.gen(function* () {
   const backendReadyRef = yield* Ref.make(false);
   let backendHasStarted = false;
   let mainClosedDuringStartup = false;
+  // Windows keeps the app in the notification area: its close button hides the window while this exists.
+  let tray: Electron.Tray | undefined;
+  const keepInTray = (window: Electron.BrowserWindow, icon: Option.Option<string>) => {
+    if (environment.platform !== "win32" || Option.isNone(icon)) return;
+    const show = () => {
+      if (window.isDestroyed()) return;
+      if (window.isMinimized()) window.restore();
+      window.show();
+      window.focus();
+    };
+    tray?.destroy();
+    tray = new Electron.Tray(icon.value);
+    tray.setToolTip(environment.displayName);
+    tray.setContextMenu(
+      Electron.Menu.buildFromTemplate([
+        { label: m(msg("Open {appName}"), { appName: environment.displayName }), click: show },
+        { type: "separator" },
+        {
+          label: m(msg("Quit", { $context: "tray menu, quits the app" })),
+          click: () => Electron.app.quit(),
+        },
+      ]),
+    );
+    tray.on("click", show);
+    window.on("closed", () => {
+      tray?.destroy();
+      tray = undefined;
+    });
+  };
   const splashWindowRef = yield* Ref.make<Option.Option<Electron.BrowserWindow>>(Option.none());
   const context = yield* Effect.context<DesktopWindowRuntimeServices>();
   const runFork = Effect.runForkWith(context);
@@ -931,9 +960,13 @@ export const make = Effect.gen(function* () {
     window.on("move", scheduleBoundsPersist);
     window.on("maximize", scheduleBoundsPersist);
     window.on("unmaximize", scheduleBoundsPersist);
-    window.on("close", () => {
+    window.on("close", (event) => {
       runFork(flushBoundsPersist);
+      if (tray === undefined || Effect.runSyncWith(context)(Ref.get(desktopState.quitting))) return;
+      event.preventDefault();
+      window.hide();
     });
+    keepInTray(window, iconPaths.ico);
 
     if (environment.platform === "darwin") {
       // Mouse drivers can deliver Back/Forward as macOS swipe gestures instead of buttons.
