@@ -9,7 +9,7 @@ import {
 import type { OpsEmployee, OpsTask } from "@t3tools/client-runtime/supersteward/teamOverview";
 import { T, useGT, useLocale } from "gt-react-native";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -19,6 +19,9 @@ import { LIFTED } from "./CustomerAvatar";
 import { StatusDot, type StatusTone } from "./statusDot";
 
 type GT = ReturnType<typeof useGT>;
+
+/** Open, the card takes at most this much, so the conversation under it stays in view. */
+const PANEL = { maxHeight: 300 } as const;
 
 function taskLine(task: OpsTask, gt: GT): string {
   switch (task.state) {
@@ -152,95 +155,117 @@ function TaskTimeline(props: { readonly task: OpsTask }) {
 
 /**
  * What the team is doing for this conversation, as the desktop's progress card: a plan's pieces
- * together, who has each, what it used, and what happened to it.
+ * together, who has each, what it used, and what happened to it. It sits above the conversation,
+ * not in it, so a reply never lands out of sight behind it; it folds once nobody is working.
  */
 export function TeamWork(props: {
   readonly tasks: ReadonlyArray<OpsTask>;
   readonly employees: ReadonlyArray<OpsEmployee>;
   readonly base: string | null;
+  /** True while a question waits for the customer: it folds so the question has the room. */
+  readonly asking: boolean;
 }) {
   const gt = useGT();
   const usageLine = useUsageLine();
+  const [chosen, setChosen] = useState<boolean | null>(null);
   if (props.tasks.length === 0) return null;
   const { groups, earlier } = progressGroups(props.tasks);
+  const open =
+    chosen ??
+    (!props.asking &&
+      groups.some((group) =>
+        group.tasks.some((task) => task.state === "working" || task.state === "verifying"),
+      ));
   return (
     <View
       style={LIFTED}
-      className="gap-3 rounded-3xl border border-border-subtle bg-card px-4 py-3.5"
+      className="mx-4 mt-2 rounded-3xl border border-border-subtle bg-card px-4 py-3.5"
     >
-      <View className="flex-row items-center gap-2">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setChosen(!open)}
+        className="flex-row items-center gap-2"
+      >
         <SymbolView name="person.2" size={15} tintColorClassName="accent-icon-muted" />
-        <Text className="font-t3-bold text-sm text-foreground">
+        <Text className="flex-1 font-t3-bold text-sm text-foreground">
           <T>What the team is doing</T>
         </Text>
-      </View>
-      {groups.map((group) => {
-        const planUsage = group.plan ? usageLine(group.tasks) : null;
-        return (
-          <View key={group.key} className="gap-3">
-            {group.plan ? (
-              <View className="gap-0.5 border-t border-border-subtle pt-2.5">
-                <View className="flex-row items-baseline gap-2">
-                  <Text
-                    className="min-w-0 flex-1 font-t3-medium text-sm text-foreground"
-                    numberOfLines={1}
-                  >
-                    {group.plan.title}
-                  </Text>
-                  <Text className="text-xs text-foreground-secondary">
-                    {gt("{live} of {of} pieces live", {
-                      live: group.plan.live,
-                      of: group.plan.of,
-                    })}
-                  </Text>
-                </View>
-                {planUsage ? (
-                  <Text className="text-xs text-foreground-secondary">{planUsage}</Text>
-                ) : null}
-              </View>
-            ) : null}
-            {group.tasks.map((task) => {
-              const holder = holderOf(task, props.employees);
-              const usage = usageLine([task]);
-              return (
-                <View key={task.id} className="flex-row items-start gap-2.5">
-                  <View className="w-8 items-center pt-0.5">
-                    {holder ? (
-                      <Companion employee={holder} base={props.base} size={32} />
-                    ) : (
-                      <StatusDot className="mt-1.5 size-2" tone={taskTone(task)} />
-                    )}
-                  </View>
-                  <View className="min-w-0 flex-1 gap-1">
-                    <Text className="text-sm text-foreground" numberOfLines={1}>
-                      {task.plan ? `${task.plan.piece}. ${task.title}` : task.title}
-                    </Text>
+        <SymbolView
+          name={open ? "chevron.down" : "chevron.right"}
+          size={12}
+          tintColorClassName="accent-icon-muted"
+        />
+      </Pressable>
+      <ScrollView style={PANEL} contentContainerClassName="gap-3 pt-3">
+        {groups.map((group) => {
+          const planUsage = open && group.plan ? usageLine(group.tasks) : null;
+          return (
+            <View key={group.key} className="gap-3">
+              {group.plan ? (
+                <View className="gap-0.5 border-t border-border-subtle pt-2.5">
+                  <View className="flex-row items-baseline gap-2">
                     <Text
-                      className={cn(
-                        "text-xs",
-                        task.state === "failed" ? "text-red-600" : "text-foreground-secondary",
-                      )}
+                      className="min-w-0 flex-1 font-t3-medium text-sm text-foreground"
+                      numberOfLines={1}
                     >
-                      {taskLine(task, gt)}
+                      {group.plan.title}
                     </Text>
-                    {usage ? (
-                      <Text className="text-xs text-foreground-secondary">{usage}</Text>
-                    ) : null}
-                    <TaskTimeline task={task} />
+                    <Text className="text-xs text-foreground-secondary">
+                      {gt("{live} of {of} pieces live", {
+                        live: group.plan.live,
+                        of: group.plan.of,
+                      })}
+                    </Text>
                   </View>
+                  {planUsage ? (
+                    <Text className="text-xs text-foreground-secondary">{planUsage}</Text>
+                  ) : null}
                 </View>
-              );
+              ) : null}
+              {(open ? group.tasks : []).map((task) => {
+                const holder = holderOf(task, props.employees);
+                const usage = usageLine([task]);
+                return (
+                  <View key={task.id} className="flex-row items-start gap-2.5">
+                    <View className="w-8 items-center pt-0.5">
+                      {holder ? (
+                        <Companion employee={holder} base={props.base} size={32} />
+                      ) : (
+                        <StatusDot className="mt-1.5 size-2" tone={taskTone(task)} />
+                      )}
+                    </View>
+                    <View className="min-w-0 flex-1 gap-1">
+                      <Text className="text-sm text-foreground" numberOfLines={1}>
+                        {task.plan ? `${task.plan.piece}. ${task.title}` : task.title}
+                      </Text>
+                      <Text
+                        className={cn(
+                          "text-xs",
+                          task.state === "failed" ? "text-red-600" : "text-foreground-secondary",
+                        )}
+                      >
+                        {taskLine(task, gt)}
+                      </Text>
+                      {usage ? (
+                        <Text className="text-xs text-foreground-secondary">{usage}</Text>
+                      ) : null}
+                      <TaskTimeline task={task} />
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          );
+        })}
+        {open && earlier > 0 ? (
+          <Text className="text-xs text-foreground-secondary">
+            {gt("{count, plural, one {# earlier request} other {# earlier requests}}", {
+              count: earlier,
             })}
-          </View>
-        );
-      })}
-      {earlier > 0 ? (
-        <Text className="text-xs text-foreground-secondary">
-          {gt("{count, plural, one {# earlier request} other {# earlier requests}}", {
-            count: earlier,
-          })}
-        </Text>
-      ) : null}
+          </Text>
+        ) : null}
+      </ScrollView>
     </View>
   );
 }

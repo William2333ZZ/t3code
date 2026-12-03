@@ -1,6 +1,7 @@
 import { T, useGT, useMessages } from "gt-react";
+import { useState } from "react";
 
-import { CheckIcon, CircleDotIcon, ClockIcon, XIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, CircleDotIcon, ClockIcon, XIcon } from "lucide-react";
 
 import { cn } from "../lib/utils";
 import { CustomerAvatar } from "./CustomerAvatar";
@@ -154,7 +155,8 @@ function TaskTimeline(props: { task: OpsTask }) {
 
 /**
  * What the team is doing with what was asked in this conversation: each request, who has it,
- * and how far along it is. Shown beside the conversation so nobody has to turn it over to know.
+ * and how far along it is. It sits above the conversation, not in it, so a reply never lands
+ * out of sight behind it; it folds to its headline once nobody is working.
  */
 export function TeamProgress(props: {
   tasks: ReadonlyArray<OpsTask>;
@@ -163,23 +165,36 @@ export function TeamProgress(props: {
   nowMs: number;
   /** The live site, once the project has one. */
   address: string | null;
+  /** True while a question waits for the customer: it folds so the question has the room. */
+  asking: boolean;
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const [chosen, setChosen] = useState<boolean | null>(null);
   if (props.tasks.length === 0) return null;
   const { groups, earlier } = progressGroups(props.tasks);
   const shown = groups.flatMap((group) => group.tasks);
   const busy = shown.some((task) => taskNow(task, messages).tone === "working");
   const live = shown.some((task) => task.live);
+  const open = chosen ?? (busy && !props.asking);
   return (
     <div
-      className="flex flex-col gap-3 rounded-2xl bg-card px-4 py-3.5 shadow-(--customer-shadow-card)"
+      className="mx-2 mt-2 flex max-h-[45%] shrink-0 flex-col gap-3 overflow-y-auto rounded-2xl bg-card px-4 py-3.5 shadow-(--customer-shadow-card)"
       data-testid="team-progress"
     >
       <div className="flex items-center gap-2">
-        <span className="flex-1 font-semibold">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setChosen(!open)}
+          className="flex min-w-0 flex-1 items-center gap-1.5 text-left font-semibold"
+        >
           {busy ? <T>The team is on it</T> : <T>What the team did</T>}
-        </span>
+          <ChevronDownIcon
+            aria-hidden="true"
+            className={cn("size-4 text-muted-foreground", open ? undefined : "-rotate-90")}
+          />
+        </button>
         {live && props.address ? (
           <a
             href={props.address}
@@ -201,7 +216,7 @@ export function TeamProgress(props: {
               </span>
             </div>
           ) : null}
-          {group.plan && usageText(usageOf(group.tasks), messages) ? (
+          {open && group.plan && usageText(usageOf(group.tasks), messages) ? (
             <div
               className="-mt-2 text-(length:--customer-note) text-muted-foreground tabular-nums"
               data-testid="plan-usage"
@@ -209,7 +224,7 @@ export function TeamProgress(props: {
               {usageText(usageOf(group.tasks), messages)}
             </div>
           ) : null}
-          {group.tasks.map((task) => {
+          {(open ? group.tasks : []).map((task) => {
             const now = taskNow(task, messages);
             const employee =
               now.who === null
@@ -249,7 +264,7 @@ export function TeamProgress(props: {
           })}
         </div>
       ))}
-      {earlier > 0 ? (
+      {open && earlier > 0 ? (
         <div className="text-(length:--customer-note) text-muted-foreground">
           {gt("{count, plural, one {# earlier request} other {# earlier requests}}", {
             count: earlier,

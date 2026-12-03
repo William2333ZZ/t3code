@@ -402,8 +402,15 @@ export function CustomerConversation(props: {
     });
   };
 
+  const pendingQuestion = useSelectedThreadRequests().activePendingUserInput !== null;
   return (
     <View className="flex-1">
+      <TeamWork
+        tasks={props.tasks}
+        employees={team.overview?.employees ?? []}
+        base={team.base}
+        asking={choices !== null || pendingQuestion}
+      />
       <ScrollView
         ref={scroll}
         className="flex-1"
@@ -424,7 +431,6 @@ export function CustomerConversation(props: {
             onLink={props.onLink}
           />
         ))}
-        <TeamWork tasks={props.tasks} employees={team.overview?.employees ?? []} base={team.base} />
         {choices !== null ? (
           <Choices
             key={choices.id}
