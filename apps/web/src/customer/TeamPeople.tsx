@@ -8,6 +8,7 @@ import { cn } from "../lib/utils";
 import { OpsConnectCard } from "./OpsPanels";
 import {
   addOpsPerson,
+  changeOpsPersonRole,
   inviteOpsPerson,
   listOpsPeople,
   OpsPeopleError,
@@ -15,6 +16,7 @@ import {
   useOpsOverview,
   type OpsInvitation,
   type OpsPerson,
+  type OpsRoleChange,
 } from "./opsSource";
 
 /** What the service accepts as a person's sign-in name. */
@@ -43,8 +45,28 @@ function useReason(): (error: unknown) => string {
         : error.reason;
 }
 
-/** The invitation just made: the one link to send, ready to copy. */
-function InvitationCard(props: { invitation: OpsInvitation; onDone: () => void }) {
+/** A link to send someone: an invitation to the team, or a new manager's way into the console. */
+interface LinkToSend extends OpsInvitation {
+  readonly console?: boolean;
+}
+
+/** What a change of role leaves to be sent, if anything. */
+function linkAfterRoleChange(change: OpsRoleChange): LinkToSend | null {
+  if (change.console?.send_this) {
+    return {
+      person: change.person,
+      send_this: change.console.send_this,
+      valid_minutes: change.console.valid_minutes,
+      console: true,
+    };
+  }
+  return change.send_this !== undefined && change.valid_minutes !== undefined
+    ? { person: change.person, send_this: change.send_this, valid_minutes: change.valid_minutes }
+    : null;
+}
+
+/** The link just made: the one thing to send, ready to copy. */
+function InvitationCard(props: { invitation: LinkToSend; onDone: () => void }) {
   const gt = useGT();
   const [copied, setCopied] = useState(false);
   const days = Math.round(props.invitation.valid_minutes / (24 * 60));
@@ -75,10 +97,15 @@ function InvitationCard(props: { invitation: OpsInvitation; onDone: () => void }
         </button>
       </div>
       <div className="text-(length:--customer-note) text-muted-foreground">
-        {gt(
-          "It opens a page with the app download and connects them to the team with one click. It works once and runs out in {days, plural, =1 {1 day} other {{days} days}}.",
-          { days },
-        )}
+        {props.invitation.console
+          ? gt(
+              "They are a manager now. This is their console link: they paste it in the app to open the manager's view. It works once and runs out in {minutes, plural, =1 {1 minute} other {{minutes} minutes}}.",
+              { minutes: props.invitation.valid_minutes },
+            )
+          : gt(
+              "It opens a page with the app download and connects them to the team with one click. It works once and runs out in {days, plural, =1 {1 day} other {{days} days}}.",
+              { days },
+            )}
       </div>
       <button
         type="button"
@@ -212,13 +239,17 @@ function AddPersonForm(props: {
 function PersonRow(props: {
   person: OpsPerson;
   projects: number;
-  onInvited: (invitation: OpsInvitation) => void;
+  onInvited: (invitation: LinkToSend) => void;
+  /** Their role was changed; the link, if any, is what to send them now. */
+  onRoleChanged: (link: LinkToSend | null) => void;
   onRemoved: () => void;
 }) {
   const gt = useGT();
   const reason = useReason();
   const { person } = props;
   const [confirming, setConfirming] = useState(false);
+  const [changingRole, setChangingRole] = useState(false);
+  const next = person.role === "manager" ? "member" : "manager";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const state = joined(person);
@@ -284,8 +315,49 @@ function PersonRow(props: {
               <T>Cancel</T>
             </button>
           </span>
+        ) : changingRole ? (
+          <span className="flex items-center gap-2 text-(length:--customer-note)">
+            {next === "manager" ? (
+              <T>Make them a manager? They will see everyone's projects and can add people.</T>
+            ) : (
+              <T>Make them a member? They lose the manager's view.</T>
+            )}
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                act(
+                  () => changeOpsPersonRole(person.person, next),
+                  (change: OpsRoleChange) => {
+                    setChangingRole(false);
+                    props.onRoleChanged(linkAfterRoleChange(change));
+                  },
+                )
+              }
+              className="rounded-lg bg-primary px-2.5 py-1 font-medium text-primary-foreground disabled:opacity-50"
+            >
+              <T context="button: confirm changing a person's role">Change</T>
+            </button>
+            <button
+              type="button"
+              onClick={() => setChangingRole(false)}
+              className="text-muted-foreground hover:text-foreground"
+            >
+              <T>Cancel</T>
+            </button>
+          </span>
         ) : (
           <span className="flex items-center gap-1">
+            {person.role === "manager" || person.role === "member" ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setChangingRole(true)}
+                className="rounded-lg px-2.5 py-1 text-(length:--customer-note) hover:bg-muted disabled:opacity-50"
+              >
+                {next === "manager" ? <T>Make manager</T> : <T>Make member</T>}
+              </button>
+            ) : null}
             <button
               type="button"
               disabled={busy}
@@ -325,7 +397,7 @@ export function TeamPeople(props: {
   const reason = useReason();
   const [listing, setListing] = useState<Listing>({ status: "loading" });
   const { adding, onAdding: setAdding } = props;
-  const [invitation, setInvitation] = useState<OpsInvitation | null>(null);
+  const [invitation, setInvitation] = useState<LinkToSend | null>(null);
   const connected = ops.status === "ready" || ops.status === "loading";
 
   const load = useStableCallback(() => {
@@ -405,6 +477,10 @@ export function TeamPeople(props: {
               person={person}
               projects={props.projectsByPerson.get(person.person) ?? 0}
               onInvited={(made) => setInvitation(made)}
+              onRoleChanged={(link) => {
+                if (link !== null) setInvitation(link);
+                load();
+              }}
               onRemoved={load}
             />
           ))

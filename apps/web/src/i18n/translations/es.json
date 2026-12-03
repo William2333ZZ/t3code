@@ -13158,5 +13158,11 @@
   "c918a83c2670f4d0": "El revisor se detuvo dos veces sin veredicto: necesita a una persona",
   "fa28610f6334805f": "{tokens} tokens, unos ${cost}",
   "4ae47fb8021f3096": "Ocultar compañeros animados",
-  "9757c6b630a9e006": "Mostrar compañeros animados"
+  "9757c6b630a9e006": "Mostrar compañeros animados",
+  "157042867817f7c1": "Ahora es administrador. Este es su enlace de consola: lo pega en la aplicación para abrir la vista de administrador. Funciona una vez y caduca en {minutes, plural, =1 {1 minuto} other {{minutes} minutos}}.",
+  "85dd2cea7794833d": "¿Hacerle administrador? Verá los proyectos de todos y podrá añadir personas.",
+  "6d46b505ad62ce64": "¿Hacerle miembro? Perderá la vista de administrador.",
+  "eec3d7e0eee4b550": "Cambiar",
+  "5fccf059ae8ad20b": "Hacer administrador",
+  "74bfd625d2e24d1d": "Hacer miembro"
 }

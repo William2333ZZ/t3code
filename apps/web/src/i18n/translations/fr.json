@@ -13163,5 +13163,11 @@
   "c918a83c2670f4d0": "Le vérificateur s'est arrêté deux fois sans verdict : il faut une personne",
   "fa28610f6334805f": "{tokens} tokens, environ ${cost}",
   "4ae47fb8021f3096": "Masquer les compagnons animés",
-  "9757c6b630a9e006": "Afficher les compagnons animés"
+  "9757c6b630a9e006": "Afficher les compagnons animés",
+  "157042867817f7c1": "Cette personne est maintenant responsable. Voici son lien de console : elle le colle dans l'application pour ouvrir la vue responsable. Il fonctionne une fois et expire dans {minutes, plural, =1 {1 minute} other {{minutes} minutes}}.",
+  "85dd2cea7794833d": "En faire un responsable ? Cette personne verra les projets de tous et pourra ajouter des personnes.",
+  "6d46b505ad62ce64": "En faire un membre ? Cette personne perd la vue responsable.",
+  "eec3d7e0eee4b550": "Modifier",
+  "5fccf059ae8ad20b": "Nommer responsable",
+  "74bfd625d2e24d1d": "Rendre membre"
 }

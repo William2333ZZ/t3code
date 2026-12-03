@@ -13163,5 +13163,11 @@
   "c918a83c2670f4d0": "Der Prüfer hat zweimal ohne Ergebnis aufgehört: Ein Mensch muss draufschauen",
   "fa28610f6334805f": "{tokens} Tokens, etwa ${cost}",
   "4ae47fb8021f3096": "Animierte Begleiter ausblenden",
-  "9757c6b630a9e006": "Animierte Begleiter anzeigen"
+  "9757c6b630a9e006": "Animierte Begleiter anzeigen",
+  "157042867817f7c1": "Die Person ist jetzt Manager. Das ist ihr Konsolen-Link: In der App eingefügt öffnet er die Manager-Ansicht. Er funktioniert einmal und läuft in {minutes, plural, =1 {1 Minute} other {{minutes} Minuten}} ab.",
+  "85dd2cea7794833d": "Zum Manager machen? Die Person sieht dann alle Projekte und kann Leute hinzufügen.",
+  "6d46b505ad62ce64": "Zum Mitglied machen? Die Manager-Ansicht entfällt.",
+  "eec3d7e0eee4b550": "Ändern",
+  "5fccf059ae8ad20b": "Zum Manager machen",
+  "74bfd625d2e24d1d": "Zum Mitglied machen"
 }

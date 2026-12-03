@@ -13173,5 +13173,11 @@
   "c918a83c2670f4d0": "The reviewer stopped twice without a verdict: it needs a person",
   "fa28610f6334805f": "{tokens} tokens, about ${cost}",
   "4ae47fb8021f3096": "Hide animated companions",
-  "9757c6b630a9e006": "Show animated companions"
+  "9757c6b630a9e006": "Show animated companions",
+  "157042867817f7c1": "They are a manager now. This is their console link: they paste it in the app to open the manager's view. It works once and runs out in {minutes, plural, =1 {1 minute} other {{minutes} minutes}}.",
+  "85dd2cea7794833d": "Make them a manager? They will see everyone's projects and can add people.",
+  "6d46b505ad62ce64": "Make them a member? They lose the manager's view.",
+  "eec3d7e0eee4b550": "Change",
+  "5fccf059ae8ad20b": "Make manager",
+  "74bfd625d2e24d1d": "Make member"
 }

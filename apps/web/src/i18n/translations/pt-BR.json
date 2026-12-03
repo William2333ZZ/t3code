@@ -13163,5 +13163,11 @@
   "c918a83c2670f4d0": "O revisor parou duas vezes sem veredito: precisa de uma pessoa",
   "fa28610f6334805f": "{tokens} tokens, cerca de ${cost}",
   "4ae47fb8021f3096": "Ocultar companheiros animados",
-  "9757c6b630a9e006": "Mostrar companheiros animados"
+  "9757c6b630a9e006": "Mostrar companheiros animados",
+  "157042867817f7c1": "Agora é gestor. Este é o link do console: a pessoa cola no aplicativo para abrir a visão de gestor. Funciona uma vez e expira em {minutes, plural, =1 {1 minuto} other {{minutes} minutos}}.",
+  "85dd2cea7794833d": "Tornar gestor? A pessoa verá os projetos de todos e poderá adicionar pessoas.",
+  "6d46b505ad62ce64": "Tornar membro? A pessoa perde a visão de gestor.",
+  "eec3d7e0eee4b550": "Alterar",
+  "5fccf059ae8ad20b": "Tornar gestor",
+  "74bfd625d2e24d1d": "Tornar membro"
 }
