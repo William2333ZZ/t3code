@@ -13171,5 +13171,7 @@
   "e3e48f288df00de0": "Verified and merged",
   "d1e1d14ecf03007c": "The reviewer stopped without a verdict. Asked again",
   "c918a83c2670f4d0": "The reviewer stopped twice without a verdict: it needs a person",
-  "fa28610f6334805f": "{tokens} tokens, about ${cost}"
+  "fa28610f6334805f": "{tokens} tokens, about ${cost}",
+  "4ae47fb8021f3096": "Hide animated companions",
+  "9757c6b630a9e006": "Show animated companions"
 }

@@ -13168,5 +13168,7 @@
   "e3e48f288df00de0": "Granskat och sammanslaget",
   "d1e1d14ecf03007c": "Granskaren stannade utan besked. Frågad igen",
   "c918a83c2670f4d0": "Granskaren stannade två gånger utan besked: en människa behöver titta",
-  "fa28610f6334805f": "{tokens} tokens, cirka ${cost}"
+  "fa28610f6334805f": "{tokens} tokens, cirka ${cost}",
+  "4ae47fb8021f3096": "Dölj animerade figurer",
+  "9757c6b630a9e006": "Visa animerade figurer"
 }

@@ -1,7 +1,7 @@
 import Constants from "expo-constants";
 import { useCustomerNavigation } from "./customerNavigation";
 import { T, useGT } from "gt-react-native";
-import { Alert, Pressable, ScrollView, View } from "react-native";
+import { Alert, Pressable, ScrollView, Switch, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -12,6 +12,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useServerConfigs } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import { CustomerAvatar, LIFTED } from "./CustomerAvatar";
+import { setCompanionsShown, useCompanionsShown } from "./customerCompanions";
 import { setMobileFace } from "./customerFace";
 
 /** The team this phone is joined to, and the way into the developer app underneath. */
@@ -21,6 +22,7 @@ export function CustomerSettingsScreen() {
   const navigation = useCustomerNavigation();
   const { environments } = useEnvironments();
   const configs = useServerConfigs();
+  const companions = useCompanionsShown();
   const removeEnvironment = useAtomCommand(environmentCatalog.remove, "environment remove");
   // A phone whose invitation was withdrawn needs a way back to the join screen.
   const leave = (environmentId: (typeof environments)[number]["environmentId"], name: string) =>
@@ -95,6 +97,27 @@ export function CustomerSettingsScreen() {
               another device with a new invitation.
             </T>
           </Text>
+        </View>
+        <View className="gap-2">
+          <Text className="px-1 font-t3-bold text-sm text-foreground-secondary">
+            <T>Appearance</T>
+          </Text>
+          <View
+            style={LIFTED}
+            className="flex-row items-center gap-3 rounded-2xl border border-border-subtle bg-card px-4 py-3"
+          >
+            <View className="min-w-0 flex-1 gap-0.5">
+              <Text className="text-base text-foreground">
+                <T>Animated companions</T>
+              </Text>
+              <Text className="text-xs text-foreground-secondary">
+                <T>
+                  Draw each team member as a small animated character. Off, they are plain marks.
+                </T>
+              </Text>
+            </View>
+            <Switch value={companions} onValueChange={setCompanionsShown} />
+          </View>
         </View>
         <View className="gap-2">
           <Text className="px-1 font-t3-bold text-sm text-foreground-secondary">

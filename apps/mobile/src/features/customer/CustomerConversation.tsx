@@ -28,6 +28,8 @@ import { useSelectedThreadDetailState } from "../../state/use-thread-detail";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { useMarkdownPreviewStyles } from "../files/FileMarkdownPreview";
 import { toCustomerRows, type CustomerRow } from "./customerFeed.logic";
+import { TeamWork } from "./TeamWork";
+import { useTeam } from "./useCustomerData";
 import { CustomerAvatar, LIFTED, RAISED } from "./CustomerAvatar";
 import { StatusDot } from "./statusDot";
 import { refreshTeam } from "./teamSource";
@@ -262,62 +264,6 @@ function Row(props: {
   }
 }
 
-function taskLine(task: OpsTask, gt: ReturnType<typeof useGT>): string {
-  switch (task.state) {
-    case "queued":
-      return gt("Waiting its turn");
-    case "working":
-      return task.worker ? gt("{name} is on it", { name: task.worker }) : gt("Being built");
-    case "verifying":
-      return gt("Being checked");
-    case "merged":
-      return task.live ? gt("Live") : gt("Done");
-    case "failed":
-      return gt("Didn't go through");
-  }
-}
-
-/** What the team is doing for this conversation, newest first, as the desktop's progress card. */
-function TeamWork(props: { readonly tasks: ReadonlyArray<OpsTask> }) {
-  const gt = useGT();
-  if (props.tasks.length === 0) return null;
-  return (
-    <View
-      style={LIFTED}
-      className="gap-3 rounded-3xl border border-border-subtle bg-card px-4 py-3.5"
-    >
-      <View className="flex-row items-center gap-2">
-        <SymbolView name="person.2" size={15} tintColorClassName="accent-icon-muted" />
-        <Text className="font-t3-bold text-sm text-foreground">
-          <T>What the team is doing</T>
-        </Text>
-      </View>
-      {props.tasks.slice(0, 4).map((task) => (
-        <View key={task.id} className="flex-row items-center gap-2.5">
-          <StatusDot
-            className="size-2"
-            tone={
-              task.state === "merged"
-                ? "live"
-                : task.state === "failed"
-                  ? "problem"
-                  : task.state === "queued"
-                    ? "idle"
-                    : "busy"
-            }
-          />
-          <View className="min-w-0 flex-1">
-            <Text className="text-sm text-foreground" numberOfLines={1}>
-              {task.title}
-            </Text>
-            <Text className="text-xs text-foreground-secondary">{taskLine(task, gt)}</Text>
-          </View>
-        </View>
-      ))}
-    </View>
-  );
-}
-
 function Question() {
   const gt = useGT();
   const requests = useSelectedThreadRequests();
@@ -408,6 +354,7 @@ export function CustomerConversation(props: {
   const insets = useSafeAreaInsets();
   const resolve = useMessages();
   const locale = useLocale();
+  const team = useTeam();
   const { selectedThread } = useThreadSelection();
   // Keeps the conversation's messages coming while it is open; the hooks below only read them.
   useSelectedThreadDetailState();
@@ -477,7 +424,7 @@ export function CustomerConversation(props: {
             onLink={props.onLink}
           />
         ))}
-        <TeamWork tasks={props.tasks} />
+        <TeamWork tasks={props.tasks} employees={team.overview?.employees ?? []} base={team.base} />
         {choices !== null ? (
           <Choices
             key={choices.id}

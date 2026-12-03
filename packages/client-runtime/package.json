@@ -667,6 +667,10 @@
       "types": "./src/pullRequestReferences.ts",
       "default": "./src/pullRequestReferences.ts"
     },
+    "./supersteward/companionSheet": {
+      "types": "./src/supersteward/companionSheet.ts",
+      "default": "./src/supersteward/companionSheet.ts"
+    },
     "./supersteward/customerDocs": {
       "types": "./src/supersteward/customerDocs.ts",
       "default": "./src/supersteward/customerDocs.ts"
@@ -690,6 +694,10 @@
     "./supersteward/teamNotice": {
       "types": "./src/supersteward/teamNotice.ts",
       "default": "./src/supersteward/teamNotice.ts"
+    },
+    "./supersteward/taskProgress": {
+      "types": "./src/supersteward/taskProgress.ts",
+      "default": "./src/supersteward/taskProgress.ts"
     },
     "./supersteward/teamOverview": {
       "types": "./src/supersteward/teamOverview.ts",

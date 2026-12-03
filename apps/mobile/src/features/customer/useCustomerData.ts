@@ -11,7 +11,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 
 import { useProjects, useServerConfigs, useVisibleThreadShells } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
-import { teamOverviewOf, useTeamState } from "./teamSource";
+import { teamBaseOf, teamOverviewOf, useTeamState } from "./teamSource";
 
 /**
  * The team's front desk: the environment whose employee says so. A phone that joined one team
@@ -31,7 +31,7 @@ export function useDeskEnvironmentId(): EnvironmentId | null {
 export function useTeam() {
   const desk = useDeskEnvironmentId();
   const state = useTeamState(desk);
-  return { desk, state, overview: teamOverviewOf(state) };
+  return { desk, state, base: teamBaseOf(state), overview: teamOverviewOf(state) };
 }
 
 /** One card per piece of this person's work, newest first, as the desktop lists them. */

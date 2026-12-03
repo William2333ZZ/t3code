@@ -16,9 +16,13 @@ const REFRESH_MS = 15_000;
 export type TeamState =
   | { readonly status: "none" }
   | { readonly status: "loading" }
-  | { readonly status: "ready"; readonly overview: OpsOverview }
+  | { readonly status: "ready"; readonly base: string; readonly overview: OpsOverview }
   /** The last answer, kept while the desk cannot be reached. */
-  | { readonly status: "lost"; readonly overview: OpsOverview | null };
+  | {
+      readonly status: "lost";
+      readonly base: string | null;
+      readonly overview: OpsOverview | null;
+    };
 
 const NONE: TeamState = { status: "none" };
 
@@ -58,6 +62,9 @@ function readAccess(environmentId: EnvironmentId): Promise<TeamAccess | null> {
   );
 }
 
+/** The service's own address for each desk, learnt from the last request: companion sheets are under it. */
+const origins = new Map<EnvironmentId, string>();
+
 async function askTeam(
   environmentId: EnvironmentId,
   path: string,
@@ -66,6 +73,7 @@ async function askTeam(
 ): Promise<Response | null> {
   const access = await readAccess(environmentId);
   if (access === null) return null;
+  if (URL.canParse(access.base)) origins.set(environmentId, `${new URL(access.base).origin}/`);
   const params = new URLSearchParams(query);
   if (access.ticket !== null) params.set("wsTicket", access.ticket);
   const search = params.size === 0 ? "" : `?${params}`;
@@ -110,18 +118,24 @@ async function refresh(environmentId: EnvironmentId, store: Store): Promise<void
   const previous =
     store.state.status === "ready" || store.state.status === "lost" ? store.state.overview : null;
   const response = await askTeam(environmentId, "/api/team/overview", {});
+  const base = origins.get(environmentId) ?? null;
   if (response?.status === 404) {
     publish(store, NONE);
     return;
   }
   if (response === null || !response.ok) {
-    publish(store, { status: "lost", overview: previous });
+    publish(store, { status: "lost", base, overview: previous });
     return;
   }
   try {
-    publish(store, { status: "ready", overview: (await response.json()) as OpsOverview });
+    publish(
+      store,
+      base === null
+        ? { status: "lost", base, overview: previous }
+        : { status: "ready", base, overview: (await response.json()) as OpsOverview },
+    );
   } catch {
-    publish(store, { status: "lost", overview: previous });
+    publish(store, { status: "lost", base, overview: previous });
   }
 }
 
@@ -163,6 +177,11 @@ export function useTeamState(desk: EnvironmentId | null): TeamState {
   return useSyncExternalStore(subscribeTo(desk), () =>
     desk === null ? NONE : storeFor(desk).state,
   );
+}
+
+/** Where the service is, for what the overview names by path. */
+export function teamBaseOf(state: TeamState): string | null {
+  return state.status === "ready" || state.status === "lost" ? state.base : null;
 }
 
 export function teamOverviewOf(state: TeamState): OpsOverview | null {

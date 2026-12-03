@@ -13161,5 +13161,7 @@
   "e3e48f288df00de0": "Verificado e mesclado",
   "d1e1d14ecf03007c": "O revisor parou sem dar um veredito. Pedido novamente",
   "c918a83c2670f4d0": "O revisor parou duas vezes sem veredito: precisa de uma pessoa",
-  "fa28610f6334805f": "{tokens} tokens, cerca de ${cost}"
+  "fa28610f6334805f": "{tokens} tokens, cerca de ${cost}",
+  "4ae47fb8021f3096": "Ocultar companheiros animados",
+  "9757c6b630a9e006": "Mostrar companheiros animados"
 }

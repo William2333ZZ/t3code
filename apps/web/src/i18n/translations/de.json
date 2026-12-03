@@ -13161,5 +13161,7 @@
   "e3e48f288df00de0": "Geprüft und zusammengeführt",
   "d1e1d14ecf03007c": "Der Prüfer hat ohne Ergebnis aufgehört. Erneut angefragt",
   "c918a83c2670f4d0": "Der Prüfer hat zweimal ohne Ergebnis aufgehört: Ein Mensch muss draufschauen",
-  "fa28610f6334805f": "{tokens} Tokens, etwa ${cost}"
+  "fa28610f6334805f": "{tokens} Tokens, etwa ${cost}",
+  "4ae47fb8021f3096": "Animierte Begleiter ausblenden",
+  "9757c6b630a9e006": "Animierte Begleiter anzeigen"
 }
