@@ -56,6 +56,40 @@ export function progressGroups(
   };
 }
 
+/** What some requests used together; null when nothing is known of any of them. */
+export function usageOf(
+  tasks: ReadonlyArray<OpsTask>,
+): { readonly tokens: number; readonly cost: number } | null {
+  const known = tasks.flatMap((task) => (task.usage ? [task.usage] : []));
+  if (known.length === 0) return null;
+  return {
+    tokens: known.reduce((sum, usage) => sum + usage.tokens, 0),
+    cost: known.reduce((sum, usage) => sum + usage.cost, 0),
+  };
+}
+
+/**
+ * Usage in a few words: the tokens rounded the way the reader's language counts them, and the
+ * estimated cost, which is never shown as nothing for work that was done.
+ */
+export function usageText(
+  usage: { readonly tokens: number; readonly cost: number } | null,
+  resolve: MessageResolver = m,
+  locale?: string,
+): string | null {
+  if (usage === null || usage.tokens <= 0) return null;
+  const tokens = new Intl.NumberFormat(locale, {
+    notation: "compact",
+    maximumFractionDigits: 1,
+  }).format(usage.tokens);
+  return resolve(
+    msg("{tokens} tokens, about ${cost}", {
+      tokens,
+      cost: Math.max(usage.cost, 0.01).toFixed(2),
+    }),
+  );
+}
+
 export type TimelineTone = "plain" | "good" | "bad";
 
 export interface TimelineEntry {
@@ -63,7 +97,7 @@ export interface TimelineEntry {
   readonly at: string;
   readonly line: string;
   readonly tone: TimelineTone;
-  /** What a review found, or why a check failed: shown under the line. */
+  /** What a review found, or why a check failed: shown when the line is opened. */
   readonly notes: ReadonlyArray<string>;
 }
 

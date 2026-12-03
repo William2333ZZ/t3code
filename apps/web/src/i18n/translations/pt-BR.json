@@ -13160,5 +13160,6 @@
   "0aeee7ec43a8bd72": "Parou após {round} rodadas: precisa da sua decisão",
   "e3e48f288df00de0": "Verificado e mesclado",
   "d1e1d14ecf03007c": "O revisor parou sem dar um veredito. Pedido novamente",
-  "c918a83c2670f4d0": "O revisor parou duas vezes sem veredito: precisa de uma pessoa"
+  "c918a83c2670f4d0": "O revisor parou duas vezes sem veredito: precisa de uma pessoa",
+  "fa28610f6334805f": "{tokens} tokens, cerca de ${cost}"
 }
