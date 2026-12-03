@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { connectPairing } from "../connection/onboarding";
+import { useMacWindowFullscreen, useNativeTitlebarHeight } from "../lib/windowControlsOverlay";
 import { useAtomCommand } from "../state/use-atom-command";
 
 /**
@@ -103,8 +104,18 @@ export function ConnectTeamCard(props: { full?: boolean } = {}) {
  * there is nothing to show before it. Once a team is connected the app opens as usual.
  */
 export function JoinTeamScreen() {
+  // This screen stands outside the shell, so it brings the strip the desktop window is dragged by.
+  const nativeTitlebarHeight = useNativeTitlebarHeight();
+  const fullscreen = useMacWindowFullscreen();
   return (
     <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 overflow-y-auto scrollbar-gutter-both bg-background px-6 py-10">
+      {nativeTitlebarHeight > 0 && !fullscreen ? (
+        <div
+          aria-hidden
+          style={{ height: nativeTitlebarHeight }}
+          className="drag-region pointer-events-none fixed inset-x-0 top-0 z-10"
+        />
+      ) : null}
       <div className="flex flex-col items-center gap-2 text-center">
         <h1 className="text-4xl/11 font-bold tracking-tight">
           <T>Join your team</T>
