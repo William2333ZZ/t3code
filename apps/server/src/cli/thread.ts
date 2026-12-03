@@ -1038,6 +1038,41 @@ const threadSendCommand = Command.make("send", {
   ),
 );
 
+const threadModelCommand = Command.make("model", {
+  ...projectLocationFlags,
+  thread: threadArgument,
+  provider: Flag.String("provider").pipe(
+    Flag.withDescription("Provider instance id."),
+    Flag.optional,
+  ),
+  model: Flag.String("model").pipe(Flag.withDescription("Model slug."), Flag.optional),
+  json: jsonFlag,
+}).pipe(
+  Command.withDescription(
+    "Set the provider and model a thread's next turn runs on. A thread moved to another provider carries its context over.",
+  ),
+  Command.withHandler((flags) =>
+    Effect.gen(function* () {
+      const threadId = yield* decodeThreadId(flags.thread);
+      const modelSelection = yield* launchModelSelection({ ...flags, option: [] });
+      if (modelSelection === undefined) {
+        return yield* new ThreadUsageError({ detail: "--provider and --model are needed." });
+      }
+      yield* withThreadTools(
+        flags,
+        Effect.fn("cli.thread.model")(function* (tools) {
+          const set = yield* tools.call(
+            "t3_thread_configure",
+            { threadId, modelSelection },
+            Schema.Struct({ sequence: Schema.Number }),
+          );
+          yield* flags.json ? printJson(set) : Console.log("Set.");
+        }),
+      );
+    }).pipe(reportThreadErrors),
+  ),
+);
+
 const threadStopCommand = Command.make("stop", {
   ...projectLocationFlags,
   thread: threadArgument,
@@ -1144,6 +1179,7 @@ export const threadCommand = Command.make("thread").pipe(
     threadStartCommand,
     threadSendCommand,
     threadStopCommand,
+    threadModelCommand,
     threadShowCommand,
     threadOwnerCommand,
   ]),
