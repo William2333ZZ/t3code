@@ -203,6 +203,24 @@ export function inviteOpsPerson(person: string): Promise<OpsInvitation> {
   return askPeople("/invite", { person });
 }
 
+/** What changing a role gave: a console link for a new manager, or a new invitation when devices were signed out. */
+export interface OpsRoleChange {
+  readonly person: string;
+  readonly role: "member" | "manager";
+  readonly console?: { readonly send_this: string | null; readonly valid_minutes: number };
+  readonly send_this?: string;
+  readonly valid_minutes?: number;
+  readonly devices_signed_out?: number;
+}
+
+/** Make a member a manager or a manager a member. Nobody changes their own role. */
+export function changeOpsPersonRole(
+  person: string,
+  role: "member" | "manager",
+): Promise<OpsRoleChange> {
+  return askPeople("/role", { person, role });
+}
+
 /** Take someone off the team: their devices are signed out and their links stop working. */
 export function removeOpsPerson(person: string): Promise<{ person: string; removed: true }> {
   return askPeople("/remove", { person });

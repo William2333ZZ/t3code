@@ -13170,5 +13170,11 @@
   "c918a83c2670f4d0": "Granskaren stannade två gånger utan besked: en människa behöver titta",
   "fa28610f6334805f": "{tokens} tokens, cirka ${cost}",
   "4ae47fb8021f3096": "Dölj animerade figurer",
-  "9757c6b630a9e006": "Visa animerade figurer"
+  "9757c6b630a9e006": "Visa animerade figurer",
+  "157042867817f7c1": "Personen är nu chef. Det här är konsollänken: den klistras in i appen för att öppna chefsvyn. Den fungerar en gång och går ut om {minutes, plural, =1 {1 minut} other {{minutes} minuter}}.",
+  "85dd2cea7794833d": "Göra till chef? Personen ser då allas projekt och kan lägga till personer.",
+  "6d46b505ad62ce64": "Göra till medlem? Personen förlorar chefsvyn.",
+  "eec3d7e0eee4b550": "Ändra",
+  "5fccf059ae8ad20b": "Gör till chef",
+  "74bfd625d2e24d1d": "Gör till medlem"
 }
