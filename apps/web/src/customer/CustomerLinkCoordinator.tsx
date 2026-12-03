@@ -7,6 +7,8 @@ import { requestConfirmDialog } from "../confirmDialog";
 import { connectPairing } from "../connection/onboarding";
 import { usePrimaryEnvironment } from "../state/environments";
 import { useAtomCommand } from "../state/use-atom-command";
+import { consoleLinkOf } from "./opsOverview.logic";
+import { connectOps } from "./opsSource";
 
 /**
  * Links the desktop app is handed while SuperSteward's own pages are showing: an invitation's
@@ -46,6 +48,9 @@ export function CustomerLinkCoordinator() {
     const result = await connect({ pairingUrl });
     if (result._tag !== "Success") return;
     paired.current.add(pairingUrl);
+    // A manager's invitation opens their console too; if that fails, the operator pages ask for a link.
+    const consoleLink = consoleLinkOf(url, origin);
+    if (consoleLink !== null) void connectOps(consoleLink).catch(() => undefined);
     toastManager.add({ type: "success", title: gt("Connected to your team") });
   });
 

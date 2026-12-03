@@ -66,7 +66,12 @@ function activateLocale(locale: string): void {
 
 function applyLanguageSetting(): void {
   // Not desktopBridge.getSystemLocale(): that is the regional/time locale, not the UI language.
-  requestedLocale = resolveWebLocaleSelection(getClientSettings().language, navigator.languages);
+  // The packaged desktop app pins `navigator.languages` to en-US, so there the OS's own list is asked.
+  const system = window.desktopBridge?.getPreferredSystemLanguages?.() ?? [];
+  requestedLocale = resolveWebLocaleSelection(
+    getClientSettings().language,
+    system.length > 0 ? system : navigator.languages,
+  );
   void whenLocaleReady();
 }
 

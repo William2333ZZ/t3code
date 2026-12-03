@@ -4,6 +4,7 @@ import {
   lastFinished,
   needsYou,
   opsHomeCrew,
+  consoleLinkOf,
   parseOpsLink,
   projectStatus,
   projectsByStatus,
@@ -119,6 +120,16 @@ describe("projectStatus", () => {
     });
     expect(lastFinished(seen, project("shop"))?.id).toBe("new");
     expect(lastFinished(seen, project("other"))).toBeNull();
+  });
+});
+
+describe("consoleLinkOf", () => {
+  it("takes the console link an invitation carries only when it leads to the team being joined", () => {
+    const carried = "https://box:41010/ops/enter/abc";
+    const link = `supersteward://pair?pairingUrl=x&console=${encodeURIComponent(carried)}`;
+    expect(consoleLinkOf(link, "https://box:41010")).toBe(carried);
+    expect(consoleLinkOf(link, "https://other:41010")).toBeNull();
+    expect(consoleLinkOf("supersteward://pair?pairingUrl=x", "https://box:41010")).toBeNull();
   });
 });
 

@@ -13169,5 +13169,7 @@
   "6d46b505ad62ce64": "Tornar membro? A pessoa perde a visão de gestor.",
   "eec3d7e0eee4b550": "Alterar",
   "5fccf059ae8ad20b": "Tornar gestor",
-  "74bfd625d2e24d1d": "Tornar membro"
+  "74bfd625d2e24d1d": "Tornar membro",
+  "aa772f8d444d5116": "Agora é gerente. Quando abrir este link uma vez, a visão de gerente aparece no app. Funciona uma vez e expira em {days, plural, =1 {1 dia} other {{days} dias}}.",
+  "b26a897a2025d8f1": "Projetos da equipe"
 }

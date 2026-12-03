@@ -13164,5 +13164,7 @@
   "6d46b505ad62ce64": "¿Hacerle miembro? Perderá la vista de administrador.",
   "eec3d7e0eee4b550": "Cambiar",
   "5fccf059ae8ad20b": "Hacer administrador",
-  "74bfd625d2e24d1d": "Hacer miembro"
+  "74bfd625d2e24d1d": "Hacer miembro",
+  "aa772f8d444d5116": "Ahora es gerente. Cuando abra este enlace una vez, la vista de gerente aparecerá en su app. Funciona una vez y caduca en {days, plural, =1 {1 día} other {{days} días}}.",
+  "b26a897a2025d8f1": "Proyectos del equipo"
 }
