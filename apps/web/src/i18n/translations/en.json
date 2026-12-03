@@ -13179,5 +13179,7 @@
   "6d46b505ad62ce64": "Make them a member? They lose the manager's view.",
   "eec3d7e0eee4b550": "Change",
   "5fccf059ae8ad20b": "Make manager",
-  "74bfd625d2e24d1d": "Make member"
+  "74bfd625d2e24d1d": "Make member",
+  "aa772f8d444d5116": "They are a manager now. When they open this link once, the manager's view appears in their app. It works once and runs out in {days, plural, =1 {1 day} other {{days} days}}.",
+  "b26a897a2025d8f1": "The team's projects"
 }

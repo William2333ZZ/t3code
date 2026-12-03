@@ -5,6 +5,8 @@ import { T, useGT } from "gt-react";
 import { useAllEnvironmentShellsBootstrapped } from "../state/entities";
 import { useCustomerFace } from "./customerFace";
 import { CustomerProjectCard } from "./CustomerProjectCard";
+import { OpsProjectGrid } from "./OpsPanels";
+import { useOpsOverview } from "./opsSource";
 import { groupByPerson } from "./projectsByPerson.logic";
 import { useFaceProjects } from "./useFaceData";
 
@@ -16,6 +18,13 @@ export function FaceProjectsPage() {
   const operator = useCustomerFace().face === "operator";
   const ready = useAllEnvironmentShellsBootstrapped();
   const { projects, attention } = useFaceProjects();
+  // The home page counts the service's projects, so its "All" link must find every one of them here:
+  // this app's own conversations only cover the employees it is connected to.
+  const ops = useOpsOverview();
+  const team =
+    operator && (ops.status === "ready" || ops.status === "lost") && ops.overview !== null
+      ? ops.overview
+      : null;
   const attentionByProject = mostUrgentByProject(attention);
   const grid = (cards: ReadonlyArray<Card>) => (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3.5">
@@ -51,7 +60,20 @@ export function FaceProjectsPage() {
           </Link>
         ) : null}
       </div>
-      {projects.length === 0 ? (
+      {team !== null && team.projects.length > 0 ? (
+        <section className="flex flex-col gap-2.5 pt-2">
+          <h2 className="text-base font-semibold">
+            {gt("The team's projects")}
+            <span className="ml-2 text-(length:--customer-note) font-normal text-muted-foreground">
+              {gt("{count, plural, =1 {1 project} other {{count} projects}}", {
+                count: team.projects.length,
+              })}
+            </span>
+          </h2>
+          <OpsProjectGrid overview={team} />
+        </section>
+      ) : null}
+      {projects.length === 0 && team !== null ? null : projects.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-muted-foreground">
           {ready ? <T>No projects yet.</T> : <T>Loading projects…</T>}
         </div>

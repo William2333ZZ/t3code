@@ -160,6 +160,17 @@ export function parseOpsLink(
 }
 
 /**
+ * The console link a manager's invitation carries, when it leads to `origin`, the team the person
+ * just agreed to join; any page can open an invitation link, so one that leads elsewhere is dropped.
+ */
+export function consoleLinkOf(appLink: string, origin: string): string | null {
+  if (!URL.canParse(appLink)) return null;
+  const carried = new URL(appLink).searchParams.get("console");
+  if (carried === null) return null;
+  return parseOpsLink(carried)?.base === origin ? carried : null;
+}
+
+/**
  * The team members a home screen greets with, left to right: the front desk in the middle (it is
  * who you talk to), the others either side. Only those with a companion; at most five.
  */

@@ -13176,5 +13176,7 @@
   "6d46b505ad62ce64": "Göra till medlem? Personen förlorar chefsvyn.",
   "eec3d7e0eee4b550": "Ändra",
   "5fccf059ae8ad20b": "Gör till chef",
-  "74bfd625d2e24d1d": "Gör till medlem"
+  "74bfd625d2e24d1d": "Gör till medlem",
+  "aa772f8d444d5116": "Personen är nu chef. När hen öppnar länken en gång visas chefsvyn i appen. Den fungerar en gång och slutar gälla om {days, plural, =1 {1 dag} other {{days} dagar}}.",
+  "b26a897a2025d8f1": "Teamets projekt"
 }

@@ -268,7 +268,7 @@ function OpsProjectCard(props: { overview: OpsOverview; project: OpsProject }) {
   );
 }
 
-function OpsProjectGrid(props: { overview: OpsOverview; limit?: number }) {
+export function OpsProjectGrid(props: { overview: OpsOverview; limit?: number }) {
   const shown = projectsByStatus(props.overview).slice(0, props.limit);
   if (shown.length === 0) {
     return (

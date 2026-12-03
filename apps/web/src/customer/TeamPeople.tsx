@@ -48,6 +48,7 @@ function useReason(): (error: unknown) => string {
 /** A link to send someone: an invitation to the team, or a new manager's way into the console. */
 interface LinkToSend extends OpsInvitation {
   readonly console?: boolean;
+  readonly manager?: boolean;
 }
 
 /** What a change of role leaves to be sent, if anything. */
@@ -61,7 +62,12 @@ function linkAfterRoleChange(change: OpsRoleChange): LinkToSend | null {
     };
   }
   return change.send_this !== undefined && change.valid_minutes !== undefined
-    ? { person: change.person, send_this: change.send_this, valid_minutes: change.valid_minutes }
+    ? {
+        person: change.person,
+        send_this: change.send_this,
+        valid_minutes: change.valid_minutes,
+        ...(change.role === "manager" ? { manager: true } : {}),
+      }
     : null;
 }
 
@@ -102,10 +108,15 @@ function InvitationCard(props: { invitation: LinkToSend; onDone: () => void }) {
               "They are a manager now. This is their console link: they paste it in the app to open the manager's view. It works once and runs out in {minutes, plural, =1 {1 minute} other {{minutes} minutes}}.",
               { minutes: props.invitation.valid_minutes },
             )
-          : gt(
-              "It opens a page with the app download and connects them to the team with one click. It works once and runs out in {days, plural, =1 {1 day} other {{days} days}}.",
-              { days },
-            )}
+          : props.invitation.manager
+            ? gt(
+                "They are a manager now. When they open this link once, the manager's view appears in their app. It works once and runs out in {days, plural, =1 {1 day} other {{days} days}}.",
+                { days },
+              )
+            : gt(
+                "It opens a page with the app download and connects them to the team with one click. It works once and runs out in {days, plural, =1 {1 day} other {{days} days}}.",
+                { days },
+              )}
       </div>
       <button
         type="button"

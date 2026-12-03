@@ -13169,5 +13169,7 @@
   "6d46b505ad62ce64": "En faire un membre ? Cette personne perd la vue responsable.",
   "eec3d7e0eee4b550": "Modifier",
   "5fccf059ae8ad20b": "Nommer responsable",
-  "74bfd625d2e24d1d": "Rendre membre"
+  "74bfd625d2e24d1d": "Rendre membre",
+  "aa772f8d444d5116": "Cette personne est maintenant responsable. Dès qu'elle ouvre ce lien une fois, la vue responsable apparaît dans son application. Il fonctionne une fois et expire dans {days, plural, =1 {1 jour} other {{days} jours}}.",
+  "b26a897a2025d8f1": "Projets de l'équipe"
 }

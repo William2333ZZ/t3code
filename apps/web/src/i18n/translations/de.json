@@ -13169,5 +13169,7 @@
   "6d46b505ad62ce64": "Zum Mitglied machen? Die Manager-Ansicht entfällt.",
   "eec3d7e0eee4b550": "Ändern",
   "5fccf059ae8ad20b": "Zum Manager machen",
-  "74bfd625d2e24d1d": "Zum Mitglied machen"
+  "74bfd625d2e24d1d": "Zum Mitglied machen",
+  "aa772f8d444d5116": "Die Person ist jetzt Manager. Sobald sie diesen Link einmal öffnet, erscheint die Manager-Ansicht in ihrer App. Er funktioniert einmal und läuft in {days, plural, =1 {1 Tag} other {{days} Tagen}} ab.",
+  "b26a897a2025d8f1": "Projekte des Teams"
 }
