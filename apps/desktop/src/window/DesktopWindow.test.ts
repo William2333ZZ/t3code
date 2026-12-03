@@ -81,6 +81,11 @@ function makeFakeBrowserWindow() {
       },
     },
     copyImageAt: vi.fn(),
+    isDevToolsOpened: vi.fn(() => false),
+    isCrashed: vi.fn(() => false),
+    executeJavaScript: vi.fn<() => Promise<unknown>>(() => Promise.resolve(1)),
+    forcefullyCrashRenderer: vi.fn(),
+    mainFrame: { collectJavaScriptCallStack: vi.fn(() => Promise.resolve("at spin (app.js:1:1)")) },
     focus: vi.fn(),
     isDestroyed: vi.fn(() => false),
     getURL: vi.fn(() => "supersteward-dev://app/"),
@@ -1364,6 +1369,47 @@ describe("DesktopWindow", () => {
           }
         }).pipe(Effect.provide(layer));
       }),
+  );
+
+  it.effect("ends a page whose script stopped answering and leaves one that answers alone", () =>
+    Effect.gen(function* () {
+      const fakeWindow = makeFakeBrowserWindow();
+      const createCount = yield* Ref.make(0);
+      const mainWindow = yield* Ref.make<Option.Option<Electron.BrowserWindow>>(Option.none());
+      const layer = layerTest({ window: fakeWindow.window, createCount, mainWindow });
+
+      yield* Effect.gen(function* () {
+        const desktopWindow = yield* DesktopWindow.DesktopWindow;
+        yield* desktopWindow.handleBackendReady(new URL("http://127.0.0.1:3773"));
+        const contents = fakeWindow.window.webContents;
+        const crash = vi.mocked(contents.forcefullyCrashRenderer);
+        const beat = function* (seconds: number) {
+          for (let second = 0; second < seconds; second++) {
+            yield* TestClock.adjust(1_000);
+            yield* Effect.promise(() => Promise.resolve());
+          }
+        };
+
+        yield* beat(60);
+        assert.equal(crash.mock.calls.length, 0);
+
+        // Two asks unanswered, then an answer: it was slow, not lost.
+        vi.mocked(contents.executeJavaScript).mockImplementation(
+          () => new Promise(() => undefined),
+        );
+        yield* beat(18);
+        vi.mocked(contents.executeJavaScript).mockImplementation(() => Promise.resolve(1));
+        yield* beat(20);
+        assert.equal(crash.mock.calls.length, 0);
+
+        vi.mocked(contents.executeJavaScript).mockImplementation(
+          () => new Promise(() => undefined),
+        );
+        yield* beat(40);
+        assert.equal(crash.mock.calls.length, 1);
+        assert.equal(vi.mocked(contents.mainFrame.collectJavaScriptCallStack).mock.calls.length, 1);
+      }).pipe(Effect.provide(layer));
+    }),
   );
 
   it.effect("updates title bar overlays only on windows created with one", () =>

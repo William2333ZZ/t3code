@@ -96,6 +96,11 @@ const DEVELOPMENT_LOAD_RETRY_DELAYS_MS = [100, 250, 500, 1_000, 2_000] as const;
 const RENDERER_RECOVERY_RELOAD_DELAY_MS = 500;
 const RENDERER_RECOVERY_MAX_ATTEMPTS = 3;
 const RENDERER_RECOVERY_WINDOW_MS = 60_000;
+// The page is asked this often whether its script still runs, and ended after this many asks in a
+// row went unanswered: a long piece of honest work is over by then, a script that spins is not.
+const RENDERER_HEARTBEAT_MS = 5_000;
+const RENDERER_HEARTBEAT_TIMEOUT_MS = 5_000;
+const RENDERER_HEARTBEAT_MISSES = 3;
 const DEVELOPMENT_RETRYABLE_LOAD_ERROR_CODES = new Set([-2, -7, -9, -102, -105, -106, -118]);
 
 type WindowTitleBarOptions = Pick<
@@ -1113,6 +1118,51 @@ export const make = Effect.gen(function* () {
         }),
       );
     });
+
+    // A page whose script never yields is as lost as a crashed one, and nothing in it can say so.
+    // Chromium's own "unresponsive" only comes when input is waiting, so the page is asked instead.
+    // One that stays silent has where its script is stuck written down and is ended: the handler
+    // above loads it again.
+    const answers = <A>(ask: () => Promise<A>) =>
+      Effect.promise(() => ask().then(Option.some, () => Option.none<A>())).pipe(
+        Effect.timeoutOption(RENDERER_HEARTBEAT_TIMEOUT_MS),
+        Effect.map(Option.flatten),
+      );
+    runFork(
+      Effect.gen(function* () {
+        let missed = 0;
+        while (!window.isDestroyed()) {
+          yield* Effect.sleep(RENDERER_HEARTBEAT_MS);
+          if (window.isDestroyed()) return;
+          const contents = window.webContents;
+          // Loading has no script to ask yet, and paused in the developer tools is somebody looking.
+          if (
+            contents.isLoadingMainFrame() ||
+            contents.isCrashed() ||
+            contents.isDevToolsOpened()
+          ) {
+            missed = 0;
+            continue;
+          }
+          const alive = yield* answers(() => contents.executeJavaScript("1"));
+          missed = Option.isSome(alive) ? 0 : missed + 1;
+          if (missed < RENDERER_HEARTBEAT_MISSES || window.isDestroyed()) continue;
+          missed = 0;
+          const stack = yield* answers(() =>
+            Promise.resolve(contents.mainFrame.collectJavaScriptCallStack()),
+          );
+          if (window.isDestroyed()) return;
+          yield* logWindowWarning("main window stopped responding", {
+            url: contents.getURL(),
+            stack: Option.match(stack, {
+              onNone: () => "not available",
+              onSome: (text) => (typeof text === "string" ? text : "not available"),
+            }),
+          });
+          contents.forcefullyCrashRenderer();
+        }
+      }),
+    );
 
     const revealSubscribers: RevealSubscription[] = [(fire) => window.once("ready-to-show", fire)];
     if (environment.platform === "linux") {

@@ -100,6 +100,8 @@ function makeDesktopContentSecurityPolicy(input: DesktopProtocolRegistrationInpu
 function withContentSecurityPolicy(response: Response, policy: string): Response {
   const headers = new Headers(response.headers);
   headers.set("Content-Security-Policy", policy);
+  // Lets the shell ask a page that stopped responding where its script is stuck.
+  headers.set("Document-Policy", "include-js-call-stacks-in-crash-reports");
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
