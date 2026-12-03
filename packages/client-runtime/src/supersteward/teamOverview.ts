@@ -71,6 +71,18 @@ export interface OpsTaskEvent {
   readonly again?: boolean;
 }
 
+/** What a request has used of the model so far: its writer's conversations and its reviews together. */
+export interface OpsTaskUsage {
+  /** Tokens sent that were not read from cache. */
+  readonly input: number;
+  readonly output: number;
+  /** Tokens read again from cache, which cost a small part of the others. */
+  readonly cached: number;
+  readonly tokens: number;
+  /** Dollars, as the agents' price list has it: an estimate, not a bill. */
+  readonly cost: number;
+}
+
 export interface OpsTask {
   readonly id: string;
   readonly title: string;
@@ -104,6 +116,8 @@ export interface OpsTask {
   /** The piece before it, while this one waits for that one to be settled. */
   readonly after?: string | null;
   readonly events?: ReadonlyArray<OpsTaskEvent>;
+  /** Absent or null when the service knows nothing of it yet. */
+  readonly usage?: OpsTaskUsage | null;
 }
 
 /** One time a project went live. */

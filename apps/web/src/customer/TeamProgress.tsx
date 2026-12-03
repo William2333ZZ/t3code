@@ -11,6 +11,8 @@ import {
   progressGroups,
   taskTimeline,
   timelineOpen,
+  usageOf,
+  usageText,
   type TimelineTone,
 } from "./taskTimeline.logic";
 
@@ -114,16 +116,35 @@ function TaskTimeline(props: { task: OpsTask }) {
                 hour12: false,
               })}
             </span>
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className={entry.tone === "bad" ? "text-error-foreground" : undefined}>
+            {entry.notes.length === 0 ? (
+              <span
+                className={cn(
+                  "min-w-0 flex-1",
+                  entry.tone === "bad" ? "text-error-foreground" : undefined,
+                )}
+              >
                 {entry.line}
               </span>
-              {entry.notes.map((note) => (
-                <span key={note} className="break-words text-muted-foreground">
-                  {note}
-                </span>
-              ))}
-            </span>
+            ) : (
+              // What was found stays folded: eight findings in full push everything else off the card.
+              <details className="min-w-0 flex-1" data-testid="timeline-notes">
+                <summary
+                  className={cn(
+                    "cursor-pointer select-none hover:underline",
+                    entry.tone === "bad" ? "text-error-foreground" : undefined,
+                  )}
+                >
+                  {entry.line}
+                </summary>
+                <ul className="mt-1 flex list-disc flex-col gap-1 pl-4 text-muted-foreground">
+                  {entry.notes.map((note) => (
+                    <li key={note} className="line-clamp-3 break-words">
+                      {note}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
           </li>
         ))}
       </ol>
@@ -180,12 +201,21 @@ export function TeamProgress(props: {
               </span>
             </div>
           ) : null}
+          {group.plan && usageText(usageOf(group.tasks), messages) ? (
+            <div
+              className="-mt-2 text-(length:--customer-note) text-muted-foreground tabular-nums"
+              data-testid="plan-usage"
+            >
+              {usageText(usageOf(group.tasks), messages)}
+            </div>
+          ) : null}
           {group.tasks.map((task) => {
             const now = taskNow(task, messages);
             const employee =
               now.who === null
                 ? undefined
                 : props.employees.find((entry) => entry.name === now.who);
+            const usage = usageText(usageOf([task]), messages);
             return (
               <div key={task.id} className="flex items-start gap-3">
                 <TaskHolder
@@ -204,6 +234,14 @@ export function TeamProgress(props: {
                     {now.line}
                   </div>
                   <StepBar task={task} nowMs={props.nowMs} />
+                  {usage ? (
+                    <div
+                      className="text-(length:--customer-note) text-muted-foreground tabular-nums"
+                      data-testid="task-usage"
+                    >
+                      {usage}
+                    </div>
+                  ) : null}
                   <TaskTimeline task={task} />
                 </div>
               </div>

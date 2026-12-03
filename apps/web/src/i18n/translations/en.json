@@ -13170,5 +13170,6 @@
   "0aeee7ec43a8bd72": "Stopped after {round} rounds: it needs your decision",
   "e3e48f288df00de0": "Verified and merged",
   "d1e1d14ecf03007c": "The reviewer stopped without a verdict. Asked again",
-  "c918a83c2670f4d0": "The reviewer stopped twice without a verdict: it needs a person"
+  "c918a83c2670f4d0": "The reviewer stopped twice without a verdict: it needs a person",
+  "fa28610f6334805f": "{tokens} tokens, about ${cost}"
 }

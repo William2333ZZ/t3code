@@ -13155,5 +13155,6 @@
   "0aeee7ec43a8bd72": "Detenido tras {round} rondas: necesita tu decisión",
   "e3e48f288df00de0": "Verificado y fusionado",
   "d1e1d14ecf03007c": "El revisor se detuvo sin dar un veredicto. Se le pidió de nuevo",
-  "c918a83c2670f4d0": "El revisor se detuvo dos veces sin veredicto: necesita a una persona"
+  "c918a83c2670f4d0": "El revisor se detuvo dos veces sin veredicto: necesita a una persona",
+  "fa28610f6334805f": "{tokens} tokens, unos ${cost}"
 }

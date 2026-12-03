@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { OpsTask } from "./opsOverview.logic";
-import { progressGroups, taskTimeline, timelineOpen } from "./taskTimeline.logic";
+import {
+  progressGroups,
+  taskTimeline,
+  timelineOpen,
+  usageOf,
+  usageText,
+} from "./taskTimeline.logic";
 
 const resolve = (message: string) => message;
 const task = (over: Partial<OpsTask>): OpsTask => ({
@@ -116,5 +122,37 @@ describe("taskTimeline", () => {
     expect(timelineOpen(task({ state: "verifying", with: "author" }))).toBe(true);
     expect(timelineOpen(task({ state: "verifying", with: "reviewer" }))).toBe(false);
     expect(timelineOpen(task({}))).toBe(false);
+  });
+});
+
+describe("usage", () => {
+  const used = (tokens: number, cost: number) => ({
+    input: 0,
+    output: 0,
+    cached: tokens,
+    tokens,
+    cost,
+  });
+
+  it("adds up what is known and says nothing when nothing is", () => {
+    expect(usageOf([task({}), task({ usage: null })])).toBeNull();
+    expect(
+      usageOf([
+        task({ usage: used(1_200_000, 0.4) }),
+        task({}),
+        task({ usage: used(300_000, 0.1) }),
+      ]),
+    ).toEqual({ tokens: 1_500_000, cost: 0.5 });
+    expect(usageText(null)).toBeNull();
+    expect(usageText({ tokens: 0, cost: 0 })).toBeNull();
+  });
+
+  it("rounds the tokens the way the language counts and never shows work as free", () => {
+    expect(usageText({ tokens: 126_501_400, cost: 1.698 }, undefined, "en")).toBe(
+      "126.5M tokens, about $1.70",
+    );
+    expect(usageText({ tokens: 5_100, cost: 0.0004 }, undefined, "en")).toBe(
+      "5.1K tokens, about $0.01",
+    );
   });
 });
