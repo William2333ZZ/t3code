@@ -912,6 +912,7 @@ const layerMakeRoutes = Layer.mergeAll(
     LinkThreadHttp.layer,
     TeamOverviewHttp.layer,
     TeamOverviewHttp.docLayer,
+    TeamOverviewHttp.reviewLayer,
     TeamOverviewHttp.secretLayer,
     TeamOverviewHttp.deviceLayer,
     DeviceHubProxy.layer,

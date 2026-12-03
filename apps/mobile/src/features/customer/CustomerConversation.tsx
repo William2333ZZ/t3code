@@ -410,6 +410,7 @@ export function CustomerConversation(props: {
         employees={team.overview?.employees ?? []}
         base={team.base}
         asking={choices !== null || pendingQuestion}
+        desk={selectedThread?.environmentId ?? null}
       />
       <ScrollView
         ref={scroll}

@@ -17,6 +17,7 @@ import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.t
 
 const TEAM_OVERVIEW_ROUTE = "/api/team/overview";
 const TEAM_DOC_ROUTE = "/api/team/doc";
+const TEAM_REVIEW_ROUTE = "/api/team/review";
 const TEAM_SECRET_ROUTE = "/api/team/secret";
 const TEAM_DEVICE_ROUTE = "/api/team/device";
 const NO_STORE = { "cache-control": "no-store" };
@@ -26,6 +27,7 @@ const refusal = (status: number, error: string) =>
   HttpServerResponse.jsonUnsafe({ error }, { status, headers: NO_STORE });
 
 interface DeskTask {
+  readonly id?: string;
   readonly desk_thread?: string | null;
   readonly project?: string;
 }
@@ -172,6 +174,10 @@ const askTeam = Effect.fn("team.ask")(function* (path: string, body: Record<stri
   if (!shown.projects.some((project) => project.name === body.project)) {
     return refused(404, "no_such_project");
   }
+  // A review is of one request, which must be one this person is shown.
+  if (path === "/desk/review" && !shown.tasks.some((task) => task.id === body.id)) {
+    return refused(404, "no_such_task");
+  }
   // A key is whoever sends it: the service checks the project is that person's before it takes one.
   const payload =
     path === "/desk/secret"
@@ -223,6 +229,23 @@ export const docLayer = HttpRouter.add(
       return refusal(400, "bad_request");
     }
     return respond(yield* askTeam("/desk/doc", { project, path }));
+  }),
+);
+
+/** What was kept of one round of a request's verification: what the reviewer was asked, ran and said. */
+export const reviewLayer = HttpRouter.add(
+  "GET",
+  TEAM_REVIEW_ROUTE,
+  Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const query = new URL(request.url, "http://local").searchParams;
+    const project = query.get("project") ?? "";
+    const id = query.get("task") ?? "";
+    const round = query.get("round") ?? "";
+    if (project === "" || !/^[0-9a-f]{8}$/.test(id) || !/^[1-9][0-9]?$/.test(round)) {
+      return refusal(400, "bad_request");
+    }
+    return respond(yield* askTeam("/desk/review", { project, id, round }));
   }),
 );
 
