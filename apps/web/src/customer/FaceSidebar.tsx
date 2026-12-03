@@ -9,6 +9,7 @@ import {
   PanelLeftIcon,
   PlusIcon,
   SmartphoneIcon,
+  SmileIcon,
   UserRoundIcon,
   UsersIcon,
 } from "lucide-react";
@@ -21,6 +22,7 @@ import { needsYou } from "./opsOverview.logic";
 import { useTeamOverview } from "./teamSource";
 import { customerHue } from "./CustomerAvatar";
 import { AppUpdateRow } from "./AppUpdateRow";
+import { setCompanionsShown, useCompanionsShown } from "./companionsShown";
 import { PhoneLinkDialog } from "./PhoneLinkDialog";
 import { useCustomerFace } from "./customerFace";
 import type { CustomerProject } from "./customerProjects.logic";
@@ -181,6 +183,7 @@ function Account(props: { collapsed: boolean }) {
     ? "flex rounded-full"
     : "mt-2 flex w-full items-center gap-2.5 border-t border-(--customer-sidebar-line) px-1.5 pt-2";
   const operator = face === "operator";
+  const companions = useCompanionsShown();
   return (
     <>
       <PhoneLinkDialog open={phoneOpen} onClose={() => setPhoneOpen(false)} />
@@ -202,6 +205,18 @@ function Account(props: { collapsed: boolean }) {
             <T context="menu: show a code that opens the person's work on their phone">
               Use on your phone
             </T>
+          </MenuItem>
+          <MenuItem onClick={() => setCompanionsShown(!companions)}>
+            <SmileIcon aria-hidden />
+            {companions ? (
+              <T context="menu: draw team members as plain round marks instead of animated characters">
+                Hide animated companions
+              </T>
+            ) : (
+              <T context="menu: draw team members as animated characters again">
+                Show animated companions
+              </T>
+            )}
           </MenuItem>
           {canOperate ? (
             <MenuItem

@@ -2,6 +2,8 @@ import type { OpsEmployee } from "@t3tools/client-runtime/supersteward/teamOverv
 import { View, type ViewStyle } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
+import { Companion } from "./Companion";
+import { useCompanionsShown } from "./customerCompanions";
 
 // The desktop's avatar palette: main colour and a light tint of the same hue.
 const HUES = [
@@ -68,16 +70,37 @@ export function CustomerAvatar(props: {
   );
 }
 
-/** The front desk first, then the rest of the team, overlapping like a group photo. */
+/**
+ * The front desk first, then the rest of the team: side by side as their companions, or
+ * overlapping like a group photo when they are plain marks.
+ */
 export function TeamFaces(props: {
   readonly employees: ReadonlyArray<OpsEmployee>;
   readonly size: number;
+  /** The service's address; with it and companions on, each member is drawn as theirs. */
+  readonly base?: string | null;
 }) {
+  const companions = useCompanionsShown() && (props.base ?? null) !== null;
   const desk = props.employees.find((employee) => employee.role === "desk");
   const crew = [
     ...(desk === undefined ? [] : [desk]),
     ...props.employees.filter((employee) => employee !== desk),
   ].slice(0, 5);
+  if (companions && crew.some((member) => member.companion)) {
+    return (
+      <View className="flex-row items-end gap-1">
+        {crew.map((member, index) => (
+          <Companion
+            key={member.id}
+            employee={member}
+            base={props.base ?? null}
+            size={props.size}
+            {...(index === 0 ? { animation: "waving" as const } : {})}
+          />
+        ))}
+      </View>
+    );
+  }
   return (
     <View className="flex-row">
       {crew.map((member, index) => (

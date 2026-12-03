@@ -13161,5 +13161,7 @@
   "e3e48f288df00de0": "Vérifié et fusionné",
   "d1e1d14ecf03007c": "Le vérificateur s'est arrêté sans verdict. Redemandé",
   "c918a83c2670f4d0": "Le vérificateur s'est arrêté deux fois sans verdict : il faut une personne",
-  "fa28610f6334805f": "{tokens} tokens, environ ${cost}"
+  "fa28610f6334805f": "{tokens} tokens, environ ${cost}",
+  "4ae47fb8021f3096": "Masquer les compagnons animés",
+  "9757c6b630a9e006": "Afficher les compagnons animés"
 }

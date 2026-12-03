@@ -8,12 +8,13 @@ import {
   companionSheetUrl,
   type CompanionAnimation,
 } from "./companion.logic";
+import { useCompanionsShown } from "./companionsShown";
 import { CustomerAvatar } from "./CustomerAvatar";
 
 /**
  * An employee's companion acting out `animation`, drawn from the spritesheet the employee
  * profile links. Without one, or while it loads, or when it fails or is not a Petdex sheet, the
- * employee's initial stands in.
+ * employee's initial stands in. The same when the person has turned companions off.
  */
 export function Companion(props: {
   employee: EnvironmentEmployee | undefined;
@@ -24,8 +25,10 @@ export function Companion(props: {
   seed: string;
   label?: string;
 }) {
+  const shown = useCompanionsShown();
   const companion = props.employee?.companion;
-  const url = companionSheetUrl(companion?.sheetUrl);
+  // Turned off, nothing is fetched and everyone gets the plain mark.
+  const url = shown ? companionSheetUrl(companion?.sheetUrl) : null;
   const [loaded, setLoaded] = useState<{ url: string; fits: boolean } | null>(null);
   const ready = url !== null && loaded?.url === url && loaded.fits;
 

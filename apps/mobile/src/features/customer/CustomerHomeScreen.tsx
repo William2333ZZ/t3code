@@ -65,7 +65,7 @@ export function CustomerHomeScreen() {
   const ready = useConnectionsReady();
   const { environments } = useEnvironments();
   const { projects, desk } = useCustomerProjects();
-  const { overview } = useTeam();
+  const { overview, base } = useTeam();
   const employees = overview?.employees ?? [];
   const deskName = employees.find((employee) => employee.role === "desk")?.name ?? null;
   const { start, starting, error } = useCustomerStart(desk);
@@ -135,7 +135,7 @@ export function CustomerHomeScreen() {
         className="flex-1"
       >
         <View className="items-center gap-3 px-5 pt-8">
-          {employees.length > 0 ? <TeamFaces employees={employees} size={44} /> : null}
+          {employees.length > 0 ? <TeamFaces employees={employees} size={44} base={base} /> : null}
           <Text className="text-center font-t3-bold text-[28px] leading-9 text-foreground">
             <T>What do you want to make?</T>
           </Text>

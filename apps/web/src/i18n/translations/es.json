@@ -13156,5 +13156,7 @@
   "e3e48f288df00de0": "Verificado y fusionado",
   "d1e1d14ecf03007c": "El revisor se detuvo sin dar un veredicto. Se le pidió de nuevo",
   "c918a83c2670f4d0": "El revisor se detuvo dos veces sin veredicto: necesita a una persona",
-  "fa28610f6334805f": "{tokens} tokens, unos ${cost}"
+  "fa28610f6334805f": "{tokens} tokens, unos ${cost}",
+  "4ae47fb8021f3096": "Ocultar compañeros animados",
+  "9757c6b630a9e006": "Mostrar compañeros animados"
 }

@@ -1,4 +1,3 @@
-import type { CompanionAnimation } from "./companion.logic";
 import type {
   OpsOverview,
   OpsEmployeeState,
@@ -128,21 +127,7 @@ export function lastFinished(overview: OpsOverview, project: OpsProject): OpsTas
   );
 }
 
-const ANIMATION_BY_STATE: Record<OpsEmployeeState, CompanionAnimation> = {
-  making: "running",
-  fixing: "running",
-  busy: "running",
-  verifying: "review",
-  awaiting: "waiting",
-  idle: "idle",
-  paused: "idle",
-  down: "failed",
-  unknown: "idle",
-};
-
-export function opsEmployeeAnimation(state: OpsEmployeeState): CompanionAnimation {
-  return ANIMATION_BY_STATE[state] ?? "idle";
-}
+export { opsEmployeeAnimation } from "@t3tools/client-runtime/supersteward/companionSheet";
 
 /** Whether an employee is on something now. */
 export function opsEmployeeBusy(state: OpsEmployeeState): boolean {
