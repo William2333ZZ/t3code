@@ -1617,6 +1617,21 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.serverRemoveGatewayUplink,
       concurrency: { mode: "singleFlight", key: ({ environmentId }) => environmentId },
     }),
+    employeeHost: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:employee-host",
+      tag: WS_METHODS.serverGetEmployeeHost,
+      refreshIntervalMs: 5_000,
+    }),
+    configureEmployeeHost: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:employee-host-configure",
+      tag: WS_METHODS.serverConfigureEmployeeHost,
+      concurrency: { mode: "singleFlight", key: ({ environmentId }) => environmentId },
+    }),
+    removeEmployeeHost: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:employee-host-remove",
+      tag: WS_METHODS.serverRemoveEmployeeHost,
+      concurrency: { mode: "singleFlight", key: ({ environmentId }) => environmentId },
+    }),
     traceDiagnostics: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:trace-diagnostics",
       tag: WS_METHODS.serverGetTraceDiagnostics,

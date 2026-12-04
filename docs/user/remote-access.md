@@ -641,6 +641,35 @@ has 11). The sheet is loaded by each viewer's browser, so host it somewhere they
 HTTPS, and only use one you have the right to use. Without one, or if it fails to load, a small
 pixel robot stands in.
 
+## Host a team employee on this computer
+
+A team can run one of its employees on your computer instead of on a server. Your computer
+connects out to the team's gateway and keeps that connection, so no port is opened and no SSH is
+needed. The employee gets its own home folder and its own SuperSteward server on your computer,
+separate from your projects, threads, and provider sign-ins. The team's steward gives it work
+through the connection.
+
+**While hosting is on, the team's steward can run any command on this computer as you**, the user
+SuperSteward runs as. The employee's folder is where its work starts, not a boundary: those
+commands can read and change anything you can. Host only for a team you trust with this computer.
+
+To start, ask the team for the gateway address, the name it gave this computer, and a token (and
+the gateway's certificate authority, if its certificate is private). Open
+**Settings → Connections**, find **Host a team employee on this computer**, choose **Set up**,
+enter them, confirm that you understand the team will run commands here, and choose
+**Start hosting**. The same row shows whether the connection is up and whether the employee's
+server is running; the team starts that server once it has set the employee up.
+
+Choose **Stop hosting** in the same row to drop the connection and stop the employee's server.
+The employee's files stay in the `hosted` folder of your SuperSteward data directory until you
+delete them. Hosting also stops whenever SuperSteward is not running, and resumes when it starts
+again.
+
+On a computer without a screen, set `T3CODE_HOST_GATEWAY_URL`, `T3CODE_HOST_GATEWAY_NAME`, and
+`T3CODE_HOST_GATEWAY_TOKEN` (and `T3CODE_HOST_GATEWAY_CA` for a private certificate) before
+starting SuperSteward. Hosting set this way cannot be changed from Settings. Hosting needs macOS
+or Linux.
+
 ## Manage or revoke access
 
 On the host, **Settings → Sharing & access** lets authorized administrators create

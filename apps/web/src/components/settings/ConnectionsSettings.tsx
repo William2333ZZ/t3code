@@ -57,6 +57,7 @@ import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { usePeerLinkHosts } from "~/state/peerLinks";
 import { LoadBalancingSettings } from "./LoadBalancingSettings";
 import { GatewayUplinkRow } from "./GatewayUplinkSetting";
+import { EmployeeHostRow } from "./EmployeeHostSetting";
 import { PullRequestRoutingSettings } from "./PullRequestRoutingSettings";
 import { Input } from "../ui/input";
 import {
@@ -1415,6 +1416,7 @@ function ConnectionsSettingsContent({
             {canReadRelay ? (
               <GatewayUplinkRow environmentId={accessEnvironmentId} canManage={canManageRelay} />
             ) : null}
+            {canReadRelay ? <EmployeeHostRow environmentId={accessEnvironmentId} /> : null}
             {accessServerConfig?.environment.capabilities.previewTunnelSetting ? (
               <SettingsRow
                 title={searchableSetting("preview-tunnel").title}
