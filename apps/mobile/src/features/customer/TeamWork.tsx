@@ -4,10 +4,12 @@ import {
   timelineOpen,
   usageOf,
   usageWords,
+  type ReviewRecord,
   type TimelineEntry,
 } from "@t3tools/client-runtime/supersteward/taskProgress";
 import type { OpsEmployee, OpsTask } from "@t3tools/client-runtime/supersteward/teamOverview";
 import { T, useGT, useLocale } from "gt-react-native";
+import type { EnvironmentId } from "@t3tools/contracts";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
@@ -17,6 +19,7 @@ import { cn } from "../../lib/cn";
 import { Companion } from "./Companion";
 import { LIFTED } from "./CustomerAvatar";
 import { StatusDot, type StatusTone } from "./statusDot";
+import { readTeamReview } from "./teamSource";
 
 type GT = ReturnType<typeof useGT>;
 
@@ -70,9 +73,73 @@ const ENTRY_DOT: Record<TimelineEntry["tone"], string> = {
   bad: "bg-red-600",
 };
 
-function TimelineLine(props: { readonly entry: TimelineEntry }) {
+/** One round's record, read when asked for: what the reviewer ran, then what it wrote. */
+function ReviewLines(props: { readonly read: () => Promise<ReviewRecord | null> }) {
+  const [shown, setShown] = useState<{ readonly record: ReviewRecord | null } | "loading" | null>(
+    null,
+  );
+  const toggle = () => {
+    if (shown !== null) return setShown(null);
+    setShown("loading");
+    void props.read().then((record) => setShown((now) => (now === "loading" ? { record } : now)));
+  };
+  const record = shown === null || shown === "loading" ? null : shown.record;
+  return (
+    <View className="gap-1">
+      <Pressable accessibilityRole="button" hitSlop={6} onPress={toggle}>
+        <Text className="text-xs text-blue-600">
+          <T>See how</T>
+        </Text>
+      </Pressable>
+      {shown === "loading" ? (
+        <Text className="text-xs text-foreground-secondary">
+          <T>Loading…</T>
+        </Text>
+      ) : shown !== null && record === null ? (
+        <Text className="text-xs text-foreground-secondary">
+          <T>There is no record of this round yet. It is kept once the round has ended.</T>
+        </Text>
+      ) : record !== null ? (
+        <View className="gap-1.5">
+          {record.steps.map((step, index) => (
+            // oxlint-disable-next-line react/no-array-index-key -- a fixed list read once; the same command can be run twice
+            <View key={index} className="gap-0.5">
+              {step.what === "" ? null : (
+                <Text className={cn("text-xs", step.ok ? "text-foreground" : "text-red-600")}>
+                  {step.what}
+                </Text>
+              )}
+              {step.command === "" ? null : (
+                <Text className="font-mono text-[11px] text-foreground-secondary" numberOfLines={4}>
+                  {step.command}
+                </Text>
+              )}
+            </View>
+          ))}
+          {record.said.map((text, index) => (
+            // oxlint-disable-next-line react/no-array-index-key -- a fixed list read once
+            <Text key={index} className="text-xs text-foreground" selectable>
+              {text}
+            </Text>
+          ))}
+          {record.steps.length === 0 && record.said.length === 0 ? (
+            <Text className="text-xs text-foreground-secondary">
+              <T>The reviewer stopped before it ran or said anything.</T>
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function TimelineLine(props: {
+  readonly entry: TimelineEntry;
+  readonly review: ((round: number) => Promise<ReviewRecord | null>) | null;
+}) {
   const [open, setOpen] = useState(false);
-  const { entry } = props;
+  const { entry, review } = props;
+  const round = entry.round;
   const folded = entry.notes.length > 0;
   const line = (
     <Text className={cn("text-xs", entry.tone === "bad" ? "text-red-600" : "text-foreground")}>
@@ -106,15 +173,17 @@ function TimelineLine(props: { readonly entry: TimelineEntry }) {
               </Text>
             ))
           : null}
+        {round !== undefined && review !== null ? <ReviewLines read={() => review(round)} /> : null}
       </View>
     </View>
   );
 }
 
 /** What happened to a request so far; open by itself when it came back or stopped. */
-function TaskTimeline(props: { readonly task: OpsTask }) {
+function TaskTimeline(props: { readonly task: OpsTask; readonly desk: EnvironmentId | null }) {
   const gt = useGT();
   const [open, setOpen] = useState(() => timelineOpen(props.task));
+  const { desk } = props;
   const entries = timelineEntries(props.task, {
     started: (name) => (name ? gt("{name} started on it", { name }) : gt("Work started")),
     review: (round, extra) =>
@@ -148,7 +217,19 @@ function TaskTimeline(props: { readonly task: OpsTask }) {
           <T>What happened</T>
         </Text>
       </Pressable>
-      {open ? entries.map((entry) => <TimelineLine key={entry.key} entry={entry} />) : null}
+      {open
+        ? entries.map((entry) => (
+            <TimelineLine
+              key={entry.key}
+              entry={entry}
+              review={
+                desk === null
+                  ? null
+                  : (round) => readTeamReview(desk, props.task.project, props.task.id, round)
+              }
+            />
+          ))
+        : null}
     </View>
   );
 }
@@ -164,6 +245,8 @@ export function TeamWork(props: {
   readonly base: string | null;
   /** True while a question waits for the customer: it folds so the question has the room. */
   readonly asking: boolean;
+  /** The front desk to ask for a round's verification record. */
+  readonly desk: EnvironmentId | null;
 }) {
   const gt = useGT();
   const usageLine = useUsageLine();
@@ -250,7 +333,7 @@ export function TeamWork(props: {
                       {usage ? (
                         <Text className="text-xs text-foreground-secondary">{usage}</Text>
                       ) : null}
-                      <TaskTimeline task={task} />
+                      <TaskTimeline task={task} desk={props.desk} />
                     </View>
                   </View>
                 );

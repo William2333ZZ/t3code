@@ -1,3 +1,4 @@
+import type { EnvironmentId } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
@@ -6,6 +7,7 @@ import { CheckIcon, ChevronDownIcon, CircleDotIcon, ClockIcon, XIcon } from "luc
 import { cn } from "../lib/utils";
 import { CustomerAvatar } from "./CustomerAvatar";
 import { OpsCompanion } from "./OpsCompanion";
+import { ReviewRecordDialog, type ReviewAsked } from "./ReviewRecordDialog";
 import type { OpsEmployee, OpsTask } from "./opsOverview.logic";
 import { taskNow, taskSteps, type StepState, type TaskTone } from "./projectBackstage.logic";
 import {
@@ -90,7 +92,7 @@ const ENTRY_DOT: Record<TimelineTone, string> = {
 };
 
 /** What happened to a request so far, step by step; open by itself when it came back or stopped. */
-function TaskTimeline(props: { task: OpsTask }) {
+function TaskTimeline(props: { task: OpsTask; onReview: ((round: number) => void) | null }) {
   const messages = useMessages();
   const entries = taskTimeline(props.task, messages);
   if (entries.length === 0) return null;
@@ -117,7 +119,19 @@ function TaskTimeline(props: { task: OpsTask }) {
                 hour12: false,
               })}
             </span>
-            {entry.notes.length === 0 ? (
+            {entry.round !== undefined && props.onReview !== null ? (
+              <span className="flex min-w-0 flex-1 flex-wrap gap-x-2">
+                {entry.line}
+                <button
+                  type="button"
+                  className="text-info hover:underline"
+                  data-testid="review-record-open"
+                  onClick={() => props.onReview?.(entry.round ?? 1)}
+                >
+                  <T>See how</T>
+                </button>
+              </span>
+            ) : entry.notes.length === 0 ? (
               <span
                 className={cn(
                   "min-w-0 flex-1",
@@ -167,10 +181,13 @@ export function TeamProgress(props: {
   address: string | null;
   /** True while a question waits for the customer: it folds so the question has the room. */
   asking: boolean;
+  /** The front desk to ask for a round's verification record; without one the timeline only says what happened. */
+  desk: EnvironmentId | null;
 }) {
   const gt = useGT();
   const messages = useMessages();
   const [chosen, setChosen] = useState<boolean | null>(null);
+  const [review, setReview] = useState<ReviewAsked | null>(null);
   if (props.tasks.length === 0) return null;
   const { groups, earlier } = progressGroups(props.tasks);
   const shown = groups.flatMap((group) => group.tasks);
@@ -257,13 +274,29 @@ export function TeamProgress(props: {
                       {usage}
                     </div>
                   ) : null}
-                  <TaskTimeline task={task} />
+                  <TaskTimeline
+                    task={task}
+                    onReview={
+                      props.desk === null
+                        ? null
+                        : (round) =>
+                            setReview({
+                              project: task.project,
+                              task: task.id,
+                              title: task.title,
+                              round,
+                            })
+                    }
+                  />
                 </div>
               </div>
             );
           })}
         </div>
       ))}
+      {props.desk === null ? null : (
+        <ReviewRecordDialog desk={props.desk} asked={review} onClose={() => setReview(null)} />
+      )}
       {open && earlier > 0 ? (
         <div className="text-(length:--customer-note) text-muted-foreground">
           {gt("{count, plural, one {# earlier request} other {# earlier requests}}", {

@@ -205,6 +205,7 @@ import { invalidateSettingsSecrets } from "./sourceControl/sourceControlHostSecr
 import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
 import * as StorageCleanup from "./storageCleanup.ts";
 import * as GatewayUplink from "./gateway/GatewayUplink.ts";
+import * as EmployeeHost from "./gateway/EmployeeHost.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
 import { makePrepareTerminalLaunch } from "./workspace/restoreMissingWorktree.ts";
 import { terminalOutputStream, withOutputWindow } from "./terminal/OutputProtocol.ts";
@@ -1602,6 +1603,7 @@ export const layerWsRpc = (
       const lifecycleEvents = yield* ServerLifecycleEvents.ServerLifecycleEvents;
       const storageCleanup = yield* StorageCleanup.StorageCleanup;
       const gatewayUplink = yield* GatewayUplink.GatewayUplink;
+      const employeeHost = yield* EmployeeHost.EmployeeHost;
       const databaseStorage = yield* DatabaseStorage.DatabaseStorage;
       const serverSettings = yield* ServerSettings.ServerSettingsService;
       const secretResolver = yield* SecretResolver.SecretResolver;
@@ -2842,6 +2844,9 @@ export const layerWsRpc = (
         [WS_METHODS.serverGetGatewayUplink]: (_input) => gatewayUplink.status,
         [WS_METHODS.serverConfigureGatewayUplink]: (input) => gatewayUplink.configure(input),
         [WS_METHODS.serverRemoveGatewayUplink]: (_input) => gatewayUplink.remove,
+        [WS_METHODS.serverGetEmployeeHost]: (_input) => employeeHost.status,
+        [WS_METHODS.serverConfigureEmployeeHost]: (input) => employeeHost.configure(input),
+        [WS_METHODS.serverRemoveEmployeeHost]: (_input) => employeeHost.remove,
         [WS_METHODS.serverGetTraceDiagnostics]: (_input) =>
           TraceDiagnostics.readTraceDiagnostics({
             traceFilePath: config.serverTracePath,

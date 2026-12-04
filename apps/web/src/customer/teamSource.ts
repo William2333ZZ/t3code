@@ -5,6 +5,10 @@ import { useSyncExternalStore } from "react";
 import { m } from "../i18n/messages";
 import { useConnectedEnvironmentIds, useEnvironments } from "../state/environments";
 import { mintMediaTicket } from "@t3tools/client-runtime/state/deviceHubAccess";
+import {
+  readReviewRecord,
+  type ReviewRecord,
+} from "@t3tools/client-runtime/supersteward/taskProgress";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
@@ -156,6 +160,32 @@ function subscribeFresh(environmentId: EnvironmentId | null) {
       }
     };
   };
+}
+
+/**
+ * What was kept of one round of a request's verification, asked of the front desk like the overview;
+ * null when there is none, as while the round is still under way.
+ */
+export async function readTeamReview(
+  environmentId: EnvironmentId,
+  project: string,
+  task: string,
+  round: number,
+): Promise<ReviewRecord | null> {
+  const access = await readAccess(environmentId);
+  if (access === null) return null;
+  const query = new URLSearchParams({ project, task, round: String(round) });
+  if (access.ticket !== null) query.set("wsTicket", access.ticket);
+  try {
+    const response = await fetch(`${access.base}/api/team/review?${query}`, {
+      headers: { Accept: "application/json" },
+      ...(access.ticket === null ? { credentials: "include" as const } : {}),
+      cache: "no-store",
+    });
+    return response.ok ? readReviewRecord(await response.json()) : null;
+  } catch {
+    return null;
+  }
 }
 
 export type TeamDoc =

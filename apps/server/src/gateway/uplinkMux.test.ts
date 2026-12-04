@@ -12,6 +12,7 @@ import {
   FrameKind,
   makeFrameReader,
   MAX_FRAME_BYTES,
+  OWN_STREAM_BIT,
   serveUplink,
   STREAM_WINDOW_BYTES,
 } from "./uplinkMux.ts";
@@ -27,7 +28,7 @@ function startUplink() {
     for (const wake of waiters.splice(0)) wake();
   });
   let closedWith: string | undefined;
-  serveUplink({
+  const { openStream } = serveUplink({
     uplink,
     connectLocal: () => {
       const [mine, theirs] = NodeStream.duplexPair({ allowHalfOpen: true });
@@ -42,7 +43,7 @@ function startUplink() {
   const until = async (done: () => boolean) => {
     while (!done()) await new Promise<void>((resolve) => waiters.push(resolve));
   };
-  return { gateway, received, until, closedWith: () => closedWith };
+  return { gateway, received, until, openStream, closedWith: () => closedWith };
 }
 
 const grant = (bytes: number) => {
@@ -100,6 +101,61 @@ describe("uplinkMux", () => {
     gateway.write(encodeFrame(FrameKind.window, 1, grant(5_000)));
     await until(() => received.some((frame) => frame.kind === FrameKind.end && frame.stream === 1));
     assert.strictEqual(echoed(1), body.length);
+  });
+
+  it("opens its own streams under the top bit, within the same windows, and hears their end", async () => {
+    const { gateway, received, until, openStream } = startUplink();
+    const [local, mine] = NodeStream.duplexPair({ allowHalfOpen: true });
+    const heard: Array<Buffer> = [];
+    let ended = false;
+    mine.on("data", (chunk: Buffer) => heard.push(chunk));
+    mine.on("end", () => {
+      ended = true;
+      gateway.emit("wake");
+    });
+    assert.isTrue(openStream(local));
+    const [, second] = NodeStream.duplexPair({ allowHalfOpen: true });
+    assert.isTrue(openStream(second));
+    const first = OWN_STREAM_BIT + 1;
+    mine.end(Buffer.alloc(STREAM_WINDOW_BYTES + 7, "q"));
+    const sent = () =>
+      received
+        .filter((frame) => frame.kind === FrameKind.data && frame.stream === first)
+        .reduce((total, frame) => total + frame.payload.length, 0);
+    await until(() => sent() === STREAM_WINDOW_BYTES);
+    assert.deepStrictEqual(
+      received.filter((frame) => frame.kind === FrameKind.open).map((frame) => frame.stream),
+      [first, OWN_STREAM_BIT + 2],
+    );
+    assert.isFalse(received.some((frame) => frame.kind === FrameKind.end));
+
+    gateway.write(encodeFrame(FrameKind.window, first, grant(7)));
+    await until(() => received.some((frame) => frame.kind === FrameKind.end));
+    assert.strictEqual(sent(), STREAM_WINDOW_BYTES + 7);
+
+    gateway.write(encodeFrame(FrameKind.data, first, Buffer.from("answer")));
+    gateway.write(encodeFrame(FrameKind.end, first));
+    await new Promise<void>((resolve) => (ended ? resolve() : gateway.once("wake", resolve)));
+    assert.strictEqual(Buffer.concat(heard).toString(), "answer");
+    assert.isTrue(
+      received.some(
+        (frame) =>
+          frame.kind === FrameKind.window &&
+          frame.stream === first &&
+          frame.payload.readUInt32BE(0) === 6,
+      ),
+    );
+  });
+
+  it("refuses to open a stream once the uplink has ended", async () => {
+    const { gateway, until, openStream, closedWith } = startUplink();
+    const oversized = Buffer.alloc(9);
+    oversized.writeUInt32BE(MAX_FRAME_BYTES + 1, 5);
+    gateway.write(oversized);
+    await until(() => closedWith() !== undefined);
+    const [local] = NodeStream.duplexPair();
+    assert.isFalse(openStream(local));
+    assert.isTrue(local.destroyed);
   });
 
   it("drops the uplink when the gateway sends more than it was given room for", async () => {

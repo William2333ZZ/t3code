@@ -1,4 +1,8 @@
 import { mintMediaTicket } from "@t3tools/client-runtime/state/deviceHubAccess";
+import {
+  readReviewRecord,
+  type ReviewRecord,
+} from "@t3tools/client-runtime/supersteward/taskProgress";
 import type { OpsOverview } from "@t3tools/client-runtime/supersteward/teamOverview";
 import type { EnvironmentId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
@@ -186,6 +190,26 @@ export function teamBaseOf(state: TeamState): string | null {
 
 export function teamOverviewOf(state: TeamState): OpsOverview | null {
   return state.status === "ready" || state.status === "lost" ? state.overview : null;
+}
+
+/** What was kept of one round of a request's verification; null while there is none. */
+export async function readTeamReview(
+  environmentId: EnvironmentId,
+  project: string,
+  task: string,
+  round: number,
+): Promise<ReviewRecord | null> {
+  const response = await askTeam(environmentId, "/api/team/review", {
+    project,
+    task,
+    round: String(round),
+  });
+  if (response === null || !response.ok) return null;
+  try {
+    return readReviewRecord(await response.json());
+  } catch {
+    return null;
+  }
 }
 
 export type TeamDoc =

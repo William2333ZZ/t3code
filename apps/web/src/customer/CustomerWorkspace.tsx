@@ -200,6 +200,7 @@ function ThreadWorkspace(props: {
               nowMs={nowMs}
               address={props.team?.address ?? null}
               asking={choices !== null || thread.pendingUserInput !== null}
+              desk={threadRef.environmentId}
             />
           ) : null}
           <CustomerConversation
