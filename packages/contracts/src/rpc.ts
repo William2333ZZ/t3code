@@ -397,6 +397,9 @@ import {
   ServerUpsertKeybindingResult,
 } from "./server.ts";
 import {
+  EmployeeHostConfigureError,
+  EmployeeHostConfigureInput,
+  EmployeeHostStatus,
   GatewayUplinkConfigureError,
   GatewayUplinkConfigureInput,
   GatewayUplinkStatus,
@@ -628,6 +631,9 @@ export const WS_METHODS = {
   serverGetGatewayUplink: "server.getGatewayUplink",
   serverConfigureGatewayUplink: "server.configureGatewayUplink",
   serverRemoveGatewayUplink: "server.removeGatewayUplink",
+  serverGetEmployeeHost: "server.getEmployeeHost",
+  serverConfigureEmployeeHost: "server.configureEmployeeHost",
+  serverRemoveEmployeeHost: "server.removeEmployeeHost",
   serverGetProcessDiagnostics: "server.getProcessDiagnostics",
   serverGetHostResources: "server.getHostResources",
   serverGetProcessResourceHistory: "server.getProcessResourceHistory",
@@ -1138,6 +1144,24 @@ const WsServerRemoveGatewayUplinkRpc = Rpc.make(WS_METHODS.serverRemoveGatewayUp
   payload: Schema.Struct({}),
   success: GatewayUplinkStatus,
   error: Schema.Union([GatewayUplinkConfigureError, EnvironmentAuthorizationError]),
+});
+
+const WsServerGetEmployeeHostRpc = Rpc.make(WS_METHODS.serverGetEmployeeHost, {
+  payload: Schema.Struct({}),
+  success: EmployeeHostStatus,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsServerConfigureEmployeeHostRpc = Rpc.make(WS_METHODS.serverConfigureEmployeeHost, {
+  payload: EmployeeHostConfigureInput,
+  success: EmployeeHostStatus,
+  error: Schema.Union([EmployeeHostConfigureError, EnvironmentAuthorizationError]),
+});
+
+const WsServerRemoveEmployeeHostRpc = Rpc.make(WS_METHODS.serverRemoveEmployeeHost, {
+  payload: Schema.Struct({}),
+  success: EmployeeHostStatus,
+  error: Schema.Union([EmployeeHostConfigureError, EnvironmentAuthorizationError]),
 });
 
 const WsServerGetTraceDiagnosticsRpc = Rpc.make(WS_METHODS.serverGetTraceDiagnostics, {
@@ -2558,6 +2582,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerGetGatewayUplinkRpc,
   WsServerConfigureGatewayUplinkRpc,
   WsServerRemoveGatewayUplinkRpc,
+  WsServerGetEmployeeHostRpc,
+  WsServerConfigureEmployeeHostRpc,
+  WsServerRemoveEmployeeHostRpc,
   WsServerGetProcessDiagnosticsRpc,
   WsServerGetHostResourcesRpc,
   WsServerGetProcessResourceHistoryRpc,

@@ -90,6 +90,42 @@ export interface TimelineEntry {
   readonly tone: TimelineTone;
   /** What a review found, or why a check failed: shown when the line is opened. */
   readonly notes: ReadonlyArray<string>;
+  /** The round of verification this line began, whose record can be asked for once it ended. */
+  readonly round?: number;
+}
+
+/** What was kept of one round of verification: what the reviewer ran, and what was said. */
+export interface ReviewRecord {
+  readonly steps: ReadonlyArray<{
+    readonly what: string;
+    readonly command: string;
+    readonly ok: boolean;
+  }>;
+  /** What the reviewer wrote, oldest first; what it was asked is left out. */
+  readonly said: ReadonlyArray<string>;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
+/** A round's record as the service sends it; null when it is not one. */
+export function readReviewRecord(raw: unknown): ReviewRecord | null {
+  if (!isRecord(raw) || !Array.isArray(raw.said)) return null;
+  const steps = Array.isArray(raw.steps) ? raw.steps : [];
+  return {
+    steps: steps.filter(isRecord).map((step) => ({
+      what: typeof step.what === "string" ? step.what : "",
+      command: typeof step.command === "string" ? step.command : "",
+      ok: step.ok !== false,
+    })),
+    said: raw.said
+      .filter(isRecord)
+      .flatMap((message) =>
+        message.role === "assistant" && typeof message.text === "string" && message.text !== ""
+          ? [message.text]
+          : [],
+      ),
+  };
 }
 
 /** The sentences of a timeline, in the language of whichever app shows it. */
@@ -118,15 +154,18 @@ export function timelineEntries(task: OpsTask, words: TimelineWords): ReadonlyAr
     line: string,
     tone: TimelineTone = "plain",
     notes: ReadonlyArray<string> = [],
+    round?: number,
   ) => {
-    if (at !== undefined) entries.push({ key, at, line, tone, notes });
+    if (at !== undefined) {
+      entries.push({ key, at, line, tone, notes, ...(round === undefined ? {} : { round }) });
+    }
   };
   add("started", task.at.working, words.started(task.worker ?? null));
   (task.events ?? []).forEach((event, index) => {
     const key = `${event.kind}:${index}`;
     const round = event.round ?? 1;
     if (event.kind === "review") {
-      add(key, event.at, words.review(round, event.extra === true));
+      add(key, event.at, words.review(round, event.extra === true), "plain", [], round);
     } else if (event.kind === "returned" && event.why === "check") {
       add(key, event.at, words.checkFailed(), "bad", event.detail ? [event.detail] : []);
     } else if (event.kind === "returned" && event.why === "tests") {

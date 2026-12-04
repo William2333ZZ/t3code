@@ -1,3 +1,4 @@
+import { readReviewRecord } from "@t3tools/client-runtime/supersteward/taskProgress";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { OpsTask } from "./opsOverview.logic";
@@ -83,6 +84,15 @@ describe("taskTimeline", () => {
       "review:4",
       "gave_up:5",
     ]);
+    expect(entries.map((entry) => entry.round)).toEqual([
+      undefined,
+      1,
+      undefined,
+      undefined,
+      undefined,
+      4,
+      undefined,
+    ]);
     expect(entries[2]!.notes).toEqual(["补给可以无限重复捡", "H 键提示对不上"]);
     expect(entries[3]!.notes).toEqual(["测试失败"]);
     expect(entries.map((entry) => entry.tone)).toEqual([
@@ -154,5 +164,28 @@ describe("usage", () => {
     expect(usageText({ tokens: 5_100, cost: 0.0004 }, undefined, "en")).toBe(
       "5.1K tokens, about $0.01",
     );
+  });
+});
+
+describe("a round's verification record", () => {
+  it("keeps what the reviewer ran and wrote, and leaves out what it was asked", () => {
+    expect(
+      readReviewRecord({
+        task: "t1",
+        round: 1,
+        said: [
+          { role: "user", at: "t", text: "请验证" },
+          { role: "assistant", at: "t", text: "空表会崩" },
+          { role: "assistant", at: "t", text: "" },
+        ],
+        steps: [{ at: "t", what: "跑测试", command: "npm test", ok: false }, "junk"],
+      }),
+    ).toEqual({
+      steps: [{ what: "跑测试", command: "npm test", ok: false }],
+      said: ["空表会崩"],
+    });
+    // A record kept before commands were, and an answer that is not a record.
+    expect(readReviewRecord({ said: [] })).toEqual({ steps: [], said: [] });
+    expect(readReviewRecord({ error: "not_found" })).toBeNull();
   });
 });

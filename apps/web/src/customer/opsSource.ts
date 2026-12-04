@@ -225,3 +225,31 @@ export function changeOpsPersonRole(
 export function removeOpsPerson(person: string): Promise<{ person: string; removed: true }> {
   return askPeople("/remove", { person });
 }
+
+/** A character an employee can be shown as, and the employee that has it now. */
+export interface OpsCharacter {
+  readonly slug: string;
+  readonly name: string;
+  readonly kind: "character" | "creature" | "object" | string;
+  readonly by?: string;
+  readonly taken_by: string | null;
+}
+
+/** A screenful of the service's characters whose name holds `query`, after the first `offset`. */
+export function listOpsCharacters(input: {
+  query: string;
+  kind: string;
+  offset: number;
+}): Promise<{ total: number; characters: ReadonlyArray<OpsCharacter> }> {
+  return askPeople("/companions", {
+    query: input.query,
+    kind: input.kind,
+    offset: String(input.offset),
+  });
+}
+
+/** Show an employee as another character. Refused when another employee has it. */
+export async function setOpsCharacter(employee: string, character: string): Promise<void> {
+  await askPeople("/companion", { employee, character });
+  await refresh();
+}

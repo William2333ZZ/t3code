@@ -14,6 +14,8 @@ export const FrameKind = {
 
 export const MAX_FRAME_BYTES = 1 << 16;
 export const STREAM_WINDOW_BYTES = 1 << 18;
+/** Streams this side opens carry the top bit, so they never meet a number the gateway picked. */
+export const OWN_STREAM_BIT = 0x8000_0000;
 const HEADER_BYTES = 9;
 const PING_INTERVAL_MS = 20_000;
 const MISSED_PINGS_BEFORE_DROP = 3;
@@ -68,15 +70,22 @@ interface LocalStream {
   heardEnd: boolean;
 }
 
+export interface Uplink {
+  /** Drops every stream and the uplink itself. */
+  readonly stop: () => void;
+  /** Opens a stream to the gateway and joins it to `local`. False once the uplink has ended. */
+  readonly openStream: (local: NodeStream.Duplex) => boolean;
+}
+
 /**
  * Serves the streams a gateway opens over `uplink`, each joined to a fresh connection from
- * `connectLocal`. Returns a function that drops everything. `onClosed` runs once, when the uplink ends.
+ * `connectLocal`, and lets this side open its own. `onClosed` runs once, when the uplink ends.
  */
 export function serveUplink(input: {
   readonly uplink: NodeStream.Duplex;
   readonly connectLocal: () => NodeStream.Duplex;
   readonly onClosed: (reason: string) => void;
-}): () => void {
+}): Uplink {
   const { uplink } = input;
   const streams = new Map<number, LocalStream>();
   const readFrames = makeFrameReader();
@@ -116,7 +125,11 @@ export function serveUplink(input: {
   };
 
   const finishIfDone = (number: number, stream: LocalStream) => {
-    if (stream.sentEnd && stream.heardEnd) drop(number);
+    if (!stream.sentEnd || !stream.heardEnd) return;
+    streams.delete(number);
+    // What the gateway sent before its end may still be on its way into the local side.
+    if (stream.local.writableFinished) stream.local.destroy();
+    else stream.local.once("finish", () => stream.local.destroy());
   };
 
   const flush = (number: number, stream: LocalStream) => {
@@ -137,9 +150,7 @@ export function serveUplink(input: {
     if (!uplink.writableNeedDrain) stream.local.resume();
   };
 
-  const open = (number: number) => {
-    if (streams.has(number)) return send(FrameKind.close, number);
-    const local = input.connectLocal();
+  const join = (number: number, local: NodeStream.Duplex) => {
     const stream: LocalStream = {
       local,
       room: STREAM_WINDOW_BYTES,
@@ -164,6 +175,27 @@ export function serveUplink(input: {
       streams.delete(number);
       send(FrameKind.close, number);
     });
+  };
+
+  const open = (number: number) => {
+    if (streams.has(number)) return send(FrameKind.close, number);
+    join(number, input.connectLocal());
+  };
+
+  let opened = 0;
+  const openStream = (local: NodeStream.Duplex) => {
+    if (closed) {
+      local.destroy();
+      return false;
+    }
+    let number: number;
+    do {
+      opened = (opened % (OWN_STREAM_BIT - 1)) + 1;
+      number = OWN_STREAM_BIT + opened;
+    } while (streams.has(number));
+    send(FrameKind.open, number);
+    join(number, local);
+    return true;
   };
 
   const receive = (frame: Frame): boolean => {
@@ -211,5 +243,5 @@ export function serveUplink(input: {
   uplink.on("error", () => undefined);
   uplink.on("close", () => close("the connection to the gateway ended"));
 
-  return () => close("stopped");
+  return { stop: () => close("stopped"), openStream };
 }

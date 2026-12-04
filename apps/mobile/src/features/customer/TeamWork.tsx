@@ -4,12 +4,14 @@ import {
   timelineOpen,
   usageOf,
   usageWords,
+  type ReviewRecord,
   type TimelineEntry,
 } from "@t3tools/client-runtime/supersteward/taskProgress";
 import type { OpsEmployee, OpsTask } from "@t3tools/client-runtime/supersteward/teamOverview";
 import { T, useGT, useLocale } from "gt-react-native";
+import type { EnvironmentId } from "@t3tools/contracts";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -17,8 +19,12 @@ import { cn } from "../../lib/cn";
 import { Companion } from "./Companion";
 import { LIFTED } from "./CustomerAvatar";
 import { StatusDot, type StatusTone } from "./statusDot";
+import { readTeamReview } from "./teamSource";
 
 type GT = ReturnType<typeof useGT>;
+
+/** Open, the card takes at most this much, so the conversation under it stays in view. */
+const PANEL = { maxHeight: 300 } as const;
 
 function taskLine(task: OpsTask, gt: GT): string {
   switch (task.state) {
@@ -67,9 +73,73 @@ const ENTRY_DOT: Record<TimelineEntry["tone"], string> = {
   bad: "bg-red-600",
 };
 
-function TimelineLine(props: { readonly entry: TimelineEntry }) {
+/** One round's record, read when asked for: what the reviewer ran, then what it wrote. */
+function ReviewLines(props: { readonly read: () => Promise<ReviewRecord | null> }) {
+  const [shown, setShown] = useState<{ readonly record: ReviewRecord | null } | "loading" | null>(
+    null,
+  );
+  const toggle = () => {
+    if (shown !== null) return setShown(null);
+    setShown("loading");
+    void props.read().then((record) => setShown((now) => (now === "loading" ? { record } : now)));
+  };
+  const record = shown === null || shown === "loading" ? null : shown.record;
+  return (
+    <View className="gap-1">
+      <Pressable accessibilityRole="button" hitSlop={6} onPress={toggle}>
+        <Text className="text-xs text-blue-600">
+          <T>See how</T>
+        </Text>
+      </Pressable>
+      {shown === "loading" ? (
+        <Text className="text-xs text-foreground-secondary">
+          <T>Loading…</T>
+        </Text>
+      ) : shown !== null && record === null ? (
+        <Text className="text-xs text-foreground-secondary">
+          <T>There is no record of this round yet. It is kept once the round has ended.</T>
+        </Text>
+      ) : record !== null ? (
+        <View className="gap-1.5">
+          {record.steps.map((step, index) => (
+            // oxlint-disable-next-line react/no-array-index-key -- a fixed list read once; the same command can be run twice
+            <View key={index} className="gap-0.5">
+              {step.what === "" ? null : (
+                <Text className={cn("text-xs", step.ok ? "text-foreground" : "text-red-600")}>
+                  {step.what}
+                </Text>
+              )}
+              {step.command === "" ? null : (
+                <Text className="font-mono text-[11px] text-foreground-secondary" numberOfLines={4}>
+                  {step.command}
+                </Text>
+              )}
+            </View>
+          ))}
+          {record.said.map((text, index) => (
+            // oxlint-disable-next-line react/no-array-index-key -- a fixed list read once
+            <Text key={index} className="text-xs text-foreground" selectable>
+              {text}
+            </Text>
+          ))}
+          {record.steps.length === 0 && record.said.length === 0 ? (
+            <Text className="text-xs text-foreground-secondary">
+              <T>The reviewer stopped before it ran or said anything.</T>
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function TimelineLine(props: {
+  readonly entry: TimelineEntry;
+  readonly review: ((round: number) => Promise<ReviewRecord | null>) | null;
+}) {
   const [open, setOpen] = useState(false);
-  const { entry } = props;
+  const { entry, review } = props;
+  const round = entry.round;
   const folded = entry.notes.length > 0;
   const line = (
     <Text className={cn("text-xs", entry.tone === "bad" ? "text-red-600" : "text-foreground")}>
@@ -103,15 +173,17 @@ function TimelineLine(props: { readonly entry: TimelineEntry }) {
               </Text>
             ))
           : null}
+        {round !== undefined && review !== null ? <ReviewLines read={() => review(round)} /> : null}
       </View>
     </View>
   );
 }
 
 /** What happened to a request so far; open by itself when it came back or stopped. */
-function TaskTimeline(props: { readonly task: OpsTask }) {
+function TaskTimeline(props: { readonly task: OpsTask; readonly desk: EnvironmentId | null }) {
   const gt = useGT();
   const [open, setOpen] = useState(() => timelineOpen(props.task));
+  const { desk } = props;
   const entries = timelineEntries(props.task, {
     started: (name) => (name ? gt("{name} started on it", { name }) : gt("Work started")),
     review: (round, extra) =>
@@ -145,102 +217,138 @@ function TaskTimeline(props: { readonly task: OpsTask }) {
           <T>What happened</T>
         </Text>
       </Pressable>
-      {open ? entries.map((entry) => <TimelineLine key={entry.key} entry={entry} />) : null}
+      {open
+        ? entries.map((entry) => (
+            <TimelineLine
+              key={entry.key}
+              entry={entry}
+              review={
+                desk === null
+                  ? null
+                  : (round) => readTeamReview(desk, props.task.project, props.task.id, round)
+              }
+            />
+          ))
+        : null}
     </View>
   );
 }
 
 /**
  * What the team is doing for this conversation, as the desktop's progress card: a plan's pieces
- * together, who has each, what it used, and what happened to it.
+ * together, who has each, what it used, and what happened to it. It sits above the conversation,
+ * not in it, so a reply never lands out of sight behind it; it folds once nobody is working.
  */
 export function TeamWork(props: {
   readonly tasks: ReadonlyArray<OpsTask>;
   readonly employees: ReadonlyArray<OpsEmployee>;
   readonly base: string | null;
+  /** True while a question waits for the customer: it folds so the question has the room. */
+  readonly asking: boolean;
+  /** The front desk to ask for a round's verification record. */
+  readonly desk: EnvironmentId | null;
 }) {
   const gt = useGT();
   const usageLine = useUsageLine();
+  const [chosen, setChosen] = useState<boolean | null>(null);
   if (props.tasks.length === 0) return null;
   const { groups, earlier } = progressGroups(props.tasks);
+  const open =
+    chosen ??
+    (!props.asking &&
+      groups.some((group) =>
+        group.tasks.some((task) => task.state === "working" || task.state === "verifying"),
+      ));
   return (
     <View
       style={LIFTED}
-      className="gap-3 rounded-3xl border border-border-subtle bg-card px-4 py-3.5"
+      className="mx-4 mt-2 rounded-3xl border border-border-subtle bg-card px-4 py-3.5"
     >
-      <View className="flex-row items-center gap-2">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setChosen(!open)}
+        className="flex-row items-center gap-2"
+      >
         <SymbolView name="person.2" size={15} tintColorClassName="accent-icon-muted" />
-        <Text className="font-t3-bold text-sm text-foreground">
+        <Text className="flex-1 font-t3-bold text-sm text-foreground">
           <T>What the team is doing</T>
         </Text>
-      </View>
-      {groups.map((group) => {
-        const planUsage = group.plan ? usageLine(group.tasks) : null;
-        return (
-          <View key={group.key} className="gap-3">
-            {group.plan ? (
-              <View className="gap-0.5 border-t border-border-subtle pt-2.5">
-                <View className="flex-row items-baseline gap-2">
-                  <Text
-                    className="min-w-0 flex-1 font-t3-medium text-sm text-foreground"
-                    numberOfLines={1}
-                  >
-                    {group.plan.title}
-                  </Text>
-                  <Text className="text-xs text-foreground-secondary">
-                    {gt("{live} of {of} pieces live", {
-                      live: group.plan.live,
-                      of: group.plan.of,
-                    })}
-                  </Text>
-                </View>
-                {planUsage ? (
-                  <Text className="text-xs text-foreground-secondary">{planUsage}</Text>
-                ) : null}
-              </View>
-            ) : null}
-            {group.tasks.map((task) => {
-              const holder = holderOf(task, props.employees);
-              const usage = usageLine([task]);
-              return (
-                <View key={task.id} className="flex-row items-start gap-2.5">
-                  <View className="w-8 items-center pt-0.5">
-                    {holder ? (
-                      <Companion employee={holder} base={props.base} size={32} />
-                    ) : (
-                      <StatusDot className="mt-1.5 size-2" tone={taskTone(task)} />
-                    )}
-                  </View>
-                  <View className="min-w-0 flex-1 gap-1">
-                    <Text className="text-sm text-foreground" numberOfLines={1}>
-                      {task.plan ? `${task.plan.piece}. ${task.title}` : task.title}
-                    </Text>
+        <SymbolView
+          name={open ? "chevron.down" : "chevron.right"}
+          size={12}
+          tintColorClassName="accent-icon-muted"
+        />
+      </Pressable>
+      <ScrollView style={PANEL} contentContainerClassName="gap-3 pt-3">
+        {groups.map((group) => {
+          const planUsage = open && group.plan ? usageLine(group.tasks) : null;
+          return (
+            <View key={group.key} className="gap-3">
+              {group.plan ? (
+                <View className="gap-0.5 border-t border-border-subtle pt-2.5">
+                  <View className="flex-row items-baseline gap-2">
                     <Text
-                      className={cn(
-                        "text-xs",
-                        task.state === "failed" ? "text-red-600" : "text-foreground-secondary",
-                      )}
+                      className="min-w-0 flex-1 font-t3-medium text-sm text-foreground"
+                      numberOfLines={1}
                     >
-                      {taskLine(task, gt)}
+                      {group.plan.title}
                     </Text>
-                    {usage ? (
-                      <Text className="text-xs text-foreground-secondary">{usage}</Text>
-                    ) : null}
-                    <TaskTimeline task={task} />
+                    <Text className="text-xs text-foreground-secondary">
+                      {gt("{live} of {of} pieces live", {
+                        live: group.plan.live,
+                        of: group.plan.of,
+                      })}
+                    </Text>
                   </View>
+                  {planUsage ? (
+                    <Text className="text-xs text-foreground-secondary">{planUsage}</Text>
+                  ) : null}
                 </View>
-              );
+              ) : null}
+              {(open ? group.tasks : []).map((task) => {
+                const holder = holderOf(task, props.employees);
+                const usage = usageLine([task]);
+                return (
+                  <View key={task.id} className="flex-row items-start gap-2.5">
+                    <View className="w-8 items-center pt-0.5">
+                      {holder ? (
+                        <Companion employee={holder} base={props.base} size={32} />
+                      ) : (
+                        <StatusDot className="mt-1.5 size-2" tone={taskTone(task)} />
+                      )}
+                    </View>
+                    <View className="min-w-0 flex-1 gap-1">
+                      <Text className="text-sm text-foreground" numberOfLines={1}>
+                        {task.plan ? `${task.plan.piece}. ${task.title}` : task.title}
+                      </Text>
+                      <Text
+                        className={cn(
+                          "text-xs",
+                          task.state === "failed" ? "text-red-600" : "text-foreground-secondary",
+                        )}
+                      >
+                        {taskLine(task, gt)}
+                      </Text>
+                      {usage ? (
+                        <Text className="text-xs text-foreground-secondary">{usage}</Text>
+                      ) : null}
+                      <TaskTimeline task={task} desk={props.desk} />
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          );
+        })}
+        {open && earlier > 0 ? (
+          <Text className="text-xs text-foreground-secondary">
+            {gt("{count, plural, one {# earlier request} other {# earlier requests}}", {
+              count: earlier,
             })}
-          </View>
-        );
-      })}
-      {earlier > 0 ? (
-        <Text className="text-xs text-foreground-secondary">
-          {gt("{count, plural, one {# earlier request} other {# earlier requests}}", {
-            count: earlier,
-          })}
-        </Text>
-      ) : null}
+          </Text>
+        ) : null}
+      </ScrollView>
     </View>
   );
 }

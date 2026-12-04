@@ -7,6 +7,7 @@
 import * as NodeHttp from "node:http";
 import * as NodeHttps from "node:https";
 import * as NodeNet from "node:net";
+import type * as NodeStream from "node:stream";
 
 import {
   GatewayUplinkConfigureError,
@@ -30,7 +31,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import { loopbackBindAddress } from "../auth/utils.ts";
 import * as ServerConfig from "../config.ts";
-import { serveUplink } from "./uplinkMux.ts";
+import { serveUplink, type Uplink } from "./uplinkMux.ts";
 
 const UPLINK_PROTOCOL = "steward-uplink";
 const SAVED_SETTINGS_SECRET = "gateway-uplink";
@@ -43,17 +44,6 @@ export class GatewayUplinkError extends Schema.TaggedError<GatewayUplinkError>()
     return `The connection to the gateway ended: ${this.reason}`;
   }
 }
-
-const SavedSettings = Schema.fromJsonString(
-  Schema.Struct({
-    gatewayUrl: Schema.String,
-    name: Schema.String,
-    token: Schema.String,
-    authority: Schema.optionalKey(Schema.String),
-  }),
-);
-const decodeSavedSettings = Schema.decodeEffect(SavedSettings);
-const encodeSavedSettings = Schema.encodeEffect(SavedSettings);
 
 export class GatewayUplink extends Context.Service<
   GatewayUplink,
@@ -75,11 +65,53 @@ export interface GatewayUplinkSettings {
   readonly authority: string | undefined;
 }
 
-const settingsConfig = Config.all({
-  url: Config.String("T3CODE_GATEWAY_URL").pipe(Config.option),
-  name: Config.String("T3CODE_GATEWAY_NAME").pipe(Config.option),
-  token: Config.Redacted("T3CODE_GATEWAY_TOKEN").pipe(Config.option),
-  authority: Config.String("T3CODE_GATEWAY_CA").pipe(Config.option),
+/** The settings the host's environment carries under `prefix`, or undefined when it does not set them all. */
+export const settingsFromEnvironment = (prefix: string) =>
+  Config.all({
+    url: Config.String(`${prefix}_URL`).pipe(Config.option),
+    name: Config.String(`${prefix}_NAME`).pipe(Config.option),
+    token: Config.Redacted(`${prefix}_TOKEN`).pipe(Config.option),
+    authority: Config.String(`${prefix}_CA`).pipe(Config.option),
+  }).pipe(
+    Effect.map(readSettings),
+    Effect.orElseSucceed(() => undefined),
+  );
+
+const SavedSettings = Schema.fromJsonString(
+  Schema.Struct({
+    gatewayUrl: Schema.String,
+    name: Schema.String,
+    token: Schema.String,
+    authority: Schema.optionalKey(Schema.String),
+  }),
+);
+const decodeSavedSettings = Schema.decodeEffect(SavedSettings);
+export const encodeSavedSettings = Schema.encodeEffect(SavedSettings);
+
+/** The settings a client saved under `secret`, or undefined when there are none it can use. */
+export const readSavedSettings = Effect.fn("GatewayUplink.readSavedSettings")(function* (
+  secret: string,
+) {
+  const secrets = yield* ServerSecretStore.ServerSecretStore;
+  return yield* secrets.get(secret).pipe(
+    Effect.flatMap(
+      Option.match({
+        onNone: () => Effect.undefined,
+        onSome: (bytes) =>
+          decodeSavedSettings(new TextDecoder().decode(bytes)).pipe(
+            Effect.map((value) =>
+              readSettings({
+                url: Option.some(value.gatewayUrl),
+                name: Option.some(value.name),
+                token: Option.some(Redacted.make(value.token)),
+                authority: Option.fromNullishOr(value.authority),
+              }),
+            ),
+          ),
+      }),
+    ),
+    Effect.orElseSucceed(() => undefined),
+  );
 });
 
 /** The certificate as Node's TLS wants it. The setting carries what a pairing link's `ca` does. */
@@ -109,19 +141,38 @@ export function readSettings(input: {
   };
 }
 
-/** One connection to the gateway. Fails when it ends, however it ends; interrupting it drops it. */
-const connect = (
-  settings: GatewayUplinkSettings,
-  local: { readonly host: string; readonly port: number },
-  onConnected: () => void = () => undefined,
-) =>
+/** What one connection attempt carries: how its streams are served and what it is told. */
+export interface UplinkSession {
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly connectLocal: () => NodeStream.Duplex;
+  readonly onConnected?: (uplink: Uplink, response: NodeHttp.IncomingMessage) => void;
+  /** Runs once when the attempt is over, whether it ever connected or not. */
+  readonly onEnded?: () => void;
+}
+
+/**
+ * One connection to the gateway. Fails when it ends, however it ends; interrupting it drops it.
+ * `session` runs once per attempt, so what it returns belongs to that connection alone.
+ */
+export const connect = (settings: GatewayUplinkSettings, session: () => UplinkSession) =>
   Effect.callback<never, GatewayUplinkError>((resume) => {
-    let stop: (() => void) | undefined;
-    const fail = (reason: string) => resume(Effect.fail(new GatewayUplinkError({ reason })));
+    const { headers, connectLocal, onConnected, onEnded } = session();
+    let uplink: Uplink | undefined;
+    let ended = false;
+    const end = () => {
+      if (ended) return;
+      ended = true;
+      onEnded?.();
+    };
+    const fail = (reason: string) => {
+      end();
+      resume(Effect.fail(new GatewayUplinkError({ reason })));
+    };
     const options = {
       method: "GET",
       path: `${settings.url.pathname.replace(/\/+$/, "")}/uplink/${encodeURIComponent(settings.name)}`,
       headers: {
+        ...headers,
         Authorization: `Bearer ${Redacted.value(settings.token)}`,
         Connection: "Upgrade",
         Upgrade: UPLINK_PROTOCOL,
@@ -139,15 +190,10 @@ const connect = (
         socket.destroy();
         return fail("the gateway answered with another protocol");
       }
-      onConnected();
       socket.setNoDelay(true);
       socket.setKeepAlive(true, 30_000);
-      stop = serveUplink({
-        uplink: socket,
-        // Half open, so a response still being read is not cut off when its request has been sent.
-        connectLocal: () => NodeNet.connect({ ...local, allowHalfOpen: true }),
-        onClosed: fail,
-      });
+      uplink = serveUplink({ uplink: socket, connectLocal, onClosed: fail });
+      onConnected?.(uplink, response);
       if (head.length > 0) socket.unshift(head);
     });
     request.on("response", (response) => {
@@ -157,13 +203,14 @@ const connect = (
     request.on("error", (cause) => fail(cause.message));
     request.end();
     return Effect.sync(() => {
-      stop?.();
+      uplink?.stop();
       request.destroy();
+      end();
     });
   });
 
 // A gateway that is down or restarting is tried again soon, then no more than twice a minute.
-const reconnect = Schedule.exponential("1 second").pipe(
+export const reconnect = Schedule.exponential("1 second").pipe(
   Schedule.jittered,
   Schedule.modifyDelay(({ duration }) =>
     Effect.succeed(Duration.min(duration, Duration.seconds(30))),
@@ -175,16 +222,7 @@ const make = Effect.gen(function* () {
   const secrets = yield* ServerSecretStore.ServerSecretStore;
   const scope = yield* Scope.Scope;
   const local = { host: loopbackBindAddress(config.host) ?? "127.0.0.1", port: config.port };
-  const fromEnvironment = readSettings(
-    yield* settingsConfig.pipe(
-      Effect.orElseSucceed(() => ({
-        url: Option.none(),
-        name: Option.none(),
-        token: Option.none(),
-        authority: Option.none(),
-      })),
-    ),
-  );
+  const fromEnvironment = yield* settingsFromEnvironment("T3CODE_GATEWAY");
   const managed = fromEnvironment !== undefined;
   const status = yield* Ref.make<GatewayUplinkStatus>({ state: "off", managed });
   const running = yield* Ref.make<Fiber.Fiber<unknown, unknown> | undefined>(undefined);
@@ -215,9 +253,12 @@ const make = Effect.gen(function* () {
       name: about.name,
     });
     const services = yield* Effect.context<never>();
-    const fiber = yield* connect(settings, local, () =>
-      Effect.runSyncWith(services)(Ref.set(status, { state: "connected", ...about })),
-    ).pipe(
+    const fiber = yield* connect(settings, () => ({
+      // Half open, so a response still being read is not cut off when its request has been sent.
+      connectLocal: () => NodeNet.connect({ ...local, allowHalfOpen: true }),
+      onConnected: () =>
+        Effect.runSyncWith(services)(Ref.set(status, { state: "connected", ...about })),
+    })).pipe(
       Effect.tapError((error) =>
         Ref.set(status, { state: "failed", reason: error.reason, ...about }).pipe(
           Effect.andThen(
@@ -231,25 +272,7 @@ const make = Effect.gen(function* () {
     yield* Ref.set(running, fiber);
   });
 
-  const saved = yield* secrets.get(SAVED_SETTINGS_SECRET).pipe(
-    Effect.flatMap(
-      Option.match({
-        onNone: () => Effect.undefined,
-        onSome: (bytes) =>
-          decodeSavedSettings(new TextDecoder().decode(bytes)).pipe(
-            Effect.map((value) =>
-              readSettings({
-                url: Option.some(value.gatewayUrl),
-                name: Option.some(value.name),
-                token: Option.some(Redacted.make(value.token)),
-                authority: Option.fromNullishOr(value.authority),
-              }),
-            ),
-          ),
-      }),
-    ),
-    Effect.orElseSucceed(() => undefined),
-  );
+  const saved = yield* readSavedSettings(SAVED_SETTINGS_SECRET);
   const initial = fromEnvironment ?? saved;
   if (initial !== undefined) yield* start(initial);
 

@@ -192,6 +192,17 @@ function ThreadWorkspace(props: {
                 : gt("The conversation, as {owner} sees it", { owner: shell.owner })}
             </div>
           ) : null}
+          {overview !== null && ops.status !== "none" ? (
+            <TeamProgress
+              tasks={conversationTasks(overview.tasks, overview.projects, threadRef.threadId)}
+              employees={overview.employees}
+              base={ops.base}
+              nowMs={nowMs}
+              address={props.team?.address ?? null}
+              asking={choices !== null || thread.pendingUserInput !== null}
+              desk={threadRef.environmentId}
+            />
+          ) : null}
           <CustomerConversation
             onDocument={openDocument}
             threadRef={threadRef}
@@ -200,15 +211,6 @@ function ThreadWorkspace(props: {
             showWorkingLine={teamWorking && thread.steps.length === 0}
             workStartedAt={thread.workStartedAt}
           >
-            {overview !== null && ops.status !== "none" ? (
-              <TeamProgress
-                tasks={conversationTasks(overview.tasks, overview.projects, threadRef.threadId)}
-                employees={overview.employees}
-                base={ops.base}
-                nowMs={nowMs}
-                address={props.team?.address ?? null}
-              />
-            ) : null}
             <CustomerProgressCard
               steps={thread.steps}
               working={teamWorking}

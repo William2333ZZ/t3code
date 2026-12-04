@@ -121,6 +121,9 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.serverGetGatewayUplink]: AuthRelayReadScope,
   [WS_METHODS.serverConfigureGatewayUplink]: AuthRelayWriteScope,
   [WS_METHODS.serverRemoveGatewayUplink]: AuthRelayWriteScope,
+  [WS_METHODS.serverGetEmployeeHost]: AuthRelayReadScope,
+  [WS_METHODS.serverConfigureEmployeeHost]: AuthRelayWriteScope,
+  [WS_METHODS.serverRemoveEmployeeHost]: AuthRelayWriteScope,
   [WS_METHODS.serverGetProcessDiagnostics]: AuthDiagnosticsReadScope,
   // Thread load balancing reads host load, so it needs thread scope rather than diagnostics scope.
   [WS_METHODS.serverGetHostResources]: AuthOrchestrationReadScope,

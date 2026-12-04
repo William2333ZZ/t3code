@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { observeResize } from "../lib/observeResize";
 import { cn } from "../lib/utils";
+import { CharacterPicker } from "./CharacterPicker";
 import { OpsCompanion } from "./OpsCompanion";
 import {
   opsEmployeeBusy,
@@ -331,6 +332,7 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
   const frameRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
   const [selection, setSelection] = useState<Selection>(null);
+  const [pickingFor, setPickingFor] = useState<string | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the companions are sized to the width the page gives the drawing
   useEffect(() => {
     const frame = frameRef.current;
@@ -473,7 +475,14 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
         )}
       >
         <Card className="flex min-h-28 flex-col gap-3">
-          {person !== null ? (
+          {person !== null && props.operator && pickingFor === person.id ? (
+            <CharacterPicker
+              base={props.base}
+              employee={person}
+              names={new Map(employees.map((employee) => [employee.id, employee.name]))}
+              onDone={() => setPickingFor(null)}
+            />
+          ) : person !== null ? (
             <>
               <div className="flex items-center gap-3">
                 <OpsCompanion base={props.base} employee={person} size={56} />
@@ -489,6 +498,18 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
                     {doingLine(person, tasks, stateLine(person).text)}
                   </div>
                 </div>
+                {props.operator ? (
+                  <button
+                    type="button"
+                    onClick={() => setPickingFor(person.id)}
+                    className="ml-auto shrink-0 rounded-lg bg-muted/60 px-2.5 py-1 text-xs font-medium hover:bg-muted"
+                    data-testid="change-character"
+                  >
+                    <T context="button: pick another character for this employee">
+                      Change character
+                    </T>
+                  </button>
+                ) : null}
               </div>
               {held.length > 0 ? (
                 <ul className="flex flex-col gap-2">
