@@ -29,6 +29,9 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // Publishing this environment through a gateway decides who can reach it, as linking a relay does.
   [WS_METHODS.serverConfigureGatewayUplink]: AuthRelayWriteScope,
   [WS_METHODS.serverRemoveGatewayUplink]: AuthRelayWriteScope,
+  // Hosting lets a team's steward run commands here, so it sits with who may publish this machine.
+  [WS_METHODS.serverConfigureEmployeeHost]: AuthRelayWriteScope,
+  [WS_METHODS.serverRemoveEmployeeHost]: AuthRelayWriteScope,
   // Restarts the server, as an update does.
   [WS_METHODS.serverReclaimDatabaseSpace]: AuthEnvironmentMaintainScope,
   [WS_METHODS.serverCheckOtlpEndpoint]: AuthSettingsWriteScope,
