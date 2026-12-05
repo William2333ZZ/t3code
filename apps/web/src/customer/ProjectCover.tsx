@@ -11,10 +11,9 @@ import { useEnvironmentQuery } from "../state/query";
 import { customerHue } from "./CustomerAvatar";
 import type { CustomerProject } from "./customerProjects.logic";
 import { projectTask, taskNow } from "./projectBackstage.logic";
-import { NOW_TONE, StepBar, TaskHolder } from "./TeamProgress";
+import { NOW_TONE, TaskBar, TaskHolder } from "./TeamProgress";
 import type { TeamProject } from "@t3tools/client-runtime/supersteward/teamProjects";
 import { useTeamOverview } from "./teamSource";
-import { useNowMs } from "./useFaceData";
 
 const PAGE_WIDTH = 1280;
 const COVER_HEIGHT = 144;
@@ -105,7 +104,6 @@ function useFolderPage(project: CustomerProject): string | null {
 /** What the team is doing, or where the project stands, when there is no page to show yet. */
 function WorkCover({ project, team }: { project: CustomerProject; team: TeamProject | null }) {
   const messages = useMessages();
-  const nowMs = useNowMs();
   const ops = useTeamOverview();
   const overview = ops.status === "ready" || ops.status === "lost" ? ops.overview : null;
   const [main, tint] = customerHue(project.projectRef.projectId);
@@ -143,7 +141,7 @@ function WorkCover({ project, team }: { project: CustomerProject; team: TeamProj
               {now.line}
             </span>
             <span className="line-clamp-2 text-xs text-foreground/70">{task.title}</span>
-            <StepBar task={task} nowMs={nowMs} />
+            <TaskBar task={task} />
           </div>
         </>
       ) : (

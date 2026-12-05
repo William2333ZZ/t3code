@@ -115,6 +115,18 @@ export interface OpsTask {
   } | null;
   /** The piece before it, while this one waits for that one to be settled. */
   readonly after?: string | null;
+  /** What it waits on: the `piece` before it, or the `customer` saying what to do about that piece. */
+  readonly waits?: "piece" | "customer" | string | null;
+  /** The customer said to stop, and it stays stopped until they say to go on. */
+  readonly paused?: boolean;
+  /** Nobody is on it for now: paused, or put aside until its worker is free again. */
+  readonly stopped?: boolean;
+  /** Why it did not get done: `rounds`, `stuck`, `stalled`, `handover` or `closed`. */
+  readonly why?: string | null;
+  /** The request that does this one again, once this one did not get done. */
+  readonly redone_by?: string | null;
+  /** It did not get done and the customer went on without it. */
+  readonly dropped?: boolean;
   readonly events?: ReadonlyArray<OpsTaskEvent>;
   /** Absent or null when the service knows nothing of it yet. */
   readonly usage?: OpsTaskUsage | null;

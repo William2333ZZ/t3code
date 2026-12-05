@@ -36,12 +36,12 @@ function notify(settled: ReturnType<typeof newlySettled>): void {
     new Notification(
       outcome === "live"
         ? m(msg("{title} is live", { title: task.title }))
-        : m(msg("{title} didn't go through", { title: task.title })),
+        : m(msg("{title} needs your decision", { title: task.title })),
       {
         body:
           outcome === "live"
             ? m(msg("The front desk has the address for you."))
-            : m(msg("The front desk will tell you what happened.")),
+            : m(msg("It didn't get done. The front desk will ask you what to do next.")),
         tag: `team-task:${task.id}`,
       },
     );

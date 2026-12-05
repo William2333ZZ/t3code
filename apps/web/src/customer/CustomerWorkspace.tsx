@@ -7,13 +7,13 @@ import {
 } from "@t3tools/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { cn } from "../lib/utils";
 import { useAllEnvironmentShellsBootstrapped, useVisibleThreadShells } from "../state/entities";
 import { employeeWorkState } from "./companion.logic";
 import { CustomerComposer } from "./CustomerComposer";
-import { CustomerConversation } from "./CustomerConversation";
+import { CustomerConversation, type ConversationHandle } from "./CustomerConversation";
 import { ProjectDocs } from "./CustomerDocs";
 import { CustomerDocumentView } from "./CustomerDocumentView";
 import { useTeamOverview } from "./teamSource";
@@ -145,6 +145,12 @@ function ThreadWorkspace(props: {
   const openDocument = (path: string) =>
     path.startsWith("docs/") ? showDoc(path, false) : setDocument(path);
   const thread = useCustomerThread(threadRef);
+  const conversation = useRef<ConversationHandle | null>(null);
+  // What someone just sent is in view at once, even if they had scrolled back to read.
+  const send: typeof thread.send = (text, attachments) => {
+    conversation.current?.toEnd();
+    return thread.send(text, attachments);
+  };
   // A document the assistant linked to, shown in place of the page until it is closed.
   const [document, setDocument] = useState<string | null>(null);
   // Behind the scenes: the project's way through the team, or this conversation's own detail.
@@ -197,13 +203,13 @@ function ThreadWorkspace(props: {
               tasks={conversationTasks(overview.tasks, overview.projects, threadRef.threadId)}
               employees={overview.employees}
               base={ops.base}
-              nowMs={nowMs}
               address={props.team?.address ?? null}
               asking={choices !== null || thread.pendingUserInput !== null}
               desk={threadRef.environmentId}
             />
           ) : null}
           <CustomerConversation
+            ref={conversation}
             onDocument={openDocument}
             threadRef={threadRef}
             rows={thread.rows}
@@ -233,7 +239,7 @@ function ThreadWorkspace(props: {
                 key={choices.id}
                 questions={choices.questions}
                 busy={thread.isWorking}
-                onSend={thread.send}
+                onSend={send}
                 onSkip={() => setSkippedChoices(choices.id)}
               />
             ) : null}
@@ -276,7 +282,7 @@ function ThreadWorkspace(props: {
           <div className="shrink-0 pb-1">
             <CustomerComposer
               environmentId={threadRef.environmentId}
-              onSend={thread.send}
+              onSend={send}
               working={thread.isWorking}
               onStop={thread.interrupt}
               asFrontDesk={operator}

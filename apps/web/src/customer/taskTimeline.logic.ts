@@ -1,25 +1,29 @@
 import {
-  timelineEntries,
+  partTimeline,
   usageWords,
+  type RequestPart,
   type TimelineEntry,
 } from "@t3tools/client-runtime/supersteward/taskProgress";
 import { msg } from "gt-react";
 
 import { m, type MessageResolver } from "../i18n/messages";
-import type { OpsTask } from "./opsOverview.logic";
+import { whyLine } from "./projectBackstage.logic";
 
 export {
-  progressGroups,
-  timelineOpen,
+  progressOf,
+  standingOf,
+  teamRequests,
   usageOf,
-  type ProgressGroup,
+  type RequestPart,
+  type Standing,
+  type TeamRequest,
   type TimelineEntry,
   type TimelineTone,
 } from "@t3tools/client-runtime/supersteward/taskProgress";
 
 /**
  * Usage in a few words: the tokens rounded the way the reader's language counts them, and the
- * estimated cost, which is never shown as nothing for work that was done.
+ * estimated cost when the service has a price for the model.
  */
 export function usageText(
   usage: { readonly tokens: number; readonly cost: number } | null,
@@ -27,15 +31,20 @@ export function usageText(
   locale?: string,
 ): string | null {
   const words = usageWords(usage, locale);
-  return words === null ? null : resolve(msg("{tokens} tokens, about ${cost}", words));
+  if (words === null) return null;
+  return words.cost === null
+    ? resolve(msg("{tokens} tokens", { tokens: words.tokens }))
+    : resolve(msg("{tokens} tokens, about ${cost}", { tokens: words.tokens, cost: words.cost }));
 }
 
-/** What happened to a request, oldest first, in the words of this app. */
+/** What happened to one thing that was asked for, every try of it, oldest first, in this app's words. */
 export function taskTimeline(
-  task: OpsTask,
+  part: RequestPart,
   resolve: MessageResolver = m,
 ): ReadonlyArray<TimelineEntry> {
-  return timelineEntries(task, {
+  return partTimeline(part, {
+    notDone: (task) => whyLine(task, resolve) ?? resolve(msg("This try didn't get done")),
+    askedAgain: (title) => resolve(msg("Asked again as “{title}”", { title })),
     started: (name) =>
       name ? resolve(msg("{name} started on it", { name })) : resolve(msg("Work started")),
     review: (round, extra) =>

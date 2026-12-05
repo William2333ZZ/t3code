@@ -107,7 +107,7 @@ describe("taskNow", () => {
       "working",
     ]);
     expect(now(task({ state: "verifying", live: false, with: "author" }))[1]).toBe("Polaris");
-    expect(now(task({ state: "failed", live: false }))[2]).toBe("failed");
+    expect(now(task({ state: "failed", live: false }))[2]).toBe("asking");
   });
 });
 
@@ -154,20 +154,32 @@ describe("projectTask", () => {
     expect(projectTask([busy, done], "aibox-site")?.id).toBe("b");
     expect(projectTask([done], "aibox-site")?.id).toBe("a");
     expect(projectTask([done], "guestbook")).toBeNull();
+    // What waits for the customer comes before what is under way; what was left does not.
+    const stopped = task({
+      id: "c",
+      state: "failed",
+      live: false,
+      at: { queued: "2026-11-26T00:00:00Z" },
+    });
+    expect(projectTask([busy, done, stopped], "aibox-site")?.id).toBe("c");
+    expect(projectTask([busy, done, { ...stopped, dropped: true }], "aibox-site")?.id).toBe("b");
   });
 });
 
 describe("newlySettled", () => {
-  it("tells of a request once, when it goes live or fails, and not on first sight", () => {
+  it("tells of a request once, when it goes live or stops for the customer, and not on first sight", () => {
     const busy = task({ id: "a", state: "verifying", live: false });
     const other = task({ id: "b", state: "working", live: false });
     expect(newlySettled([busy, other], [task({ id: "a" }), { ...other, state: "failed" }])).toEqual(
       [
         { task: task({ id: "a" }), outcome: "live" },
-        { task: { ...other, state: "failed" }, outcome: "failed" },
+        { task: { ...other, state: "failed" }, outcome: "asking" },
       ],
     );
     expect(newlySettled([task({ id: "a" })], [task({ id: "a" })])).toEqual([]);
     expect(newlySettled([], [task({ id: "a" })])).toEqual([]);
+    // One that is already being done again, or was left, asks nothing of the customer.
+    expect(newlySettled([other], [{ ...other, state: "failed", redone_by: "c" }])).toEqual([]);
+    expect(newlySettled([other], [{ ...other, state: "failed", dropped: true }])).toEqual([]);
   });
 });
