@@ -26,6 +26,7 @@ import {
 } from "@t3tools/client-runtime/supersteward/customerDocs";
 import { useCustomerFace } from "./customerFace";
 import { blockNonWebLinks } from "./customerLinks";
+import { EMPTY } from "./looks";
 import { readTeamDoc, useDeskEnvironmentId, useTeamOverview, type TeamDoc } from "./teamSource";
 import type { OpsConnection } from "./opsOverview.logic";
 import { requestSecret } from "@t3tools/client-runtime/supersteward/secretRequest";
@@ -39,8 +40,8 @@ interface DocChoice {
 
 function Notice({ children }: { children: ReactNode }) {
   return (
-    <div className="m-4 rounded-2xl border border-dashed border-border px-4 py-6 text-center text-muted-foreground">
-      {children}
+    <div className="p-4">
+      <div className={EMPTY}>{children}</div>
     </div>
   );
 }
@@ -443,10 +444,11 @@ function useTeamConnections(projectRef: ScopedProjectRef) {
     : null;
 }
 
+// A connection that does not work waits for the reader to give it a key that does.
 const CONNECTION_TONE: Record<string, string> = {
   ok: "bg-success",
-  refused: "bg-error",
-  unreachable: "bg-error",
+  refused: "bg-warning",
+  unreachable: "bg-warning",
 };
 
 /** The outside systems a project calls, how each stands, and where its key is given or changed. */

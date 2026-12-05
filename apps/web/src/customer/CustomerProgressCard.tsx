@@ -35,11 +35,11 @@ function StepMark({ state }: { state: CustomerStepState }) {
         height="18"
         viewBox="0 0 16 16"
       >
-        <circle cx="8" cy="8" r="6" fill="none" className="stroke-border" strokeWidth="2" />
+        <circle cx="8" cy="8" r="6" fill="none" className="stroke-foreground/10" strokeWidth="2" />
         <path
           d="M8 2a6 6 0 0 1 6 6"
           fill="none"
-          className="stroke-info"
+          className="stroke-foreground"
           strokeWidth="2"
           strokeLinecap="round"
         />
@@ -78,7 +78,7 @@ function Elapsed({ startedAt }: { startedAt: string }) {
 export function CustomerWorkingLine({ startedAt }: { startedAt: string | null }) {
   return (
     <div className="flex items-center gap-2 text-muted-foreground" data-testid="customer-working">
-      <span className="size-1.5 rounded-full bg-info" />
+      <span className="size-1.75 rounded-full bg-foreground" />
       <T>Working on it</T>
       {startedAt !== null ? <Elapsed startedAt={startedAt} /> : null}
     </div>
@@ -94,7 +94,7 @@ export function CustomerProgressCard(props: {
   if (props.steps.length === 0) return null;
   return (
     <div
-      className="flex flex-col gap-3 rounded-2xl bg-card px-4 py-3.5 shadow-(--customer-shadow-card)"
+      className="flex flex-col gap-3 rounded-xl bg-card px-4 py-3.5 shadow-(--customer-shadow-card)"
       data-testid="customer-progress"
     >
       <div className="flex items-center gap-2">
@@ -109,6 +109,7 @@ export function CustomerProgressCard(props: {
             seed={step.worker ?? step.id}
             size={28}
             label={step.worker ?? undefined}
+            shape="tile"
           />
           <div className="min-w-0 flex-1">
             <div className="truncate font-medium">{step.title}</div>

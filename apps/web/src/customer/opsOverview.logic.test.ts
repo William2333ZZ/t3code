@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   lastFinished,
+  movingAlong,
   needsYou,
   opsHomeCrew,
   consoleLinkOf,
@@ -80,6 +81,44 @@ describe("needsYou", () => {
       }),
     );
     expect(items.map((item) => item.key)).toEqual(["stuck:t1", "waiting:q2", "waiting:q1"]);
+  });
+});
+
+describe("movingAlong", () => {
+  it("counts the requests under way that nobody has to look at", () => {
+    const seen = overview({
+      tasks: [
+        task("made", "shop", "working"),
+        task("checked", "shop", "verifying"),
+        task("asked", "shop", "queued"),
+        task("kept", "shop", "queued"),
+        task("failed", "blog", "failed"),
+        task("done", "blog", "merged"),
+      ],
+      attention: [
+        { title: null, project: "blog", reason: null, since: null, task: "failed" },
+        { title: null, project: "blog", reason: null, since: null, task: null },
+      ],
+      queue: [
+        {
+          id: "kept",
+          title: "kept",
+          project: "shop",
+          customer: null,
+          waiting_minutes: 45,
+          place: 1,
+        },
+        {
+          id: "asked",
+          title: "asked",
+          project: "shop",
+          customer: null,
+          waiting_minutes: 5,
+          place: 2,
+        },
+      ],
+    });
+    expect(movingAlong(seen)).toBe(3);
   });
 });
 

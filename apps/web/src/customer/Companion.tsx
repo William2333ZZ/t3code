@@ -19,11 +19,15 @@ import { CustomerAvatar } from "./CustomerAvatar";
 export function Companion(props: {
   employee: EnvironmentEmployee | undefined;
   animation: CompanionAnimation;
-  /** Width in pixels; the companion is a little taller than wide. */
+  /** Width in pixels; the companion is a little taller than wide. With `tile`, the tile's side. */
   size: number;
   /** Picks the robot's colour when there is no companion. */
   seed: string;
   label?: string;
+  /** Stands the companion on a rounded tile: the quiet fill, or white where the ground is the fill. */
+  tile?: "fill" | "surface";
+  /** Holds the first frame instead of acting: for a face that is one of many in a list. */
+  still?: boolean;
 }) {
   const shown = useCompanionsShown();
   const companion = props.employee?.companion;
@@ -53,7 +57,12 @@ export function Companion(props: {
             onError={() => setLoaded({ url, fits: false })}
           />
         ) : null}
-        <CustomerAvatar seed={props.seed} size={props.size} label={props.employee?.name} />
+        <CustomerAvatar
+          seed={props.seed}
+          size={props.size}
+          label={props.employee?.name}
+          shape={props.tile === undefined ? "round" : "tile"}
+        />
       </>
     );
   }
@@ -61,13 +70,14 @@ export function Companion(props: {
   const { row, frames, durationMs } = COMPANION_ANIMATIONS[props.animation];
   const style = {
     backgroundImage: `url(${JSON.stringify(url)})`,
-    "--companion-width": `${props.size}px`,
+    // On a tile the companion keeps a margin: it is taller than wide, and the tile is square.
+    "--companion-width": `${props.tile === undefined ? props.size : Math.round(props.size * 0.83)}px`,
     "--companion-row": row,
     "--companion-frames": frames,
     "--companion-duration": `${durationMs}ms`,
-    "--companion-iterations": COMPANION_PLAYS,
+    "--companion-iterations": props.still ? 0 : COMPANION_PLAYS,
   } as CSSProperties;
-  return (
+  const figure = (
     <span
       key={props.animation}
       className="customer-companion"
@@ -76,5 +86,18 @@ export function Companion(props: {
       aria-hidden={props.label === undefined ? true : undefined}
       style={style}
     />
+  );
+  if (props.tile === undefined) return figure;
+  return (
+    <span
+      className={
+        props.tile === "surface"
+          ? "flex shrink-0 items-center justify-center overflow-hidden rounded-[25%] bg-card"
+          : "flex shrink-0 items-center justify-center overflow-hidden rounded-[25%] bg-muted"
+      }
+      style={{ width: props.size, height: props.size }}
+    >
+      {figure}
+    </span>
   );
 }

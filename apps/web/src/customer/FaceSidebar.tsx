@@ -18,9 +18,11 @@ import { useState, type ReactNode } from "react";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../components/ui/menu";
 import { cn } from "../lib/utils";
 import { mostUrgentByProject, type AttentionItem } from "./attention.logic";
-import { needsYou } from "./opsOverview.logic";
+import { needsYou, type OpsTask } from "./opsOverview.logic";
+import { projectTask } from "./projectBackstage.logic";
+import { standingOf } from "./taskTimeline.logic";
+import { TaskBar } from "./TeamProgress";
 import { useTeamOverview } from "./teamSource";
-import { customerHue } from "./CustomerAvatar";
 import { AppUpdateRow } from "./AppUpdateRow";
 import { setCompanionsShown, useCompanionsShown } from "./companionsShown";
 import { PhoneLinkDialog } from "./PhoneLinkDialog";
@@ -58,13 +60,11 @@ function NavLink(props: {
   badge: number;
 }) {
   const className = cn(
-    "relative flex items-center rounded-lg",
-    props.collapsed ? "size-9.5 justify-center" : "gap-2.5 px-2.5 py-1.75",
+    "relative flex items-center outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+    props.collapsed ? "size-9 justify-center rounded-sm" : "h-8 gap-2.5 rounded-lg px-2.5",
     props.active
-      ? "bg-muted font-semibold text-foreground"
-      : props.collapsed
-        ? "text-muted-foreground hover:bg-muted"
-        : "text-(--customer-nav-ink) hover:bg-muted",
+      ? "bg-muted font-medium text-foreground"
+      : "text-(--customer-nav-ink) hover:bg-muted hover:text-foreground",
   );
   const content = (
     <>
@@ -72,9 +72,10 @@ function NavLink(props: {
       {props.collapsed ? null : <span>{props.label}</span>}
       {props.badge > 0 ? (
         props.collapsed ? (
-          <span className="absolute top-1.5 right-1.75 size-1.75 rounded-full bg-error" />
+          <span className="absolute top-1.5 right-1.5 size-1.75 rounded-full bg-warning" />
         ) : (
-          <span className="ml-auto rounded-full bg-error px-1.75 text-xs/4.5 font-semibold text-primary-foreground">
+          // What needs the reader is said in orange, here as everywhere.
+          <span className="ml-auto rounded-md bg-(--customer-turn-tint) px-1.5 text-xs/4.5 font-semibold text-warning-foreground tabular-nums">
             {props.badge}
           </span>
         )
@@ -114,34 +115,42 @@ function NavLink(props: {
   }
 }
 
+/** A project in the sidebar: its name, and a mark only while something is happening to it. */
 function RecentProject(props: {
   project: CustomerProject;
   attention: AttentionItem["kind"] | null;
+  /** What the team is doing with it, when the team holds it. */
+  task: OpsTask | null;
   current: boolean;
 }) {
-  const { project } = props;
-  const [main] = customerHue(project.projectRef.projectId);
-  const urgent = props.attention === "failed" || project.status === "failed";
-  const waiting = props.attention !== null || project.status === "needs-answer";
+  const { project, task } = props;
+  const standing = task === null ? null : standingOf(task);
+  const waiting =
+    props.attention !== null ||
+    standing === "asking" ||
+    project.status === "needs-answer" ||
+    project.status === "failed";
   return (
     <Link
       to="/c/$environmentId/$projectId"
       params={project.projectRef}
       className={cn(
-        "flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-(--customer-nav-ink) hover:bg-muted",
-        props.current && "bg-muted",
+        "flex h-7.5 shrink-0 items-center gap-2 rounded-lg px-2.5 text-(--customer-nav-ink) hover:bg-muted hover:text-foreground",
+        props.current && "bg-muted text-foreground",
       )}
     >
-      <span className="size-2 shrink-0 rounded-sm" style={{ backgroundColor: main }} />
       <span className="min-w-0 flex-1 truncate">{project.title}</span>
-      {urgent ? (
-        <span className="size-1.5 shrink-0 rounded-full bg-error" />
-      ) : waiting ? (
-        <span className="size-1.5 shrink-0 rounded-full bg-warning" />
+      {waiting ? (
+        <>
+          <span className="shrink-0 text-xs font-medium text-warning-foreground">
+            <T context="a project waits for the reader to answer or decide something">Your turn</T>
+          </span>
+          <span aria-hidden="true" className="size-1.75 shrink-0 rounded-full bg-warning" />
+        </>
+      ) : task !== null && standing === "active" ? (
+        <TaskBar task={task} className="w-5.5 shrink-0" />
       ) : project.status === "working" ? (
-        <span className="shrink-0 text-xs text-info">
-          <T context="a project's team is working on it right now">Working</T>
-        </span>
+        <span aria-hidden="true" className="size-1.75 shrink-0 rounded-full bg-foreground" />
       ) : null}
     </Link>
   );
@@ -163,7 +172,7 @@ function Account(props: { collapsed: boolean }) {
   const avatar = (
     <span
       aria-hidden="true"
-      className="flex size-7.5 shrink-0 items-center justify-center rounded-full bg-border text-xs font-semibold text-foreground/80"
+      className="flex size-7 shrink-0 items-center justify-center rounded-full bg-(--customer-fill-2) text-xs font-semibold text-muted-foreground"
     >
       {initial ?? <UserRoundIcon className="size-4" />}
     </span>
@@ -173,15 +182,13 @@ function Account(props: { collapsed: boolean }) {
   ) : (
     <>
       {avatar}
-      <span className="min-w-0 flex-1 truncate text-start text-(length:--customer-note) font-semibold">
-        {name}
-      </span>
+      <span className="min-w-0 flex-1 truncate text-start font-medium">{name}</span>
       <ChevronsUpDownIcon aria-hidden className="size-3.5 text-(--placeholder)" />
     </>
   );
   const frame = props.collapsed
     ? "flex rounded-full"
-    : "mt-2 flex w-full items-center gap-2.5 border-t border-(--customer-sidebar-line) px-1.5 pt-2";
+    : "flex h-10 w-full items-center gap-2.5 rounded-lg px-1.5";
   const operator = face === "operator";
   const companions = useCompanionsShown();
   return (
@@ -193,7 +200,7 @@ function Account(props: { collapsed: boolean }) {
             <button
               type="button"
               aria-label={props.collapsed ? name : undefined}
-              className={cn(frame, "cursor-pointer rounded-md hover:bg-muted/60")}
+              className={cn(frame, "cursor-pointer hover:bg-muted")}
             />
           }
         >
@@ -274,10 +281,10 @@ export function FaceSidebar() {
       : gt("My team"),
   };
   const icons: Record<SidebarItemId, ReactNode> = {
-    home: <HouseIcon aria-hidden className="size-4" />,
-    attention: <BellIcon aria-hidden className="size-4" />,
-    projects: <LayoutGridIcon aria-hidden className="size-4" />,
-    team: <UsersIcon aria-hidden className="size-4" />,
+    home: <HouseIcon aria-hidden className="size-4.5" />,
+    attention: <BellIcon aria-hidden className="size-4.5" />,
+    projects: <LayoutGridIcon aria-hidden className="size-4.5" />,
+    team: <UsersIcon aria-hidden className="size-4.5" />,
   };
   const toggle = (
     <button
@@ -288,7 +295,7 @@ export function FaceSidebar() {
         setToggledIn((current) => (current === null ? (inProject ? "project" : "page") : null))
       }
     >
-      <PanelLeftIcon aria-hidden className="size-4" />
+      <PanelLeftIcon aria-hidden className="size-4.5" />
     </button>
   );
   const nav = SIDEBAR_ITEMS.map((item) => (
@@ -307,20 +314,21 @@ export function FaceSidebar() {
     return (
       <aside
         aria-label={gt("Sidebar")}
-        className="flex w-15 shrink-0 flex-col items-center gap-1.5 border-r border-(--customer-sidebar-line) bg-(--customer-sidebar) pt-(--customer-sidebar-top) pb-3.5"
+        // The rail lies on the window itself: no panel behind it and no line beside it.
+        className="flex w-15 shrink-0 flex-col items-center gap-1 pt-(--customer-sidebar-top) pb-3"
       >
         <Link to="/c" aria-label={gt("Home", { $context: "sidebar: the first screen" })}>
-          <BrandMark className="size-7" />
+          <BrandMark className="size-7.5" />
         </Link>
         {toggle}
         <Link
           to="/c"
           aria-label={gt("New project")}
-          className="flex size-9.5 items-center justify-center rounded-lg border border-border bg-card"
+          className="flex size-9 items-center justify-center rounded-sm text-(--customer-nav-ink) outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         >
-          <PlusIcon aria-hidden className="size-4" />
+          <PlusIcon aria-hidden className="size-4.5" />
         </Link>
-        <nav className="flex flex-col items-center gap-0.5">{nav}</nav>
+        <nav className="flex flex-col items-center gap-1">{nav}</nav>
         <span className="flex-1" />
         <Account collapsed />
       </aside>
@@ -330,27 +338,27 @@ export function FaceSidebar() {
   return (
     <aside
       aria-label={gt("Sidebar")}
-      className="flex w-58 shrink-0 flex-col gap-1.5 border-r border-(--customer-sidebar-line) bg-(--customer-sidebar) px-3 pt-(--customer-sidebar-top) pb-3.5"
+      className="flex w-59 shrink-0 flex-col px-3 pt-(--customer-sidebar-top) pb-2.5"
     >
-      <div className="flex items-center gap-2.5 px-1 pt-0.5 pb-2.5">
-        <BrandMark className="size-7" />
+      <div className="flex h-7.5 items-center gap-2.5 px-1">
+        <BrandMark className="size-6.5" />
         <CustomerBrandName />
         <span className="ml-auto">{toggle}</span>
       </div>
       <Link
         to="/c"
-        className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 font-medium shadow-(--customer-shadow-line)"
+        className="mt-4 mb-3 flex h-9 shrink-0 items-center gap-2.25 rounded-sm bg-card px-2.75 font-medium shadow-(--customer-shadow-card) outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
-        <PlusIcon aria-hidden className="size-4" />
+        <PlusIcon aria-hidden className="size-4.5 text-muted-foreground" />
         <T>New project</T>
       </Link>
-      <nav className="mt-2 flex flex-col gap-0.5">{nav}</nav>
+      <nav className="flex flex-col gap-0.5">{nav}</nav>
       {projects.length > 0 ? (
         <>
-          <div className="px-2.5 pt-3.5 pb-1 text-xs text-(--placeholder)">
+          <div className="px-2.5 pt-4.5 pb-1.5 text-xs text-(--placeholder)">
             <T context="sidebar: projects worked on lately">Recent</T>
           </div>
-          <div className="flex min-h-0 flex-col gap-0.5 overflow-y-auto">
+          <div className="flex min-h-0 flex-col overflow-y-auto">
             {projects.slice(0, RECENT_COUNT).map((project) => (
               <RecentProject
                 key={`${project.projectRef.environmentId}:${project.projectRef.projectId}`}
@@ -360,6 +368,11 @@ export function FaceSidebar() {
                     ? (attentionByProject.get(
                         `${project.projectRef.environmentId}\0${project.projectRef.projectId}`,
                       )?.kind ?? null)
+                    : null
+                }
+                task={
+                  overview !== null && project.team !== null
+                    ? projectTask(overview.tasks, project.team.name)
                     : null
                 }
                 current={sameProject(project.projectRef, currentProject)}

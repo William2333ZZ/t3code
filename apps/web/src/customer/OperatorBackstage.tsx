@@ -131,9 +131,9 @@ export function OperatorBackstage(props: {
 }) {
   const projection = useQuietThreadProjection(props.threadRef)?.projection ?? null;
   return (
-    <main
+    <div
       data-chat-canvas
-      className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-card py-2 shadow-(--customer-shadow-card) [--chat-lane-inset-end:0px] [--chat-lane-inset-start:0px] [--chat-timeline-gutter:0px]"
+      className="flex min-h-0 min-w-0 flex-1 flex-col py-2 [--chat-lane-inset-end:0px] [--chat-lane-inset-start:0px] [--chat-timeline-gutter:0px]"
       data-testid="operator-backstage"
     >
       {projection === null ? (
@@ -143,6 +143,6 @@ export function OperatorBackstage(props: {
       ) : (
         <BackstageTimeline {...props} projection={projection} />
       )}
-    </main>
+    </div>
   );
 }

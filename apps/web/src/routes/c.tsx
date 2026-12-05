@@ -48,7 +48,12 @@ function CustomerRouteLayout() {
   if (customerFace.face === "customer" && joined === false) {
     return (
       <CustomerFaceContext value={customerFace}>
-        <JoinTeamScreen />
+        <CustomerShell
+          followBrowserLanguage={customerFace.identity?.manager === false}
+          sidebar={null}
+        >
+          <JoinTeamScreen />
+        </CustomerShell>
       </CustomerFaceContext>
     );
   }

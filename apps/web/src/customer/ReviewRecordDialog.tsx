@@ -82,7 +82,7 @@ export function ReviewRecordDialog(props: {
                           aria-hidden="true"
                           className={cn(
                             "mt-2 size-1.5 shrink-0 rounded-full",
-                            step.ok ? "bg-success" : "bg-destructive",
+                            step.ok ? "bg-success" : "bg-muted-foreground/70",
                           )}
                         />
                         <div className="flex min-w-0 flex-1 flex-col gap-0.5">

@@ -1,13 +1,14 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
+import { cn } from "../lib/utils";
 import { useAllEnvironmentShellsBootstrapped } from "../state/entities";
 import { Companion } from "./Companion";
 import { AttachButton, CustomerAttachmentStrip, transferFiles } from "./CustomerAttachmentStrip";
 import { useCustomerAttachments } from "./useCustomerAttachments";
-import { CustomerAvatar } from "./CustomerAvatar";
-import { CustomerProjectCard } from "./CustomerProjectCard";
+import { CustomerProjectCard, PROJECT_SHELF } from "./CustomerProjectCard";
+import { EMPTY, MORE } from "./looks";
 import { OpsCompanion } from "./OpsCompanion";
 import { opsHomeCrew } from "./opsOverview.logic";
 import { useTeamOverview } from "./teamSource";
@@ -17,6 +18,14 @@ import { useEnvironmentEmployee } from "./useEnvironmentEmployee";
 import { useCustomerWorkEnvironmentId } from "./useFrontDesk";
 
 const HOME_PROJECT_COUNT = 6;
+const CREW_SIZE = 48;
+// The crew stands a little below the box's top edge, which hides their feet.
+const STANDING = "-mb-2.25 flex items-end gap-1";
+/** A home screen in both faces: one centred column, the message box first. */
+export const HOME_PAGE =
+  "flex min-h-0 flex-1 flex-col items-center overflow-y-auto scrollbar-gutter-both px-10 pt-14.5 pb-10";
+/** What comes under a home's message box, as wide as three covers. */
+export const HOME_COLUMN = "flex w-[904px] max-w-full flex-col";
 
 /** The employee of the environment new projects start on, if it names one. */
 export function usePrimaryEmployee() {
@@ -27,7 +36,7 @@ export function usePrimaryEmployee() {
  * The big box both faces start work from: a new project, its first thread and turn, then the
  * project's workspace.
  */
-export function StartBox(props: {
+function StartBox(props: {
   placeholder: string;
   prompt: string;
   onPrompt: (text: string) => void;
@@ -55,7 +64,7 @@ export function StartBox(props: {
 
   return (
     <div
-      className="flex w-full flex-col gap-6.5 rounded-3xl bg-card pt-4.5 pr-4.5 pb-3 pl-5.5 shadow-(--customer-shadow-raised)"
+      className="flex w-full flex-col gap-2 rounded-3xl bg-card pt-4.5 pr-3.5 pb-3 pl-5.5 shadow-(--customer-shadow-raised)"
       onDragOver={(event) => {
         if (event.dataTransfer.types.includes("Files")) event.preventDefault();
       }}
@@ -72,7 +81,7 @@ export function StartBox(props: {
         disabled={starting}
         aria-label={gt("What you want to make")}
         placeholder={props.placeholder}
-        className="field-sizing-content max-h-48 w-full resize-none bg-transparent text-base outline-none placeholder:text-(--placeholder)"
+        className="field-sizing-content max-h-48 min-h-15.5 w-full resize-none bg-transparent pr-2 text-base/[1.55] outline-none placeholder:text-(--placeholder)"
         onChange={(event) => onPrompt(event.target.value)}
         onPaste={(event) => {
           const files = transferFiles(event.clipboardData);
@@ -88,7 +97,7 @@ export function StartBox(props: {
         }}
       />
       <CustomerAttachmentStrip items={attachments.items} onRemove={attachments.remove} />
-      <div className="flex items-center gap-2">
+      <div className="-ml-2 flex items-center gap-2">
         <AttachButton onFiles={(files) => void attachments.add(files)} disabled={starting} />
         <span
           className="min-w-0 flex-1 text-(length:--customer-note) text-error-foreground"
@@ -105,7 +114,7 @@ export function StartBox(props: {
           type="button"
           aria-label={gt("Start", { $context: "button: start building what was described" })}
           disabled={!canStart}
-          className="flex size-8.5 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground disabled:cursor-default disabled:opacity-40"
+          className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground disabled:cursor-default disabled:bg-(--customer-fill-2) disabled:text-(--placeholder)"
           onClick={submit}
         >
           <svg
@@ -126,47 +135,76 @@ export function StartBox(props: {
 }
 
 /**
- * The team at the top of a home screen: the team's companions when the service is connected, else
- * this environment's employee's companion, else three robots.
+ * Who a home screen's message box talks to: the team's companions when the service is connected,
+ * else this environment's employee's. Nobody is drawn for a team with no companions.
  */
-export function HomeCrew(props: { size: number }) {
+function HomeCrew() {
   const gt = useGT();
   const employee = usePrimaryEmployee();
   const ops = useTeamOverview();
   const overview = ops.status === "ready" || ops.status === "lost" ? ops.overview : null;
   const crew = overview === null ? [] : opsHomeCrew(overview.employees);
   if (crew.length > 0) {
-    const side = Math.round(props.size * 0.72);
     return (
-      <div className="flex items-end gap-2">
-        {crew.map((member) => {
-          const centre = crew.length === 1 || member.role === "desk";
-          return (
-            <OpsCompanion
-              key={member.id}
-              base={ops.status === "none" ? "" : ops.base}
-              employee={member}
-              size={centre ? props.size : side}
-              {...(centre ? { animation: "waving" as const } : {})}
-            />
-          );
-        })}
+      <div className={STANDING}>
+        {crew.map((member) => (
+          <OpsCompanion
+            key={member.id}
+            base={ops.status === "none" ? "" : ops.base}
+            employee={member}
+            size={CREW_SIZE}
+            {...(crew.length === 1 || member.role === "desk"
+              ? { animation: "waving" as const }
+              : {})}
+          />
+        ))}
       </div>
     );
   }
-  if (employee?.companion !== undefined) {
-    return (
+  if (employee?.companion === undefined) return null;
+  return (
+    <div className={STANDING}>
       <Companion
         employee={employee}
         animation="waving"
-        size={props.size}
+        size={CREW_SIZE}
         seed={employee.id}
         label={gt("{name} waves hello", { name: employee.name })}
       />
-    );
-  }
+    </div>
+  );
+}
+
+/** What a home screen opens with: what it asks or says, and a line under it. */
+export function HomeHeading(props: { children: ReactNode; note: ReactNode; testId?: string }) {
   return (
-    <CustomerAvatar seed={employee?.id ?? "assistant"} size={props.size} label={employee?.name} />
+    <>
+      <h1
+        className="max-w-[904px] text-center text-4xl/11 font-semibold text-balance"
+        data-testid={props.testId}
+      >
+        {props.children}
+      </h1>
+      <p className="mt-2.5 mb-5.5 min-h-5.5 max-w-[904px] text-center text-(length:--customer-body) text-balance text-muted-foreground">
+        {props.note}
+      </p>
+    </>
+  );
+}
+
+/** What both faces start work from: the message box, with the team standing on its top edge. */
+export function HomeStart(props: {
+  placeholder: string;
+  prompt: string;
+  onPrompt: (text: string) => void;
+}) {
+  return (
+    <div className="flex w-[680px] max-w-full flex-col items-center">
+      <HomeCrew />
+      <div className="relative z-1 w-full">
+        <StartBox {...props} />
+      </div>
+    </div>
   );
 }
 
@@ -185,53 +223,48 @@ export function CustomerHome() {
   ];
 
   return (
-    <main className="flex min-h-0 flex-1 flex-col items-center gap-6.5 overflow-y-auto scrollbar-gutter-both px-10 pt-16 pb-8">
-      <HomeCrew size={64} />
-      <div className="flex flex-col gap-1.5 text-center">
-        <h1 className="text-4xl/11 font-bold tracking-tight">
-          <T>What do you want to make?</T>
-        </h1>
-        <p className="text-base text-muted-foreground">
+    <main className={HOME_PAGE}>
+      <HomeHeading
+        note={
           <T>
             One sentence is enough. The team builds it, checks it, and shows you the result here.
           </T>
-        </p>
-      </div>
-      <div className="w-[760px] max-w-full">
-        <StartBox
-          prompt={prompt}
-          onPrompt={setPrompt}
-          placeholder={gt(
-            "For example: a shift schedule page for our shop, where the manager sets shifts and staff can see them",
-          )}
-        />
-      </div>
-      <div className="flex flex-wrap justify-center gap-2">
+        }
+      >
+        <T>What do you want to make?</T>
+      </HomeHeading>
+      <HomeStart
+        prompt={prompt}
+        onPrompt={setPrompt}
+        placeholder={gt(
+          "For example: a shift schedule page for our shop, where the manager sets shifts and staff can see them",
+        )}
+      />
+      <div className="mt-4 flex flex-wrap justify-center gap-2">
         {examples.map((example) => (
           <button
             key={example}
             type="button"
-            className="cursor-pointer rounded-2xl border border-border bg-card px-3.5 py-1 hover:bg-muted"
+            className="h-8 cursor-pointer rounded-full px-3.5 text-sm text-muted-foreground shadow-(--customer-shadow-line) outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
             onClick={() => setPrompt(example)}
           >
             {example}
           </button>
         ))}
       </div>
-      <section className="mt-2.5 flex w-[960px] max-w-full flex-col gap-3">
-        <div className="flex items-center">
-          <h2 className="text-base font-semibold">
+      <section className={cn(HOME_COLUMN, "mt-11.5")}>
+        <div className="mb-3.5 flex items-baseline">
+          <h2 className="flex-1 text-base font-semibold">
             <T>My projects</T>
           </h2>
-          <span className="flex-1" />
           {projects.length > HOME_PROJECT_COUNT ? (
-            <Link to="/c/projects" className="text-(length:--customer-note) text-muted-foreground">
+            <Link to="/c/projects" className={MORE}>
               {gt("All {count} ›", { count: projects.length })}
             </Link>
           ) : null}
         </div>
         {projects.length > 0 ? (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3.5">
+          <div className={PROJECT_SHELF}>
             {projects.slice(0, HOME_PROJECT_COUNT).map((project) => (
               <CustomerProjectCard
                 key={`${project.projectRef.environmentId}:${project.projectRef.projectId}`}
@@ -240,10 +273,7 @@ export function CustomerHome() {
             ))}
           </div>
         ) : (
-          <div
-            className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-muted-foreground"
-            data-testid="customer-projects-empty"
-          >
+          <div className={EMPTY} data-testid="customer-projects-empty">
             {ready ? (
               <T>Nothing here yet. The first thing you ask for becomes your first project.</T>
             ) : (

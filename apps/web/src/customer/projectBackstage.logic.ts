@@ -2,14 +2,9 @@ import { standingOf } from "@t3tools/client-runtime/supersteward/taskProgress";
 import { msg } from "gt-react";
 
 import { m, type MessageResolver } from "../i18n/messages";
-import { formatElapsedDurationLabel } from "../timestampFormat";
-import type {
-  OpsEmployee,
-  OpsOverview,
-  OpsProject,
-  OpsRelease,
-  OpsTask,
-} from "./opsOverview.logic";
+import { formatElapsedDurationLabel, formatRelativeTimeLabel } from "../timestampFormat";
+import { customerStatusLine, type CustomerProjectStatus } from "./customerProjects.logic";
+import type { OpsEmployee, OpsProject, OpsRelease, OpsTask } from "./opsOverview.logic";
 
 export type StepState = "done" | "active" | "pending" | "failed";
 
@@ -270,6 +265,48 @@ export function projectTask(tasks: ReadonlyArray<OpsTask>, project: string): Ops
   );
 }
 
+/** What a project's card draws beside its line: orange waits for the reader, a bar is the team at work. */
+export type CardMark = "turn" | "bar" | "busy" | "live" | "none";
+
+/**
+ * Where a project stands, in the one line its card has: what waits for the reader first, then what
+ * the team is doing, then how long ago it changed.
+ */
+export function cardLine(
+  card: {
+    readonly status: CustomerProjectStatus;
+    readonly updatedAt: string;
+    /** The request the card speaks for, when the team holds the project. */
+    readonly task: OpsTask | null;
+    /** When the site being served went up; null while there is none. */
+    readonly live: { readonly publishedAt: string | null } | null;
+  },
+  nowMs: number,
+  resolve: MessageResolver = m,
+): { readonly mark: CardMark; readonly line: string } {
+  const { task } = card;
+  const standing = task === null ? null : standingOf(task);
+  const said = () => customerStatusLine(card, nowMs, resolve);
+  if (card.status === "needs-answer" || card.status === "blocked") {
+    return { mark: "turn", line: said() };
+  }
+  if (task !== null && standing === "asking") {
+    return { mark: "turn", line: taskNow(task, resolve).line };
+  }
+  if (card.status === "failed") return { mark: "turn", line: said() };
+  if (task !== null && standing === "active") {
+    return { mark: "bar", line: taskNow(task, resolve).line };
+  }
+  if (card.status === "working") return { mark: "busy", line: said() };
+  if (task !== null && standing === "waiting") {
+    return { mark: "bar", line: taskNow(task, resolve).line };
+  }
+  if (card.live === null) return { mark: "none", line: said() };
+  // A live site changed when its version went up, whatever was said in the conversation since.
+  const when = formatRelativeTimeLabel(card.live.publishedAt ?? card.updatedAt, nowMs, resolve);
+  return { mark: "live", line: resolve(msg("Updated {when}", { when })) };
+}
+
 /**
  * A request that went live, or stopped and now waits for the customer, since the last look. One
  * that is already being done again is not worth telling about.
@@ -291,32 +328,24 @@ export function newlySettled(
   return settled;
 }
 
-/** Someone on the team holding a piece of this conversation's work right now. */
-export interface TeamHand {
-  readonly name: string;
-  readonly line: string;
-  readonly employee: OpsEmployee | undefined;
-}
-
 /**
- * Who on the team is holding this conversation's work now, once each: the front desk handed it on,
+ * Who on the team is at work on these requests now, once each: the front desk handed the work on,
  * so they, not the desk, are the ones working for the customer.
  */
 export function teamHands(
-  overview: Pick<OpsOverview, "tasks" | "projects" | "employees">,
-  threadId: string,
+  tasks: ReadonlyArray<OpsTask>,
+  employees: ReadonlyArray<OpsEmployee>,
   resolve: MessageResolver = m,
-): ReadonlyArray<TeamHand> {
-  const hands = new Map<string, TeamHand>();
-  for (const task of conversationTasks(overview.tasks, overview.projects, threadId)) {
+): ReadonlyArray<{ readonly name: string; readonly employee: OpsEmployee | undefined }> {
+  const hands = new Map<string, OpsEmployee | undefined>();
+  for (const task of tasks) {
     const now = taskNow(task, resolve);
     if (now.who === null || now.tone !== "working" || hands.has(now.who)) continue;
     const who = now.who;
-    hands.set(who, {
-      name: who,
-      line: now.line,
-      employee: overview.employees.find((employee) => employee.name === who),
-    });
+    hands.set(
+      who,
+      employees.find((employee) => employee.name === who),
+    );
   }
-  return [...hands.values()];
+  return [...hands].map(([name, employee]) => ({ name, employee }));
 }

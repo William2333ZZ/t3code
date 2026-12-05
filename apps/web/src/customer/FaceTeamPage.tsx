@@ -2,6 +2,7 @@ import { useLocation } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 
+import { cn } from "../lib/utils";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { useEnvironmentIdentities } from "../state/session";
 import { Companion } from "./Companion";
@@ -14,6 +15,7 @@ import {
 import { ConnectTeamCard } from "./ConnectTeamCard";
 import { usePrimaryEmployee } from "./CustomerHome";
 import { useCustomerFace } from "./customerFace";
+import { button, CARD, LIST, PAGE, PAGE_TITLE } from "./looks";
 import { OpsConnectCard } from "./OpsPanels";
 import { cardOwner } from "./projectsByPerson.logic";
 import { TeamPeople } from "./TeamPeople";
@@ -67,9 +69,9 @@ export function FaceTeamPage() {
   }, [wantsPeople]);
   if ((ops.status === "ready" || ops.status === "lost") && ops.overview !== null) {
     return (
-      <main className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-12 pt-10 pb-8">
+      <main className={PAGE}>
         <div className="flex items-center gap-3">
-          <h1 className="flex-1 text-2xl font-bold">{operator ? <T>Team</T> : <T>My team</T>}</h1>
+          <h1 className={cn(PAGE_TITLE, "flex-1")}>{operator ? <T>Team</T> : <T>My team</T>}</h1>
           {operator ? (
             <button
               type="button"
@@ -77,7 +79,7 @@ export function FaceTeamPage() {
                 setAdding(true);
                 peopleRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
               }}
-              className="rounded-lg bg-primary px-3.5 py-1.5 font-medium text-primary-foreground"
+              className={button("ink")}
             >
               <T>Add a person</T>
             </button>
@@ -120,9 +122,9 @@ function LocalTeamPage() {
   const name = employee?.name ?? gt("Assistant", { $context: "an AI assistant with no name" });
 
   return (
-    <main className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-12 pt-10 pb-8">
-      <h1 className="text-2xl font-bold">{operator ? <T>Team</T> : <T>My team</T>}</h1>
-      <section className="flex flex-col gap-4 rounded-2xl bg-card p-5 shadow-(--customer-shadow-line)">
+    <main className={PAGE}>
+      <h1 className={PAGE_TITLE}>{operator ? <T>Team</T> : <T>My team</T>}</h1>
+      <section className={cn(CARD, "flex flex-col gap-4 p-5")}>
         <div className="flex items-center gap-4">
           <Companion
             employee={employee}
@@ -140,14 +142,16 @@ function LocalTeamPage() {
             </div>
             {employee?.title ? <div className="text-muted-foreground">{employee.title}</div> : null}
             {employee?.about ? <div>{employee.about}</div> : null}
-            <div className="text-(length:--customer-note) text-info">{labels[state]}</div>
+            <div className="text-(length:--customer-note) text-muted-foreground">
+              {labels[state]}
+            </div>
           </div>
         </div>
         {employee?.companion !== undefined ? (
           <div className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-3">
             {SHOWN_STATES.map((shown) => (
               <div key={shown} className="flex flex-col items-center gap-1.5">
-                <div className="flex h-24 w-full items-end justify-center rounded-xl bg-(--customer-canvas)">
+                <div className="flex h-24 w-full items-end justify-center rounded-lg bg-muted">
                   <Companion
                     employee={employee}
                     animation={companionAnimation(shown)}
@@ -176,7 +180,7 @@ function LocalTeamPage() {
           </div>
         ) : null}
       </section>
-      <div className="flex flex-col gap-4">
+      <div className="flex max-w-[760px] flex-col gap-4">
         {operator ? <OpsConnectCard lost={console.status === "lost"} /> : null}
         <ConnectTeamCard />
       </div>
@@ -185,15 +189,12 @@ function LocalTeamPage() {
           <h2 className="text-base font-semibold">
             <T>People</T>
           </h2>
-          <div className="flex flex-col rounded-2xl bg-card px-4 py-1 shadow-(--customer-shadow-line)">
+          <div className={LIST}>
             {[...projectsByOwner]
               .toSorted(([left], [right]) => left.localeCompare(right))
               .map(([person, count]) => (
-                <div
-                  key={person}
-                  className="flex items-center gap-2.5 border-b border-muted py-2.5 last:border-b-0"
-                >
-                  <span className="flex size-7 items-center justify-center rounded-full bg-border text-xs font-semibold">
+                <div key={person} className="flex items-center gap-2.5 py-2.5">
+                  <span className="flex size-7 items-center justify-center rounded-full bg-(--customer-fill-2) text-xs font-semibold text-muted-foreground">
                     {[...person][0]?.toUpperCase()}
                   </span>
                   <span className="flex-1 font-medium">{person}</span>

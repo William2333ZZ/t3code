@@ -1,16 +1,18 @@
-import type { ScopedThreadRef } from "@t3tools/contracts";
-import { T } from "gt-react";
+import type { EnvironmentEmployee, ScopedThreadRef } from "@t3tools/contracts";
+import { T, useGT } from "gt-react";
 import { useEffect, useImperativeHandle, useRef, type ReactNode, type Ref } from "react";
 
 import ChatMarkdown from "../components/ChatMarkdown";
 import { observeResize } from "../lib/observeResize";
 import { useAssistantMessageText } from "../state/entities";
 import { readDeskChoices } from "@t3tools/client-runtime/supersteward/deskChoices";
+import { Companion } from "./Companion";
 import { ClosedChoices } from "./CustomerChoiceCard";
 import { blockNonWebLinks } from "./customerLinks";
 import { CustomerWorkingLine } from "./CustomerProgressCard";
 import { MessageAttachments } from "./MessageAttachments";
 import type { CustomerRow } from "./customerTimeline.logic";
+import { useEnvironmentEmployee } from "./useEnvironmentEmployee";
 
 const STICK_TO_END_PX = 48;
 
@@ -20,9 +22,34 @@ function scrollToEnd(scroller: HTMLElement): number {
   return scroller.scrollTop;
 }
 
+/** Who is speaking, above the first of their words: their face, their name and their job. */
+function Speaker(props: { employee: EnvironmentEmployee | undefined; note: string | null }) {
+  const gt = useGT();
+  const { employee } = props;
+  const aside = [employee?.title, props.note].filter(Boolean).join(" · ");
+  return (
+    <div className="flex items-center gap-2 text-(length:--customer-note) text-muted-foreground">
+      <Companion
+        employee={employee}
+        animation="idle"
+        size={24}
+        seed={employee?.id ?? "assistant"}
+        tile="fill"
+        still
+      />
+      <span className="shrink-0 text-(length:--customer-note) font-semibold text-foreground">
+        {employee?.name ?? gt("Assistant", { $context: "an AI assistant with no name" })}
+      </span>
+      {aside === "" ? null : <span className="min-w-0 truncate">{aside}</span>}
+    </div>
+  );
+}
+
 function AssistantRow(props: {
   threadRef: ScopedThreadRef;
   row: Extract<CustomerRow, { kind: "assistant" }>;
+  /** Who speaks, for the first of a run of replies; null for the ones that follow it. */
+  speaker: { employee: EnvironmentEmployee | undefined; note: string | null } | null;
   /** True while this reply's questions are the card under the conversation. */
   choicesOpen: boolean;
   onDocument: (path: string) => void;
@@ -40,6 +67,9 @@ function AssistantRow(props: {
       className="flex flex-col gap-2"
       onClickCapture={(event) => blockNonWebLinks(event, props.onDocument)}
     >
+      {props.speaker === null ? null : (
+        <Speaker employee={props.speaker.employee} note={props.speaker.note} />
+      )}
       {text === "" ? null : (
         <ChatMarkdown
           appearance="light"
@@ -75,6 +105,7 @@ export function CustomerConversation({
   onDocument: (path: string) => void;
   children: ReactNode;
 }) {
+  const employee = useEnvironmentEmployee(props.threadRef.environmentId);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const stickToEnd = useRef(true);
@@ -109,7 +140,7 @@ export function CustomerConversation({
   return (
     <div
       ref={scrollRef}
-      className="min-h-0 flex-1 overflow-y-auto px-2 py-3"
+      className="customer-conversation min-h-0 flex-1 overflow-y-auto px-1.5 pt-5 pb-4"
       onScroll={(event) => {
         const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
         // Only moving back up lets go of the end. Being short of it proves nothing: this event can
@@ -119,14 +150,15 @@ export function CustomerConversation({
         lastTop.current = scrollTop;
       }}
     >
-      <div ref={contentRef} className="flex flex-col gap-3.5">
-        {props.rows.map((row) => {
+      <div ref={contentRef} className="flex flex-col gap-4.5">
+        {props.rows.map((row, index) => {
+          const before = props.rows[index - 1];
           switch (row.kind) {
             case "user":
               return (
                 <div
                   key={row.id}
-                  className="flex max-w-[320px] flex-col gap-1 self-end rounded-xl rounded-br-sm bg-primary px-3.5 py-2.5 whitespace-pre-wrap text-primary-foreground"
+                  className="flex max-w-[82%] flex-col gap-1 self-end rounded-xl rounded-br-md bg-muted px-3.5 py-2.25 text-(length:--customer-body)/6 whitespace-pre-wrap"
                 >
                   {row.attachments.length > 0 ? (
                     <MessageAttachments
@@ -135,7 +167,7 @@ export function CustomerConversation({
                     />
                   ) : null}
                   {row.queued ? (
-                    <span className="self-start rounded-md bg-white/15 px-2 text-xs">
+                    <span className="self-start rounded-md bg-foreground/8 px-2 text-xs text-muted-foreground">
                       <T>Waiting in line</T>
                     </span>
                   ) : null}
@@ -148,6 +180,12 @@ export function CustomerConversation({
                   key={row.id}
                   threadRef={props.threadRef}
                   row={row}
+                  // One name over a run of replies, with how long the work before them took.
+                  speaker={
+                    before?.kind === "assistant"
+                      ? null
+                      : { employee, note: before?.kind === "summary" ? before.label : null }
+                  }
                   choicesOpen={row.id === props.openChoicesId}
                   onDocument={props.onDocument}
                 />
@@ -156,15 +194,16 @@ export function CustomerConversation({
               return (
                 <div
                   key={row.id}
-                  className="flex items-center gap-2 self-center rounded-full bg-success/12 px-3.5 py-1 text-(length:--customer-note) text-success-foreground"
+                  className="flex items-start gap-2 text-(length:--customer-note) text-muted-foreground"
                   data-testid="team-notice"
                 >
-                  <span className="size-1.5 shrink-0 rounded-full bg-success" />
+                  <span className="mt-2 size-1.75 shrink-0 rounded-full bg-success" />
                   <span className="min-w-0 wrap-anywhere">{row.text}</span>
                 </div>
               );
             case "summary":
-              return (
+              // Followed by a reply, it is said beside who replies.
+              return props.rows[index + 1]?.kind === "assistant" ? null : (
                 <div key={row.id} className="text-(length:--customer-note) text-muted-foreground">
                   {row.label}
                 </div>

@@ -61,7 +61,7 @@ function Copyable(props: { text: string; secret?: boolean }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex items-start gap-2">
-      <pre className="max-h-32 min-w-0 flex-1 overflow-auto rounded-lg bg-muted/60 p-2.5 font-mono text-xs break-all whitespace-pre-wrap select-all">
+      <pre className="max-h-32 min-w-0 flex-1 overflow-auto rounded-lg bg-card p-2.5 font-mono text-xs break-all whitespace-pre-wrap shadow-(--customer-shadow-line) select-all">
         {props.secret ? `${props.text.slice(0, 28)}…` : props.text}
       </pre>
       <Button
@@ -223,7 +223,7 @@ export function AddEmployee(props: {
                   {props.adding.map((entry) => (
                     <li
                       key={entry.employee}
-                      className="flex flex-col gap-2 rounded-xl border border-border bg-muted/40 p-3"
+                      className="flex flex-col gap-2 rounded-lg bg-muted p-3"
                     >
                       <div className="flex items-center gap-2 text-sm">
                         <span className="font-semibold">{entry.name}</span>
@@ -308,16 +308,16 @@ export function AddEmployee(props: {
                           setForm({ ...form, agent: "", role: "", model: "" });
                         }}
                         className={cn(
-                          "flex items-start gap-3 rounded-xl border p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:flex-col sm:gap-2",
+                          "flex cursor-pointer items-start gap-3 rounded-lg p-3 text-left ring-inset outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-col sm:gap-2",
                           way === each
-                            ? "border-primary bg-primary/5 ring-1 ring-primary"
-                            : "border-border hover:bg-muted/50",
+                            ? "bg-muted ring-2 ring-foreground"
+                            : "ring-1 ring-border hover:bg-muted",
                         )}
                       >
                         <Icon
                           className={cn(
                             "size-5 shrink-0",
-                            way === each ? "text-primary" : "text-muted-foreground",
+                            way === each ? "text-foreground" : "text-muted-foreground",
                           )}
                         />
                         <span className="flex min-w-0 flex-col gap-1">
@@ -395,7 +395,7 @@ export function AddEmployee(props: {
                   </div>
                 </div>
                 {way === "server" && offered?.prepare !== undefined ? (
-                  <div className="flex flex-col gap-2 rounded-xl bg-muted/40 p-3 text-xs leading-relaxed">
+                  <div className="flex flex-col gap-2 rounded-lg bg-muted p-3 text-xs leading-relaxed">
                     <T>
                       First run this once on the server as root (Linux on x86_64, with curl, git,
                       tar and python3). It makes the account the service signs in to and lets that
@@ -406,7 +406,7 @@ export function AddEmployee(props: {
                   </div>
                 ) : null}
                 {way === "computer" ? (
-                  <div className="rounded-xl bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
+                  <div className="rounded-lg bg-muted p-3 text-xs leading-relaxed text-muted-foreground">
                     <T>
                       You get a code for that computer's owner to paste into their SuperSteward app.
                       While hosting is on, the team can run commands on that computer as its owner.

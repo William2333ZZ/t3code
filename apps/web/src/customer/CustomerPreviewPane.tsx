@@ -1,10 +1,12 @@
 import { AuthPreviewOperateScope, type ScopedThreadRef } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
-import { useEffect, useEffectEvent, useRef } from "react";
+import { ArrowUpRightIcon, CheckIcon, CopyIcon, RotateCwIcon } from "lucide-react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 
 import { usePreviewAvailable } from "../browser/previewRuntime";
 import { openDiscoveredPort } from "../components/preview/openDiscoveredPort";
 import { PreviewView } from "../components/preview/PreviewView";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../components/ui/tooltip";
 import { usePreviewSession } from "../components/preview/usePreviewSession";
 import { useThreadDiscoveredPorts } from "../portDiscoveryState";
 import { useThreadPreviewState } from "../previewStateStore";
@@ -12,6 +14,7 @@ import { useEnvironment } from "../state/environments";
 import { previewEnvironment } from "../state/preview";
 import { useEnvironmentScope } from "../state/session";
 import { useAtomCommand } from "../state/use-atom-command";
+import { cn } from "../lib/utils";
 import { Companion } from "./Companion";
 import { useEnvironmentEmployee } from "./useEnvironmentEmployee";
 
@@ -23,69 +26,96 @@ function hostOf(url: string): string {
   }
 }
 
-/** The published site: its badge, its address as a link, and who can open it. */
-function LiveBar({ address, alsoTrial }: { address: string; alsoTrial: boolean }) {
+/** The top of the result's frame: the project's tabs, then what the view under them has to say. */
+export function FrameBar(props: { tabs: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="flex h-11.5 shrink-0 items-center gap-2 border-b border-border pr-2 pl-2.25">
+      {props.tabs}
+      {props.children}
+    </div>
+  );
+}
+
+const NOTE = "text-(length:--customer-note)";
+const CHIP = "flex h-7 min-w-0 items-center gap-2 rounded-lg bg-muted pr-1 pl-2.75";
+const ICON_BUTTON =
+  "flex size-7.5 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
+
+/** The published site's place in the bar: that it is live, its address, and a way to copy it. */
+function LiveAddress({ address }: { address: string }) {
+  const gt = useGT();
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="flex min-w-0 flex-1 justify-center">
+      <div className={cn(CHIP, NOTE)}>
+        <Tooltip>
+          <TooltipTrigger render={<span className="flex min-w-0 items-center gap-2" />}>
+            <span aria-hidden="true" className="size-1.75 shrink-0 rounded-full bg-success" />
+            <span className="shrink-0 font-medium">
+              <T context="badge: the customer's page is published on the internet">Live</T>
+            </span>
+            <span aria-hidden="true" className="h-3 w-px shrink-0 bg-foreground/15" />
+            <span className="min-w-0 truncate text-muted-foreground">
+              {address.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+            </span>
+          </TooltipTrigger>
+          <TooltipPopup side="bottom">
+            <T>Anyone with the link can open it</T>
+          </TooltipPopup>
+        </Tooltip>
+        <button
+          type="button"
+          aria-label={copied ? gt("Copied") : gt("Copy address")}
+          className="flex size-5.5 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-(--customer-fill-2) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+          onClick={() =>
+            void navigator.clipboard.writeText(address).then(() => {
+              setCopied(true);
+              window.setTimeout(() => setCopied(false), 1600);
+            })
+          }
+        >
+          {copied ? (
+            <CheckIcon aria-hidden="true" className="size-3.5" />
+          ) : (
+            <CopyIcon aria-hidden="true" className="size-3.5" />
+          )}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** A trial the team runs on its own workstation: where it is served, and that nobody else sees it. */
+function TrialAddress({ address }: { address: string }) {
   return (
     <>
-      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-success/15 px-2.5 py-0.5 text-(length:--customer-note) font-medium text-success-foreground">
-        <span className="size-1.5 rounded-full bg-success" />
-        <T context="badge: the customer's page is published on the internet">Live</T>
-      </span>
-      <a
-        href={address}
-        target="_blank"
-        rel="noreferrer"
-        className="min-w-0 flex-1 truncate rounded-sm bg-background px-3 py-1 text-(length:--customer-note) text-foreground hover:underline"
-      >
-        {address}
-      </a>
-      <span className="shrink-0 text-(length:--customer-note) text-muted-foreground">
-        {alsoTrial ? <T>Below is the trial version</T> : <T>Anyone with the link can open it</T>}
+      <div className="flex min-w-0 flex-1 justify-center">
+        <div className={cn(CHIP, NOTE, "pr-2.75")}>
+          <span
+            aria-hidden="true"
+            className="size-1.75 shrink-0 rounded-full bg-muted-foreground/50"
+          />
+          <span className="shrink-0 font-medium">
+            <T context="badge: an early version of the customer's page, not published yet">
+              Trial version
+            </T>
+          </span>
+          <span aria-hidden="true" className="h-3 w-px shrink-0 bg-foreground/15" />
+          <span className="min-w-0 truncate text-muted-foreground">{address}</span>
+        </div>
+      </div>
+      <span className={cn(NOTE, "shrink-0 pr-1.5 text-muted-foreground")}>
+        <T>Only you can see this</T>
       </span>
     </>
   );
 }
 
-function StatusBar({ address, live }: { address: string | null; live: string | null }) {
-  if (live !== null && address === null) {
-    return (
-      <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-muted px-4">
-        <LiveBar address={live} alsoTrial={false} />
-      </div>
-    );
-  }
+function NothingYet() {
   return (
-    <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-muted px-4">
-      {live !== null ? (
-        <a
-          href={live}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-success/15 px-2.5 py-0.5 text-(length:--customer-note) font-medium text-success-foreground hover:underline"
-        >
-          <span className="size-1.5 rounded-full bg-success" />
-          <T context="link: open the published version of the customer's page">
-            Open the live site
-          </T>
-        </a>
-      ) : null}
-      {address !== null ? (
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-warning/15 px-2.5 py-0.5 text-(length:--customer-note) font-medium text-warning-foreground">
-          <span className="size-1.5 rounded-full bg-warning" />
-          <T context="badge: an early version of the customer's page, not published yet">
-            Trial version
-          </T>
-        </span>
-      ) : null}
-      <span className="min-w-0 flex-1 truncate rounded-sm bg-background px-3 py-1 text-(length:--customer-note) text-muted-foreground">
-        {address ?? <T>Your page will show up here once the team has something to show</T>}
-      </span>
-      {address !== null ? (
-        <span className="shrink-0 text-(length:--customer-note) text-muted-foreground">
-          <T>Only you can see this</T>
-        </span>
-      ) : null}
-    </div>
+    <span className={cn(NOTE, "min-w-0 flex-1 truncate px-2 text-center text-muted-foreground")}>
+      <T>Your page will show up here once the team has something to show</T>
+    </span>
   );
 }
 
@@ -119,7 +149,7 @@ function PublishedSite({ address }: { address: string }) {
   );
 }
 
-function LivePreview({ threadRef, live }: { threadRef: ScopedThreadRef; live: string | null }) {
+function LivePreview({ threadRef, tabs }: { threadRef: ScopedThreadRef; tabs: ReactNode }) {
   usePreviewSession(threadRef);
   const { sessions, activeTabId, listLoaded } = useThreadPreviewState(threadRef);
   const servers = useThreadDiscoveredPorts(threadRef);
@@ -149,11 +179,15 @@ function LivePreview({ threadRef, live }: { threadRef: ScopedThreadRef; live: st
 
   return (
     <>
-      <StatusBar address={activeTabId !== null ? address : null} live={live} />
+      <FrameBar tabs={tabs}>
+        {activeTabId !== null && address !== null ? (
+          <TrialAddress address={address} />
+        ) : (
+          <NothingYet />
+        )}
+      </FrameBar>
       {activeTabId !== null ? (
         <PreviewView threadRef={threadRef} visible hideChrome />
-      ) : live !== null ? (
-        <PublishedSite address={live} />
       ) : (
         <Placeholder threadRef={threadRef}>
           <T>Nothing to look at yet. When the team gets the page running, it appears here.</T>
@@ -164,21 +198,26 @@ function LivePreview({ threadRef, live }: { threadRef: ScopedThreadRef; live: st
 }
 
 /**
- * The right side: the page the team is building, with one line on where it is served. Once the
- * team has published the project, its public address shows, and the published site itself when
- * nothing newer is open.
+ * The result: the page the team is building, under a bar that leads with the project's tabs and
+ * says where the page is served. Once the team has published the project, that is the page shown,
+ * with its public address and a way to open it.
  */
 export function CustomerPreviewPane({
   threadRef,
   live,
   publishedAt = null,
+  tabs,
 }: {
   threadRef: ScopedThreadRef;
   /** The project's published address, while it is serving. */
   live: string | null;
   /** When the version it serves went up. */
   publishedAt?: string | null;
+  /** The project's tabs, which lead the bar over the page. */
+  tabs: ReactNode;
 }) {
+  const gt = useGT();
+  const [reloads, setReloads] = useState(0);
   const available = usePreviewAvailable(threadRef.environmentId);
   const canOperate = useEnvironmentScope(threadRef.environmentId, AuthPreviewOperateScope);
   const desk =
@@ -188,8 +227,27 @@ export function CustomerPreviewPane({
   if (live !== null) {
     return (
       <>
-        <StatusBar address={null} live={live} />
-        <PublishedSite key={`${live}@${publishedAt ?? ""}`} address={live} />
+        <FrameBar tabs={tabs}>
+          <LiveAddress address={live} />
+          <button
+            type="button"
+            aria-label={gt("Reload")}
+            className={ICON_BUTTON}
+            onClick={() => setReloads(reloads + 1)}
+          >
+            <RotateCwIcon aria-hidden="true" className="size-4" />
+          </button>
+          <a
+            href={live}
+            target="_blank"
+            rel="noreferrer"
+            className="flex h-7 shrink-0 items-center gap-1 rounded-lg bg-primary pr-2 pl-3 text-(length:--customer-note) font-medium text-primary-foreground outline-none hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-primary-foreground focus-visible:ring-offset-1 focus-visible:ring-offset-primary focus-visible:ring-inset"
+          >
+            <T>Open the site</T>
+            <ArrowUpRightIcon aria-hidden="true" className="size-3.5 opacity-70" />
+          </a>
+        </FrameBar>
+        <PublishedSite key={`${live}@${publishedAt ?? ""}@${reloads}`} address={live} />
       </>
     );
   }
@@ -197,17 +255,21 @@ export function CustomerPreviewPane({
   if (desk) {
     return (
       <>
-        <StatusBar address={null} live={null} />
+        <FrameBar tabs={tabs}>
+          <NothingYet />
+        </FrameBar>
         <Placeholder threadRef={threadRef}>
           <T>Once the team has made it and put it online, the site shows here.</T>
         </Placeholder>
       </>
     );
   }
-  if (available && canOperate) return <LivePreview threadRef={threadRef} live={null} />;
+  if (available && canOperate) return <LivePreview threadRef={threadRef} tabs={tabs} />;
   return (
     <>
-      <StatusBar address={null} live={null} />
+      <FrameBar tabs={tabs}>
+        <NothingYet />
+      </FrameBar>
       <Placeholder threadRef={threadRef}>
         <T>The live view isn't available on this connection. The conversation still works.</T>
       </Placeholder>

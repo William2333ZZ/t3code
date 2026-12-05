@@ -7,6 +7,7 @@ import { AddEmployee, useOpsAdding } from "./AddEmployee";
 import { CharacterPicker } from "./CharacterPicker";
 import { RemoveEmployee } from "./RemoveEmployee";
 import { OpsCompanion } from "./OpsCompanion";
+import { button, CARD } from "./looks";
 import {
   opsEmployeeBusy,
   type OpsEmployee,
@@ -158,13 +159,16 @@ function useDoingLine(): (
   };
 }
 
+// Ink is someone at work, whichever work it is; everyone else is a shade of grey.
 const TONE_DOT: Record<Tone, string> = {
-  working: "bg-info",
-  waiting: "bg-warning",
-  checking: "bg-success",
+  working: "bg-foreground",
+  waiting: "bg-muted-foreground/50",
+  checking: "bg-foreground",
   free: "bg-muted-foreground/50",
-  asleep: "bg-muted-foreground/30",
+  asleep: "bg-muted-foreground/25",
 };
+
+const CHIP = "rounded-full bg-card px-2.5 py-1 text-xs font-medium shadow-(--customer-shadow-card)";
 
 function useRoleName(): (role: string) => string {
   const gt = useGT();
@@ -233,7 +237,7 @@ function Townsperson(props: {
     >
       <span
         className={cn(
-          "office-lift flex max-w-52 items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-2 text-xs shadow-md",
+          "office-lift flex max-w-52 items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-2 text-xs shadow-(--customer-shadow-card)",
           props.selected ? "bg-primary text-primary-foreground" : "bg-card text-foreground",
           // Whoever is resting says so only when asked, so the office reads as who is at work.
           quiet && !props.selected
@@ -258,13 +262,15 @@ function Townsperson(props: {
           {...(walking ? { animation: "running" as const } : {})}
         />
         {tone === "asleep" ? (
-          <span className="absolute -top-2 -right-1 text-xs font-bold text-info italic">z z</span>
+          <span className="absolute -top-2 -right-1 text-xs font-semibold text-foreground/55 italic">
+            z z
+          </span>
         ) : null}
       </span>
       <span aria-hidden="true" className="-mt-1.5 h-1.5 w-1/2 rounded-full bg-black/15 blur-xs" />
       <span
         className={cn(
-          "-mt-0.5 rounded-full px-1.5 text-2xs leading-4 font-semibold shadow-sm",
+          "-mt-0.5 rounded-full px-1.5 text-2xs leading-4 font-semibold shadow-(--customer-shadow-line)",
           props.selected ? "bg-primary text-primary-foreground" : "bg-card/95 text-foreground",
         )}
       >
@@ -275,17 +281,13 @@ function Townsperson(props: {
 }
 
 function Card(props: { className?: string; children: ReactNode }) {
-  return (
-    <div className={cn("rounded-2xl bg-card p-4 shadow-(--customer-shadow-line)", props.className)}>
-      {props.children}
-    </div>
-  );
+  return <div className={cn(CARD, "p-4.5", props.className)}>{props.children}</div>;
 }
 
 function TaskRow(props: { task: OpsTask; operator: boolean }) {
   const { task } = props;
   return (
-    <li className="flex flex-col gap-1.5 rounded-xl bg-muted/50 px-3 py-2.5">
+    <li className="flex flex-col gap-1.5 rounded-sm bg-muted px-3 py-2.5">
       <div className="flex flex-wrap items-baseline gap-x-2">
         <span className="font-medium">{task.title}</span>
         {props.operator && task.customer ? (
@@ -311,7 +313,7 @@ function PersonChip(props: { onClick: () => void; children: ReactNode }) {
     <button
       type="button"
       onClick={props.onClick}
-      className="flex items-center gap-1.5 rounded-full bg-muted/50 py-1 pr-3 pl-2 hover:bg-muted"
+      className="flex cursor-pointer items-center gap-1.5 rounded-full bg-muted py-1 pr-3 pl-2 outline-none hover:bg-(--customer-fill-2) focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
     >
       {props.children}
     </button>
@@ -376,7 +378,7 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
     <section className="grid items-start gap-3.5 2xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div
         ref={frameRef}
-        className="team-office relative isolate mx-auto w-full overflow-hidden rounded-3xl bg-(--customer-canvas) shadow-(--customer-shadow-line)"
+        className="team-office relative isolate mx-auto w-full overflow-hidden rounded-2xl bg-(--customer-canvas) shadow-(--customer-shadow-card)"
         style={{
           aspectRatio: `${OFFICE_WIDTH} / ${OFFICE_HEIGHT}`,
           maxWidth: `calc((100dvh - 11rem) * ${OFFICE_WIDTH} / ${OFFICE_HEIGHT})`,
@@ -420,7 +422,7 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
           <span
             key={where}
             className={cn(
-              "pointer-events-none absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap shadow-sm",
+              "pointer-events-none absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap shadow-(--customer-shadow-line)",
               place === where ? "bg-primary text-primary-foreground" : "bg-card/90 text-foreground",
             )}
             style={{
@@ -430,18 +432,18 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
           >
             {places[where].name}
             {where === "desk" && queue.length > 0 ? (
-              <span className="rounded-full bg-warning px-1.5 text-2xs leading-4 text-white">
+              <span className="rounded-full bg-current/12 px-1.5 text-2xs leading-4 font-medium">
                 {gt("{count} waiting", { count: queue.length })}
               </span>
             ) : null}
           </span>
         ))}
         <div className="pointer-events-none absolute top-3 left-3 flex gap-1.5">
-          <span className="rounded-full bg-card px-2.5 py-1 text-xs font-medium shadow-sm">
+          <span className={CHIP}>
             {gt("{busy} of {all} at work", { busy, all: employees.length })}
           </span>
           {launches.length > 0 ? (
-            <span className="rounded-full bg-card px-2.5 py-1 text-xs font-medium shadow-sm">
+            <span className={CHIP}>
               {gt("{count, plural, =1 {1 launch lately} other {{count} launches lately}}", {
                 count: launches.length,
               })}
@@ -452,7 +454,10 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
           <button
             type="button"
             onClick={() => setAddingOpen(true)}
-            className="absolute top-3 right-3 rounded-full bg-card px-3 py-1 text-xs font-semibold shadow-sm hover:bg-muted"
+            className={cn(
+              CHIP,
+              "absolute top-3 right-3 cursor-pointer px-3 font-semibold outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+            )}
             data-testid="add-employee-open"
           >
             {adding.length > 0
@@ -500,10 +505,12 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
           ) : person !== null ? (
             <>
               <div className="flex items-center gap-3">
-                <OpsCompanion base={props.base} employee={person} size={56} />
+                <OpsCompanion base={props.base} employee={person} size={52} tile="fill" />
                 <div className="min-w-0">
                   <div className="flex items-baseline gap-2">
-                    <span className="text-base font-semibold">{person.name}</span>
+                    <span className="text-(length:--customer-body) font-semibold">
+                      {person.name}
+                    </span>
                     <span className="text-xs text-muted-foreground">{roleName(person.role)}</span>
                   </div>
                   <div className="flex items-center gap-1.5 text-(length:--customer-note)">
@@ -518,7 +525,7 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
                     <button
                       type="button"
                       onClick={() => setPickingFor(person.id)}
-                      className="rounded-lg bg-muted/60 px-2.5 py-1 text-xs font-medium hover:bg-muted"
+                      className={button("lined", "small")}
                       data-testid="change-character"
                     >
                       <T context="button: pick another character for this employee">
@@ -528,7 +535,7 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
                     <button
                       type="button"
                       onClick={() => setRemoving({ id: person.id, name: person.name })}
-                      className="rounded-lg px-2.5 py-1 text-xs font-medium text-destructive-foreground hover:bg-destructive/10"
+                      className={button("bare", "small")}
                       data-testid="remove-employee-open"
                     >
                       <T context="button: take this employee off the team">Remove</T>
@@ -562,7 +569,9 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
           ) : place !== null ? (
             <>
               <div>
-                <div className="text-base font-semibold">{places[place].name}</div>
+                <div className="text-(length:--customer-body) font-semibold">
+                  {places[place].name}
+                </div>
                 <div className="text-(length:--customer-note) text-muted-foreground">
                   {places[place].about}
                 </div>
@@ -587,7 +596,7 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
                   {queue.map((entry, index) => (
                     <li
                       key={entry.id}
-                      className="flex items-baseline gap-2 rounded-xl bg-muted/50 px-3 py-2"
+                      className="flex items-baseline gap-2 rounded-sm bg-muted px-3 py-2"
                     >
                       <span className="text-xs font-semibold text-muted-foreground">
                         {index + 1}
@@ -612,8 +621,9 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
                   {launches.map((task) => (
                     <li
                       key={task.id}
-                      className="rounded-full bg-success/10 px-2.5 py-1 text-(length:--customer-note) font-medium text-success-foreground"
+                      className="flex h-7 items-center gap-1.5 rounded-full px-2.5 text-(length:--customer-note) shadow-(--customer-shadow-line)"
                     >
+                      <span aria-hidden="true" className="size-1.75 rounded-full bg-success" />
                       {task.title}
                     </li>
                   ))}

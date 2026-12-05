@@ -10,6 +10,7 @@ export function OpsCompanion(props: {
   size: number;
   /** Instead of what they are doing, such as a wave hello. */
   animation?: CompanionAnimation;
+  tile?: "fill" | "surface";
 }) {
   const sheetUrl = opsAddress(props.base, props.employee.companion);
   return (
@@ -23,6 +24,7 @@ export function OpsCompanion(props: {
       size={props.size}
       seed={props.employee.id}
       label={props.employee.name}
+      {...(props.tile === undefined ? {} : { tile: props.tile })}
     />
   );
 }

@@ -6,13 +6,12 @@ import {
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT } from "gt-react";
 import { useRef, useState, type ReactNode } from "react";
 
 import { cn } from "../lib/utils";
 import { useAllEnvironmentShellsBootstrapped, useVisibleThreadShells } from "../state/entities";
-import { employeeWorkState } from "./companion.logic";
-import { CustomerComposer } from "./CustomerComposer";
+import { CustomerComposer, type ComposerHandle } from "./CustomerComposer";
 import { CustomerConversation, type ConversationHandle } from "./CustomerConversation";
 import { ProjectDocs } from "./CustomerDocs";
 import { CustomerDocumentView } from "./CustomerDocumentView";
@@ -21,36 +20,47 @@ import { ProjectBackstage } from "./ProjectBackstage";
 import type { CustomerProject } from "./customerProjects.logic";
 import type { TeamProject } from "@t3tools/client-runtime/supersteward/teamProjects";
 import { useCustomerFace } from "./customerFace";
-import { CustomerPreviewPane } from "./CustomerPreviewPane";
+import { CustomerPreviewPane, FrameBar } from "./CustomerPreviewPane";
 import { CustomerProgressCard } from "./CustomerProgressCard";
-import { conversationTasks, teamHands } from "./projectBackstage.logic";
+import { conversationTasks } from "./projectBackstage.logic";
 import { TeamProgress } from "./TeamProgress";
-import { customerStatus } from "./customerProjects.logic";
 import { openDeskChoices } from "@t3tools/client-runtime/supersteward/deskChoices";
 import { CustomerChoiceCard } from "./CustomerChoiceCard";
 import { CustomerQuestionCard } from "./CustomerQuestionCard";
-import { CustomerTeamStrip } from "./CustomerTeamStrip";
 import { OperatorBackstage } from "./OperatorBackstage";
-import { useFaceProjects, useNowMs } from "./useFaceData";
+import { useFaceProjects } from "./useFaceData";
 import { useCustomerThread } from "./useCustomerThread";
 
 function Notice({ children }: { children: ReactNode }) {
-  return <div className="rounded-2xl bg-card px-4 py-3 text-muted-foreground">{children}</div>;
+  return (
+    <div className="rounded-2xl bg-card px-4 py-3 text-muted-foreground shadow-(--customer-shadow-line)">
+      {children}
+    </div>
+  );
 }
+
+// A switch between views of one thing: a quiet track, with the view that is showing raised on it.
+const SEGMENTS = "flex shrink-0 gap-px rounded-md bg-muted p-0.5";
+const segment = (selected: boolean) =>
+  cn(
+    "flex h-6 cursor-pointer items-center rounded-sm px-3 text-(length:--customer-note) whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+    selected
+      ? "bg-card font-semibold shadow-(--customer-shadow-card)"
+      : "text-muted-foreground hover:text-foreground",
+  );
 
 /** Behind the scenes, the whole project or the conversation open in front. */
 function BackstageTabs(props: { detail: boolean; onDetail: (detail: boolean) => void }) {
-  const tab = (selected: boolean) =>
-    cn(
-      "cursor-pointer rounded-lg px-3 py-0.5 text-(length:--customer-note)",
-      selected ? "bg-card font-semibold shadow-(--customer-shadow-line)" : "text-muted-foreground",
-    );
   return (
-    <div className="flex shrink-0 gap-1 self-start rounded-xl bg-border/60 p-0.75 m-3 mb-0">
-      <button type="button" className={tab(!props.detail)} onClick={() => props.onDetail(false)}>
+    <div className={SEGMENTS}>
+      <button
+        type="button"
+        className={segment(!props.detail)}
+        onClick={() => props.onDetail(false)}
+      >
         <T>The whole project</T>
       </button>
-      <button type="button" className={tab(props.detail)} onClick={() => props.onDetail(true)}>
+      <button type="button" className={segment(props.detail)} onClick={() => props.onDetail(true)}>
         <T>This conversation</T>
       </button>
     </div>
@@ -66,11 +76,6 @@ function SideSwitch(props: {
   view: WorkspaceView;
 }) {
   const gt = useGT();
-  const tab = (selected: boolean) =>
-    cn(
-      "rounded-lg px-3.5 py-1",
-      selected ? "bg-card font-semibold shadow-(--customer-shadow-line)" : "text-muted-foreground",
-    );
   const views: ReadonlyArray<{ view: WorkspaceView; label: ReactNode }> = [
     {
       view: "result",
@@ -90,11 +95,7 @@ function SideSwitch(props: {
     },
   ];
   return (
-    <div
-      role="tablist"
-      aria-label={gt("Which side of the project to show")}
-      className="flex rounded-xl bg-border/60 p-0.75"
-    >
+    <div role="tablist" aria-label={gt("Which side of the project to show")} className={SEGMENTS}>
       {views.map((entry) => (
         <Link
           key={entry.view}
@@ -107,7 +108,7 @@ function SideSwitch(props: {
               ? { thread: props.threadId }
               : { view: entry.view, thread: props.threadId }
           }
-          className={tab(props.view === entry.view)}
+          className={segment(props.view === entry.view)}
         >
           {entry.label}
         </Link>
@@ -146,6 +147,7 @@ function ThreadWorkspace(props: {
     path.startsWith("docs/") ? showDoc(path, false) : setDocument(path);
   const thread = useCustomerThread(threadRef);
   const conversation = useRef<ConversationHandle | null>(null);
+  const composer = useRef<ComposerHandle | null>(null);
   // What someone just sent is in view at once, even if they had scrolled back to read.
   const send: typeof thread.send = (text, attachments) => {
     conversation.current?.toEnd();
@@ -157,200 +159,195 @@ function ThreadWorkspace(props: {
   const [conversationDetail, setConversationDetail] = useState(false);
   const [skippedChoices, setSkippedChoices] = useState<string | null>(null);
   const ops = useTeamOverview();
-  const messages = useMessages();
   const overview = ops.status === "ready" || ops.status === "lost" ? ops.overview : null;
-  const nowMs = useNowMs();
   // A turn stays open while it waits on the customer; that is their move, not the team working.
   const teamWorking =
     thread.isWorking && thread.pendingUserInput === null && !thread.hasPendingApproval;
-  const employeeState =
-    thread.pendingUserInput !== null || thread.hasPendingApproval
-      ? "waiting"
-      : teamWorking
-        ? "working"
-        : employeeWorkState(customerStatus(shell), shell.latestRun, nowMs);
   const asked = thread.isWorking
     ? null
     : openDeskChoices(thread.rows, (row) => (row.kind === "assistant" ? row : null));
   const choices = asked !== null && asked.id !== skippedChoices && !operator ? asked : null;
+  const tabs = (
+    <SideSwitch projectRef={props.projectRef} threadId={threadRef.threadId} view={props.view} />
+  );
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex h-14 shrink-0 items-center gap-3 px-5">
-        <h1 className="truncate text-base font-semibold">{props.title}</h1>
-        {operator && shell.owner !== null ? (
-          <span className="inline-flex shrink-0 items-center gap-1.5 text-(length:--customer-note) text-muted-foreground">
-            <span className="flex size-5 items-center justify-center rounded-full bg-border text-xs font-semibold text-foreground">
-              {[...shell.owner][0]?.toUpperCase()}
+    <div className="flex min-h-0 flex-1">
+      <section className="flex w-[448px] shrink-0 flex-col pr-4 pb-3.5 pl-2">
+        <header className="flex h-13.5 shrink-0 items-center gap-3 px-1.5">
+          <h1 className="truncate text-(length:--customer-body) font-semibold">{props.title}</h1>
+          {operator && shell.owner !== null ? (
+            <span className="inline-flex shrink-0 items-center gap-1.5 text-(length:--customer-note) text-muted-foreground">
+              <span className="flex size-5 items-center justify-center rounded-full bg-(--customer-fill-2) text-xs font-semibold text-foreground">
+                {[...shell.owner][0]?.toUpperCase()}
+              </span>
+              {shell.owner}
             </span>
-            {shell.owner}
-          </span>
+          ) : null}
+        </header>
+        {backstage ? (
+          <div className="px-1.5 pb-2 text-(length:--customer-note) text-muted-foreground">
+            {shell.owner === null
+              ? gt("The conversation, as the customer sees it")
+              : gt("The conversation, as {owner} sees it", { owner: shell.owner })}
+          </div>
         ) : null}
-        <span className="flex-1" />
-        <SideSwitch projectRef={props.projectRef} threadId={threadRef.threadId} view={props.view} />
-        <span className="flex-1" />
-      </header>
-      <div className="flex min-h-0 flex-1 gap-3 px-3 pb-3">
-        <section className="flex w-[430px] shrink-0 flex-col">
-          {backstage ? (
-            <div className="px-2 pt-2 text-(length:--customer-note) text-muted-foreground">
-              {shell.owner === null
-                ? gt("The conversation, as the customer sees it")
-                : gt("The conversation, as {owner} sees it", { owner: shell.owner })}
+        {/* Words that scroll up under the title fade out instead of being cut off. */}
+        <div aria-hidden="true" className="pointer-events-none relative z-1 h-0">
+          <div className="absolute inset-x-0 top-0 h-5 bg-linear-to-b from-background to-transparent" />
+        </div>
+        <CustomerConversation
+          ref={conversation}
+          onDocument={openDocument}
+          threadRef={threadRef}
+          rows={thread.rows}
+          openChoicesId={choices?.id ?? null}
+          showWorkingLine={teamWorking && thread.steps.length === 0}
+          workStartedAt={thread.workStartedAt}
+        >
+          <CustomerProgressCard
+            steps={thread.steps}
+            working={teamWorking}
+            startedAt={thread.workStartedAt}
+          />
+          {thread.pendingUserInput !== null ? (
+            <CustomerQuestionCard
+              key={thread.pendingUserInput.requestId}
+              environmentId={threadRef.environmentId}
+              threadId={threadRef.threadId}
+              pendingUserInput={thread.pendingUserInput}
+              answering={thread.answering}
+              onSelectOption={thread.onSelectOption}
+              onChangeCustomAnswer={thread.onChangeCustomAnswer}
+              onAdvance={thread.onAdvanceQuestion}
+            />
+          ) : null}
+          {choices !== null ? (
+            <CustomerChoiceCard
+              key={choices.id}
+              questions={choices.questions}
+              busy={thread.isWorking}
+              onSend={send}
+              onSkip={() => setSkippedChoices(choices.id)}
+            />
+          ) : null}
+          {thread.hasPendingApproval && !backstage ? (
+            <Notice>
+              {operator ? (
+                <T>The assistant is waiting for a permission. Answer it behind the scenes.</T>
+              ) : (
+                <T>The assistant is waiting for a permission. Please ask your administrator.</T>
+              )}
+            </Notice>
+          ) : null}
+          {thread.failed && thread.error === null ? (
+            <div className="text-(length:--customer-note) text-error-foreground" role="alert">
+              {operator ? (
+                <T>
+                  The assistant stopped on an error. The details are behind the scenes; send a
+                  message to try again.
+                </T>
+              ) : (
+                <T>Something went wrong and the assistant stopped. Send a message to try again.</T>
+              )}
             </div>
           ) : null}
-          {overview !== null && ops.status !== "none" ? (
-            <TeamProgress
-              tasks={conversationTasks(overview.tasks, overview.projects, threadRef.threadId)}
-              employees={overview.employees}
-              base={ops.base}
-              address={props.team?.address ?? null}
-              asking={choices !== null || thread.pendingUserInput !== null}
-              desk={threadRef.environmentId}
-            />
+          {thread.error !== null ? (
+            <div className="text-(length:--customer-note) text-error-foreground" role="alert">
+              {thread.error}
+            </div>
           ) : null}
-          <CustomerConversation
-            ref={conversation}
-            onDocument={openDocument}
-            threadRef={threadRef}
-            rows={thread.rows}
-            openChoicesId={choices?.id ?? null}
-            showWorkingLine={teamWorking && thread.steps.length === 0}
-            workStartedAt={thread.workStartedAt}
-          >
-            <CustomerProgressCard
-              steps={thread.steps}
-              working={teamWorking}
-              startedAt={thread.workStartedAt}
-            />
-            {thread.pendingUserInput !== null ? (
-              <CustomerQuestionCard
-                key={thread.pendingUserInput.requestId}
-                environmentId={threadRef.environmentId}
-                threadId={threadRef.threadId}
-                pendingUserInput={thread.pendingUserInput}
-                answering={thread.answering}
-                onSelectOption={thread.onSelectOption}
-                onChangeCustomAnswer={thread.onChangeCustomAnswer}
-                onAdvance={thread.onAdvanceQuestion}
-              />
-            ) : null}
-            {choices !== null ? (
-              <CustomerChoiceCard
-                key={choices.id}
-                questions={choices.questions}
-                busy={thread.isWorking}
-                onSend={send}
-                onSkip={() => setSkippedChoices(choices.id)}
-              />
-            ) : null}
-            {thread.hasPendingApproval && !backstage ? (
-              <Notice>
-                {operator ? (
-                  <T>The assistant is waiting for a permission. Answer it behind the scenes.</T>
-                ) : (
-                  <T>The assistant is waiting for a permission. Please ask your administrator.</T>
-                )}
-              </Notice>
-            ) : null}
-            {thread.failed && thread.error === null ? (
-              <div className="text-(length:--customer-note) text-error-foreground" role="alert">
-                {operator ? (
-                  <T>
-                    The assistant stopped on an error. The details are behind the scenes; send a
-                    message to try again.
-                  </T>
-                ) : (
-                  <T>
-                    Something went wrong and the assistant stopped. Send a message to try again.
-                  </T>
-                )}
-              </div>
-            ) : null}
-            {thread.error !== null ? (
-              <div className="text-(length:--customer-note) text-error-foreground" role="alert">
-                {thread.error}
-              </div>
-            ) : null}
-            {teamWorking && !operator ? (
-              <div className="text-(length:--customer-note) text-muted-foreground">
-                <T>
-                  You can close this window. The work carries on and will be here when you return.
-                </T>
-              </div>
-            ) : null}
-          </CustomerConversation>
-          <div className="shrink-0 pb-1">
-            <CustomerComposer
-              environmentId={threadRef.environmentId}
-              onSend={send}
-              working={thread.isWorking}
-              onStop={thread.interrupt}
-              asFrontDesk={operator}
-            />
-          </div>
-        </section>
+          {teamWorking && !operator ? (
+            <div className="text-(length:--customer-note) text-muted-foreground">
+              <T>
+                You can close this window. The work carries on and will be here when you return.
+              </T>
+            </div>
+          ) : null}
+        </CustomerConversation>
+        {/* Beside the message box, not over the conversation: a reply never lands behind it. */}
+        {overview !== null && ops.status !== "none" ? (
+          <TeamProgress
+            tasks={conversationTasks(overview.tasks, overview.projects, threadRef.threadId)}
+            employees={overview.employees}
+            base={ops.base}
+            desk={threadRef.environmentId}
+            // The decision is the customer's: an operator reading along is not handed its buttons.
+            {...(operator
+              ? {}
+              : {
+                  onSay: (text: string) => void send(text, []),
+                  onDraft: (text: string) => composer.current?.draft(text),
+                })}
+          />
+        ) : null}
+        <CustomerComposer
+          ref={composer}
+          environmentId={threadRef.environmentId}
+          onSend={send}
+          working={thread.isWorking}
+          onStop={thread.interrupt}
+          asFrontDesk={operator}
+        />
+      </section>
+      <main className="my-2.5 mr-2.5 flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-card shadow-(--customer-shadow-card)">
         {backstage && props.team !== null && overview !== null && !conversationDetail ? (
-          <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-card shadow-(--customer-shadow-card)">
-            <BackstageTabs detail={false} onDetail={setConversationDetail} />
+          <>
+            <FrameBar tabs={tabs}>
+              <span className="flex-1" />
+              <BackstageTabs detail={false} onDetail={setConversationDetail} />
+            </FrameBar>
             <ProjectBackstage
               team={props.team}
               overview={overview}
               members={props.members}
               current={props.projectRef}
             />
-          </main>
+          </>
         ) : backstage ? (
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
-            {props.team !== null && overview !== null ? (
-              <BackstageTabs detail onDetail={setConversationDetail} />
-            ) : null}
+          <>
+            <FrameBar tabs={tabs}>
+              {props.team !== null && overview !== null ? (
+                <>
+                  <span className="flex-1" />
+                  <BackstageTabs detail onDetail={setConversationDetail} />
+                </>
+              ) : null}
+            </FrameBar>
             <OperatorBackstage
               threadRef={threadRef}
               pendingApprovals={thread.pendingApprovals}
               respondingRequestIds={thread.respondingRequestIds}
               onRespondToApproval={thread.onRespondToApproval}
             />
-          </div>
+          </>
         ) : props.view === "docs" ? (
-          <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-card shadow-(--customer-shadow-card)">
+          <>
+            <FrameBar tabs={tabs} />
             <ProjectDocs
               projectRef={props.projectRef}
               threadId={threadRef.threadId}
               selected={props.doc}
               onSelect={(doc) => showDoc(doc, true)}
             />
-          </main>
+          </>
+        ) : document !== null ? (
+          <CustomerDocumentView
+            threadRef={threadRef}
+            projectRef={props.projectRef}
+            path={document}
+            tabs={tabs}
+            onClose={() => setDocument(null)}
+            onDocument={openDocument}
+          />
         ) : (
-          <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-card shadow-(--customer-shadow-card)">
-            {document !== null ? (
-              <CustomerDocumentView
-                threadRef={threadRef}
-                projectRef={props.projectRef}
-                path={document}
-                onClose={() => setDocument(null)}
-                onDocument={openDocument}
-              />
-            ) : (
-              <CustomerPreviewPane
-                threadRef={threadRef}
-                live={props.team?.address ?? null}
-                publishedAt={props.team?.publishedAt ?? null}
-              />
-            )}
-            <CustomerTeamStrip
-              hands={
-                overview !== null && ops.status !== "none"
-                  ? { base: ops.base, list: teamHands(overview, threadRef.threadId, messages) }
-                  : undefined
-              }
-              environmentId={threadRef.environmentId}
-              working={teamWorking}
-              state={employeeState}
-              queuedCount={thread.queuedCount}
-            />
-          </main>
+          <CustomerPreviewPane
+            threadRef={threadRef}
+            live={props.team?.address ?? null}
+            publishedAt={props.team?.publishedAt ?? null}
+            tabs={tabs}
+          />
         )}
-      </div>
+      </main>
     </div>
   );
 }
