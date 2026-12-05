@@ -34,6 +34,7 @@ import { CustomerChoiceCard } from "./CustomerChoiceCard";
 import { setFollowsRecommended, useFollowsRecommended } from "./followRecommended";
 import { CustomerQuestionCard } from "./CustomerQuestionCard";
 import { OperatorBackstage } from "./OperatorBackstage";
+import { useEnvironmentEmployee } from "./useEnvironmentEmployee";
 import { useFaceProjects } from "./useFaceData";
 import { useCustomerThread } from "./useCustomerThread";
 
@@ -194,6 +195,11 @@ function ThreadWorkspace(props: {
     answered.current = asked.id;
     void send(deskRecommendedReply(asked.questions, gt("Go with what you recommend.")), []);
   });
+  // On a worker's or reviewer's own workstation an operator talks to that employee, not for the desk.
+  const member = useEnvironmentEmployee(threadRef.environmentId);
+  const role =
+    member?.role ?? overview?.employees.find((employee) => employee.id === member?.id)?.role;
+  const direct = operator && member !== undefined && role !== undefined && role !== "desk";
   const tabs = (
     <SideSwitch projectRef={props.projectRef} threadId={threadRef.threadId} view={props.view} />
   );
@@ -319,7 +325,7 @@ function ThreadWorkspace(props: {
           onSend={send}
           working={thread.isWorking}
           onStop={thread.interrupt}
-          asFrontDesk={operator}
+          asFrontDesk={operator && !direct}
         />
       </section>
       <main className="my-2.5 mr-2.5 flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-card shadow-(--customer-shadow-card)">
