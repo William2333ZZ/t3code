@@ -376,7 +376,7 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
     <section className="grid items-start gap-3.5 2xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div
         ref={frameRef}
-        className="team-office relative mx-auto w-full overflow-hidden rounded-3xl bg-(--customer-canvas) shadow-(--customer-shadow-line)"
+        className="team-office relative isolate mx-auto w-full overflow-hidden rounded-3xl bg-(--customer-canvas) shadow-(--customer-shadow-line)"
         style={{
           aspectRatio: `${OFFICE_WIDTH} / ${OFFICE_HEIGHT}`,
           maxWidth: `calc((100dvh - 11rem) * ${OFFICE_WIDTH} / ${OFFICE_HEIGHT})`,
@@ -490,13 +490,7 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
         )}
       >
         <Card className="flex min-h-28 flex-col gap-3">
-          {props.operator && addingOpen ? (
-            <AddEmployee
-              adding={adding}
-              onChanged={reloadAdding}
-              onDone={() => setAddingOpen(false)}
-            />
-          ) : person !== null && props.operator && pickingFor === person.id ? (
+          {person !== null && props.operator && pickingFor === person.id ? (
             <CharacterPicker
               base={props.base}
               employee={person}
@@ -662,6 +656,14 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
           </Card>
         ) : null}
       </div>
+      {props.operator ? (
+        <AddEmployee
+          open={addingOpen}
+          adding={adding}
+          onChanged={reloadAdding}
+          onDone={() => setAddingOpen(false)}
+        />
+      ) : null}
     </section>
   );
 }
