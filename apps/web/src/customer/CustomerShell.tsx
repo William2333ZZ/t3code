@@ -39,11 +39,14 @@ export function CustomerShell(props: {
   useEffect(() => {
     const root = document.documentElement;
     root.classList.remove("dark");
+    // Dialogs, menus and tooltips are drawn on the body, outside this frame; marked, it gives them the same tokens.
+    document.body.toggleAttribute("data-customer-ui", true);
     // The theme hook puts the class back when the system scheme or the theme setting changes.
     const observer = new MutationObserver(() => root.classList.remove("dark"));
     observer.observe(root, { attributes: true, attributeFilter: ["class"] });
     return () => {
       observer.disconnect();
+      document.body.removeAttribute("data-customer-ui");
       root.classList.toggle("dark", getThemeSnapshot().resolvedTheme === "dark");
     };
   }, []);
@@ -85,5 +88,5 @@ export function BrandMark(props: { className?: string }) {
 }
 
 export function CustomerBrandName() {
-  return <span className="text-base font-bold">{APP_BASE_NAME}</span>;
+  return <span className="text-(length:--customer-body) font-semibold">{APP_BASE_NAME}</span>;
 }

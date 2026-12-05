@@ -1,5 +1,6 @@
 import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
+import type { ReactNode } from "react";
 
 import ChatMarkdown from "../components/ChatMarkdown";
 import { useProject } from "../state/entities";
@@ -7,6 +8,8 @@ import { projectEnvironment } from "../state/projects";
 import { useEnvironmentQuery } from "../state/query";
 import { documentName } from "@t3tools/client-runtime/supersteward/documentLinks";
 import { blockNonWebLinks } from "./customerLinks";
+import { FrameBar } from "./CustomerPreviewPane";
+import { button } from "./looks";
 
 /**
  * A document the assistant linked to, read from its workstation and shown in place of the page:
@@ -16,6 +19,8 @@ export function CustomerDocumentView(props: {
   threadRef: ScopedThreadRef;
   projectRef: ScopedProjectRef;
   path: string;
+  /** The project's tabs, which lead the bar over the document as they do over the page. */
+  tabs: ReactNode;
   onClose: () => void;
   onDocument: (path: string) => void;
 }) {
@@ -35,18 +40,14 @@ export function CustomerDocumentView(props: {
 
   return (
     <>
-      <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-muted px-4">
-        <span className="min-w-0 flex-1 truncate text-(length:--customer-note) font-medium">
+      <FrameBar tabs={props.tabs}>
+        <span className="min-w-0 flex-1 truncate px-2 text-center text-(length:--customer-note) font-medium">
           {documentName(props.path)}
         </span>
-        <button
-          type="button"
-          className="shrink-0 cursor-pointer rounded-full border border-border px-3 py-0.5 text-(length:--customer-note) text-muted-foreground hover:bg-muted"
-          onClick={props.onClose}
-        >
+        <button type="button" className={button("lined", "small")} onClick={props.onClose}>
           <T context="button: close the document and show the page again">Back to the page</T>
         </button>
-      </div>
+      </FrameBar>
       <div
         className="min-h-0 flex-1 overflow-y-auto px-7 py-6"
         onClickCapture={(event) => blockNonWebLinks(event, props.onDocument)}

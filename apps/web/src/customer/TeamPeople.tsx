@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useStableCallback } from "../hooks/useStableCallback";
 
 import { cn } from "../lib/utils";
+import { button, CARD, FIELD, LIST } from "./looks";
 import { OpsConnectCard } from "./OpsPanels";
 import {
   addOpsPerson,
@@ -77,7 +78,7 @@ function InvitationCard(props: { invitation: LinkToSend; onDone: () => void }) {
   const [copied, setCopied] = useState(false);
   const days = Math.round(props.invitation.valid_minutes / (24 * 60));
   return (
-    <div className="flex flex-col gap-2.5 rounded-xl border border-success/40 bg-success/5 p-4">
+    <div className={cn(CARD, "flex flex-col gap-2.5 p-4")}>
       <div className="font-medium">
         {gt("Send this link to {person}", { person: props.invitation.person })}
       </div>
@@ -87,7 +88,7 @@ function InvitationCard(props: { invitation: LinkToSend; onDone: () => void }) {
           value={props.invitation.send_this}
           aria-label={gt("Invitation link")}
           onFocus={(event) => event.currentTarget.select()}
-          className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-1.5 font-mono text-xs"
+          className={cn(FIELD, "flex-1 font-mono text-xs")}
         />
         <button
           type="button"
@@ -97,7 +98,7 @@ function InvitationCard(props: { invitation: LinkToSend; onDone: () => void }) {
               () => setCopied(false),
             );
           }}
-          className="rounded-lg bg-primary px-3.5 py-1.5 font-medium text-primary-foreground"
+          className={cn(button("ink"), "h-9")}
         >
           {copied ? <T>Copied</T> : <T context="button: copy a link">Copy</T>}
         </button>
@@ -121,7 +122,7 @@ function InvitationCard(props: { invitation: LinkToSend; onDone: () => void }) {
       <button
         type="button"
         onClick={props.onDone}
-        className="self-start text-(length:--customer-note) text-muted-foreground hover:text-foreground"
+        className={cn(button("bare", "small"), "-ml-3 self-start")}
       >
         <T>Done</T>
       </button>
@@ -143,7 +144,7 @@ function AddPersonForm(props: {
   const valid = PERSON.test(person);
   return (
     <form
-      className="flex flex-col gap-3 rounded-xl border border-border p-4"
+      className={cn(CARD, "flex flex-col gap-3 p-4")}
       onSubmit={(event) => {
         event.preventDefault();
         if (!valid) return;
@@ -171,7 +172,7 @@ function AddPersonForm(props: {
             onChange={(event) => setName(event.target.value)}
             placeholder={gt("Wang Wei", { $context: "an example of a person's name" })}
             maxLength={40}
-            className="rounded-lg border border-border bg-background px-3 py-1.5"
+            className={FIELD}
           />
         </label>
         <label className="flex flex-col gap-1">
@@ -184,7 +185,7 @@ function AddPersonForm(props: {
             placeholder="wang"
             maxLength={64}
             aria-invalid={person !== "" && !valid}
-            className="rounded-lg border border-border bg-background px-3 py-1.5 font-mono"
+            className={cn(FIELD, "font-mono")}
           />
           <span
             className={cn(
@@ -201,8 +202,10 @@ function AddPersonForm(props: {
           <label
             key={choice}
             className={cn(
-              "flex cursor-pointer flex-col rounded-lg border px-3 py-2",
-              role === choice ? "border-primary bg-primary/5" : "border-border",
+              "flex cursor-pointer flex-col rounded-lg px-3 py-2",
+              role === choice
+                ? "bg-muted ring-1 ring-foreground/12 ring-inset"
+                : "shadow-(--customer-shadow-line)",
             )}
           >
             <span className="flex items-center gap-2 font-medium">
@@ -211,6 +214,7 @@ function AddPersonForm(props: {
                 name="role"
                 checked={role === choice}
                 onChange={() => setRole(choice)}
+                className="accent-primary"
               />
               {choice === "member" ? <T>Member</T> : <T>Manager</T>}
             </span>
@@ -228,18 +232,10 @@ function AddPersonForm(props: {
         <div className="text-(length:--customer-note) text-error-foreground">{error}</div>
       ) : null}
       <div className="flex gap-2">
-        <button
-          type="submit"
-          disabled={busy || !valid}
-          className="rounded-lg bg-primary px-3.5 py-1.5 font-medium text-primary-foreground disabled:opacity-50"
-        >
+        <button type="submit" disabled={busy || !valid} className={button("ink")}>
           {busy ? <T>Adding…</T> : <T>Add and make an invitation</T>}
         </button>
-        <button
-          type="button"
-          onClick={props.onCancel}
-          className="rounded-lg px-3.5 py-1.5 text-muted-foreground hover:text-foreground"
-        >
+        <button type="button" onClick={props.onCancel} className={button("bare")}>
           <T>Cancel</T>
         </button>
       </div>
@@ -279,14 +275,14 @@ function PersonRow(props: {
     );
   };
   return (
-    <div className="flex flex-col gap-1.5 border-b border-muted py-2.5 last:border-b-0">
+    <div className="flex flex-col gap-1.5 py-2.5">
       <div className="flex flex-wrap items-center gap-2.5">
-        <span className="flex size-8 items-center justify-center rounded-full bg-border text-sm font-semibold">
+        <span className="flex size-8 items-center justify-center rounded-full bg-(--customer-fill-2) text-sm font-semibold text-muted-foreground">
           {[...(person.name || person.person)][0]?.toUpperCase()}
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-1.5">
-            <span className="font-medium">{person.name || person.person}</span>
+            <span className="font-semibold">{person.name || person.person}</span>
             <span className="font-mono text-xs text-muted-foreground">{person.person}</span>
           </div>
           <div className="text-xs text-muted-foreground">
@@ -314,14 +310,14 @@ function PersonRow(props: {
               type="button"
               disabled={busy}
               onClick={() => act(() => removeOpsPerson(person.person), props.onRemoved)}
-              className="rounded-lg bg-destructive px-2.5 py-1 font-medium text-white disabled:opacity-50"
+              className={button("ink", "small")}
             >
               <T context="button: confirm removing a person">Remove</T>
             </button>
             <button
               type="button"
               onClick={() => setConfirming(false)}
-              className="text-muted-foreground hover:text-foreground"
+              className={button("bare", "small")}
             >
               <T>Cancel</T>
             </button>
@@ -345,14 +341,14 @@ function PersonRow(props: {
                   },
                 )
               }
-              className="rounded-lg bg-primary px-2.5 py-1 font-medium text-primary-foreground disabled:opacity-50"
+              className={button("ink", "small")}
             >
               <T context="button: confirm changing a person's role">Change</T>
             </button>
             <button
               type="button"
               onClick={() => setChangingRole(false)}
-              className="text-muted-foreground hover:text-foreground"
+              className={button("bare", "small")}
             >
               <T>Cancel</T>
             </button>
@@ -364,7 +360,7 @@ function PersonRow(props: {
                 type="button"
                 disabled={busy}
                 onClick={() => setChangingRole(true)}
-                className="rounded-lg px-2.5 py-1 text-(length:--customer-note) hover:bg-muted disabled:opacity-50"
+                className={button("bare", "small")}
               >
                 {next === "manager" ? <T>Make manager</T> : <T>Make member</T>}
               </button>
@@ -373,14 +369,14 @@ function PersonRow(props: {
               type="button"
               disabled={busy}
               onClick={() => act(() => inviteOpsPerson(person.person), props.onInvited)}
-              className="rounded-lg px-2.5 py-1 text-(length:--customer-note) hover:bg-muted disabled:opacity-50"
+              className={button("bare", "small")}
             >
               <T>New invitation</T>
             </button>
             <button
               type="button"
               onClick={() => setConfirming(true)}
-              className="rounded-lg px-2.5 py-1 text-(length:--customer-note) text-muted-foreground hover:bg-muted hover:text-foreground"
+              className={button("bare", "small")}
             >
               <T context="button: take a person off the team">Remove</T>
             </button>
@@ -425,7 +421,7 @@ export function TeamPeople(props: {
 
   if (!connected) {
     return (
-      <section className="flex flex-col gap-2">
+      <section className="flex flex-col gap-3.5">
         <h2 className="text-base font-semibold">
           <T>People</T>
         </h2>
@@ -442,7 +438,7 @@ export function TeamPeople(props: {
         )
       : [];
   return (
-    <section className="flex flex-col gap-2.5">
+    <section className="flex flex-col gap-3.5">
       <div className="flex items-center gap-2">
         <h2 className="text-base font-semibold">
           <T>People</T>
@@ -452,7 +448,7 @@ export function TeamPeople(props: {
           <button
             type="button"
             onClick={() => setAdding(true)}
-            className="rounded-lg bg-primary px-3 py-1 text-(length:--customer-note) font-medium text-primary-foreground"
+            className={button("lined", "small")}
           >
             <T>Add a person</T>
           </button>
@@ -470,7 +466,7 @@ export function TeamPeople(props: {
           }}
         />
       ) : null}
-      <div className="flex flex-col rounded-2xl bg-card px-4 py-1 shadow-(--customer-shadow-line)">
+      <div className={LIST}>
         {listing.status === "loading" ? (
           <div className="py-3 text-muted-foreground">
             <T>Asking the team who has joined…</T>

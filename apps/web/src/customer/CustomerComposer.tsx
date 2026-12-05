@@ -1,15 +1,25 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
-import { useState } from "react";
+import { useImperativeHandle, useRef, useState, type Ref } from "react";
 
+import { cn } from "../lib/utils";
 import { AttachButton, CustomerAttachmentStrip, transferFiles } from "./CustomerAttachmentStrip";
 import { useCustomerAttachments, type CustomerAttachment } from "./useCustomerAttachments";
+
+export interface ComposerHandle {
+  /** Starts a message for the writer to finish, ahead of anything already typed. */
+  readonly draft: (start: string) => void;
+}
 
 /**
  * The one place a customer types: text, Enter to send, with pictures and files added by the
  * paperclip, a paste or a drop.
  */
-export function CustomerComposer(props: {
+export function CustomerComposer({
+  ref,
+  ...props
+}: {
+  ref?: Ref<ComposerHandle>;
   environmentId: EnvironmentId;
   onSend: (text: string, attachments: ReadonlyArray<CustomerAttachment>) => Promise<boolean>;
   working: boolean;
@@ -18,7 +28,19 @@ export function CustomerComposer(props: {
   asFrontDesk?: boolean;
 }) {
   const gt = useGT();
+  const field = useRef<HTMLTextAreaElement | null>(null);
   const [text, setText] = useState("");
+  useImperativeHandle(
+    ref,
+    () => ({
+      draft: (start) => {
+        // Focused first: the new words then arrive with the caret after them.
+        field.current?.focus();
+        setText((current) => (current.startsWith(start) ? current : `${start}${current}`));
+      },
+    }),
+    [],
+  );
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const attachments = useCustomerAttachments(props.environmentId);
@@ -42,11 +64,10 @@ export function CustomerComposer(props: {
 
   return (
     <div
-      className={
-        dragging
-          ? "flex flex-col gap-2.5 rounded-2xl bg-card py-3.5 pr-3.5 pb-2.5 pl-4.5 shadow-(--customer-shadow-card) outline-2 outline-primary outline-dashed"
-          : "flex flex-col gap-2.5 rounded-2xl bg-card py-3.5 pr-3.5 pb-2.5 pl-4.5 shadow-(--customer-shadow-card)"
-      }
+      className={cn(
+        "flex flex-col gap-2 rounded-2xl bg-card pt-3.25 pr-3 pb-2.5 pl-4 shadow-(--customer-shadow-raised)",
+        dragging ? "outline-2 outline-primary outline-dashed" : null,
+      )}
       onDragOver={(event) => {
         if (!event.dataTransfer.types.includes("Files")) return;
         event.preventDefault();
@@ -64,11 +85,12 @@ export function CustomerComposer(props: {
       }}
     >
       {props.asFrontDesk ? (
-        <span className="self-start rounded-xl bg-primary px-2.5 text-(length:--customer-note) text-primary-foreground">
+        <span className="self-start rounded-md bg-primary px-2 text-(length:--customer-note) text-primary-foreground">
           <T>Reply as the front desk</T>
         </span>
       ) : null}
       <textarea
+        ref={field}
         value={text}
         rows={1}
         aria-label={gt("Message", { $context: "label of the box where a message is typed" })}
@@ -79,7 +101,7 @@ export function CustomerComposer(props: {
               ? gt("Add anything that comes to mind, no need to wait")
               : gt("Say what's off, or what you'd like added")
         }
-        className="field-sizing-content max-h-40 w-full resize-none bg-transparent outline-none placeholder:text-(--placeholder)"
+        className="field-sizing-content max-h-40 min-h-11 w-full resize-none bg-transparent text-(length:--customer-body)/6 outline-none placeholder:text-(--placeholder)"
         onChange={(event) => setText(event.target.value)}
         onPaste={(event) => {
           const files = transferFiles(event.clipboardData);
@@ -101,7 +123,7 @@ export function CustomerComposer(props: {
           {attachments.error}
         </div>
       )}
-      <div className="flex items-center gap-2">
+      <div className="-ml-1.5 flex items-center gap-2">
         <AttachButton onFiles={(files) => void attachments.add(files)} disabled={busy} />
         {props.asFrontDesk ? (
           <span className="min-w-0 flex-1 text-xs text-(--placeholder)">
@@ -116,7 +138,7 @@ export function CustomerComposer(props: {
         {props.working ? (
           <button
             type="button"
-            className="cursor-pointer rounded-full border border-border px-3 py-0.75 text-(length:--customer-note) text-muted-foreground hover:bg-muted"
+            className="cursor-pointer rounded-full px-3 py-0.75 text-(length:--customer-note) text-muted-foreground shadow-(--customer-shadow-line) hover:bg-muted"
             onClick={props.onStop}
           >
             <T context="button: stop the work in progress">Stop</T>
@@ -126,7 +148,8 @@ export function CustomerComposer(props: {
           type="button"
           aria-label={gt("Send", { $context: "button: send the typed message" })}
           disabled={!canSend}
-          className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground disabled:cursor-default disabled:opacity-40"
+          // Empty, the button is part of the box; with something to send it is the one dark thing in it.
+          className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground disabled:cursor-default disabled:bg-(--customer-fill-2) disabled:text-(--placeholder)"
           onClick={submit}
         >
           <svg

@@ -31,13 +31,13 @@ export function MessageAttachments(props: {
                 className="max-h-40 max-w-full rounded-lg object-cover"
               />
             ) : (
-              <span key={image.id} className="h-20 w-28 animate-pulse rounded-lg bg-white/15" />
+              <span key={image.id} className="h-20 w-28 rounded-lg bg-foreground/8" />
             );
           })}
         </div>
       ) : null}
       {files.map((file) => (
-        <span key={file.id} className="truncate rounded-md bg-white/15 px-2 py-1 text-xs">
+        <span key={file.id} className="truncate rounded-md bg-foreground/8 px-2 py-1 text-xs">
           {file.name}
         </span>
       ))}

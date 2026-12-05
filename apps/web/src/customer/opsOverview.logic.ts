@@ -65,10 +65,14 @@ export function needsYou(overview: OpsOverview): ReadonlyArray<NeedsYou> {
   return [...stuck, ...waiting];
 }
 
-/** Requests under way: asked for, being made, or being checked. */
-export function inFlight(overview: OpsOverview): number {
+/** Requests under way that nobody has to look at: asked for, being made or being checked. */
+export function movingAlong(overview: OpsOverview): number {
+  const needing = new Set(needsYou(overview).map((item) => item.key));
   return overview.tasks.filter(
-    (task) => task.state === "queued" || task.state === "working" || task.state === "verifying",
+    (task) =>
+      (task.state === "queued" || task.state === "working" || task.state === "verifying") &&
+      !needing.has(`stuck:${task.id}`) &&
+      !needing.has(`waiting:${task.id}`),
   ).length;
 }
 

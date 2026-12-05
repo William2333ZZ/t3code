@@ -5,25 +5,30 @@ import { cn } from "../lib/utils";
 import { useEnvironment } from "../state/environments";
 import { formatRelativeTimeLabel } from "../timestampFormat";
 import type { CustomerProject } from "./customerProjects.logic";
+import { LINK, LIST } from "./looks";
 import type { OpsOverview, OpsTask } from "./opsOverview.logic";
 import { taskSteps, versionLine, type StepState } from "./projectBackstage.logic";
+import { standingOf } from "./taskTimeline.logic";
 import type { TeamProject } from "@t3tools/client-runtime/supersteward/teamProjects";
 import { useNowMs } from "./useFaceData";
 
-const DOT: Record<StepState, string> = {
+// Ink is the step someone is on, green the ones behind it. A step a try stopped at is orange only
+// while it waits for a decision; once the request was left or done again it is grey like the rest.
+const BAR: Record<Exclude<StepState, "failed">, string> = {
   done: "bg-success",
-  active: "bg-info animate-pulse",
-  pending: "bg-border",
-  failed: "bg-destructive",
+  active: "bg-foreground",
+  pending: "bg-foreground/10",
 };
 
 function TaskLife(props: { task: OpsTask; nowMs: number }) {
   const messages = useMessages();
   const steps = taskSteps(props.task, props.nowMs, messages);
+  const asking = standingOf(props.task) === "asking";
+  const stopped = asking ? "text-warning-foreground" : "text-muted-foreground";
   return (
-    <li className="flex flex-col gap-2.5 rounded-xl border border-muted px-4 py-3">
+    <li className="flex flex-col gap-2.5 py-3.5">
       <div className="flex items-baseline gap-2">
-        <span className="min-w-0 flex-1 truncate font-medium">{props.task.title}</span>
+        <span className="min-w-0 flex-1 truncate font-semibold">{props.task.title}</span>
         {props.task.at.queued ? (
           <span className="shrink-0 text-xs text-muted-foreground">
             {formatRelativeTimeLabel(props.task.at.queued, props.nowMs, messages)}
@@ -33,7 +38,16 @@ function TaskLife(props: { task: OpsTask; nowMs: number }) {
       <ol className="grid grid-cols-6 gap-1.5">
         {steps.map((step) => (
           <li key={step.key} className="flex min-w-0 flex-col gap-1">
-            <span className={cn("h-1 rounded-full", DOT[step.state])} />
+            <span
+              className={cn(
+                "h-0.75 rounded-full",
+                step.state === "failed"
+                  ? asking
+                    ? "bg-warning"
+                    : "bg-muted-foreground/35"
+                  : BAR[step.state],
+              )}
+            />
             <span
               className={cn(
                 "truncate text-xs",
@@ -46,7 +60,7 @@ function TaskLife(props: { task: OpsTask; nowMs: number }) {
               <span
                 className={cn(
                   "truncate text-2xs",
-                  step.state === "failed" ? "text-error-foreground" : "text-muted-foreground",
+                  step.state === "failed" ? stopped : "text-muted-foreground",
                 )}
               >
                 {step.detail}
@@ -56,7 +70,7 @@ function TaskLife(props: { task: OpsTask; nowMs: number }) {
         ))}
       </ol>
       {props.task.state === "failed" && props.task.reason ? (
-        <div className="text-xs text-error-foreground">{props.task.reason}</div>
+        <div className={cn("text-xs", stopped)}>{props.task.reason}</div>
       ) : null}
     </li>
   );
@@ -71,7 +85,7 @@ function MemberLink(props: { member: CustomerProject }) {
       to="/c/$environmentId/$projectId"
       params={props.member.projectRef}
       search={{ view: "backstage" }}
-      className="rounded-full border border-border px-3 py-1 text-(length:--customer-note) hover:bg-muted"
+      className="flex h-7 items-center rounded-full px-3 text-(length:--customer-note) shadow-(--customer-shadow-line) outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
     >
       {employee
         ? gt("{name}'s conversation", { name: employee.name })
@@ -82,7 +96,7 @@ function MemberLink(props: { member: CustomerProject }) {
 
 function Section(props: { title: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-2">
+    <section className="flex flex-col gap-1.5">
       <h3 className="text-(length:--customer-note) font-semibold text-muted-foreground">
         {props.title}
       </h3>
@@ -117,7 +131,7 @@ export function ProjectBackstage(props: {
   );
   return (
     <div
-      className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 py-4"
+      className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-5.5 pt-4.5 pb-6"
       data-testid="project-backstage"
     >
       <div className="flex flex-col gap-0.5">
@@ -127,9 +141,9 @@ export function ProjectBackstage(props: {
             href={props.team.address}
             target="_blank"
             rel="noreferrer"
-            className="truncate text-(length:--customer-note) hover:underline"
+            className={cn(LINK, "self-start truncate text-(length:--customer-note)")}
           >
-            {props.team.address}
+            {props.team.address.replace(/^https?:\/\//, "")}
           </a>
         ) : (
           <span className="text-(length:--customer-note) text-muted-foreground">
@@ -143,7 +157,7 @@ export function ProjectBackstage(props: {
             <T>Nothing has been handed to the team for this project yet.</T>
           </span>
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className={LIST}>
             {tasks.map((task) => (
               <TaskLife key={task.id} task={task} nowMs={nowMs} />
             ))}
@@ -152,11 +166,11 @@ export function ProjectBackstage(props: {
       </Section>
       {versions.length > 0 ? (
         <Section title={<T>Versions</T>}>
-          <ul className="flex flex-col">
+          <ul className={LIST}>
             {versions.map((release) => (
               <li
                 key={release.version}
-                className="flex items-center gap-3 border-b border-muted py-1.5 text-(length:--customer-note) last:border-0"
+                className="flex items-center gap-3 py-2 text-(length:--customer-note)"
               >
                 <span className="w-9 shrink-0 font-semibold">v{release.version}</span>
                 <span className="min-w-0 flex-1 truncate">{versionLine(release, messages)}</span>
@@ -164,13 +178,14 @@ export function ProjectBackstage(props: {
                 <span className="w-24 shrink-0 text-right text-xs text-muted-foreground">
                   {formatRelativeTimeLabel(release.published_at, nowMs, messages)}
                 </span>
-                {release.serving ? (
-                  <span className="shrink-0 rounded-lg bg-success/15 px-2 text-xs text-success-foreground">
-                    <T context="badge: this version is the one online now">Serving</T>
-                  </span>
-                ) : (
-                  <span className="w-12 shrink-0" />
-                )}
+                <span className="flex w-16 shrink-0 items-center justify-end gap-1.5 text-xs text-success-foreground">
+                  {release.serving ? (
+                    <>
+                      <span aria-hidden="true" className="size-1.75 rounded-full bg-success" />
+                      <T context="badge: this version is the one online now">Serving</T>
+                    </>
+                  ) : null}
+                </span>
               </li>
             ))}
           </ul>
@@ -178,9 +193,9 @@ export function ProjectBackstage(props: {
       ) : null}
       {docs.length > 0 ? (
         <Section title={<T>Documents</T>}>
-          <ul className="flex flex-col gap-1 text-(length:--customer-note)">
+          <ul className={cn(LIST, "text-(length:--customer-note)")}>
             {docs.map((doc) => (
-              <li key={doc.path} className="flex items-center gap-2">
+              <li key={doc.path} className="flex items-center gap-2 py-2">
                 <span className="min-w-0 flex-1 truncate">{doc.path}</span>
                 {doc.stale ? (
                   <span className="shrink-0 text-xs text-warning-foreground">

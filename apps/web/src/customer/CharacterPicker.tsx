@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useStableCallback } from "../hooks/useStableCallback";
 
 import { cn } from "../lib/utils";
+import { button, FIELD } from "./looks";
 import {
   listOpsCharacters,
   OpsPeopleError,
@@ -96,11 +97,7 @@ export function CharacterPicker(props: {
         <span className="min-w-0 flex-1 truncate text-(length:--customer-note) font-semibold">
           {gt("A character for {name}", { name: props.employee.name })}
         </span>
-        <button
-          type="button"
-          onClick={props.onDone}
-          className="rounded-lg px-2 py-0.5 text-xs text-muted-foreground hover:bg-muted"
-        >
+        <button type="button" onClick={props.onDone} className={button("bare", "small")}>
           <T context="button: close the character picker without changing anything">Cancel</T>
         </button>
       </div>
@@ -116,9 +113,9 @@ export function CharacterPicker(props: {
           onChange={(event) => setQuery(event.target.value)}
           placeholder={gt("Search by name")}
           aria-label={gt("Search by name")}
-          className="min-w-0 flex-1 rounded-lg border border-border bg-background px-2.5 py-1 text-(length:--customer-note)"
+          className={cn(FIELD, "h-7 flex-1 text-(length:--customer-note)")}
         />
-        <button type="submit" className="rounded-lg bg-muted px-3 py-1 text-xs font-medium">
+        <button type="submit" className={button("lined", "small")}>
           <T context="button: run the character search">Search</T>
         </button>
       </form>
@@ -133,8 +130,10 @@ export function CharacterPicker(props: {
               load({ query, kind: entry.kind }, []);
             }}
             className={cn(
-              "rounded-full px-2.5 py-0.5 text-xs font-medium",
-              kind === entry.kind ? "bg-primary text-primary-foreground" : "bg-muted/60",
+              "cursor-pointer rounded-full px-2.5 py-0.5 text-xs font-medium",
+              kind === entry.kind
+                ? "bg-primary text-primary-foreground"
+                : "bg-muted hover:bg-(--customer-fill-2)",
             )}
           >
             {entry.label}
@@ -173,8 +172,10 @@ export function CharacterPicker(props: {
                     disabled={taken || mine || changing !== null}
                     onClick={() => choose(character)}
                     className={cn(
-                      "flex w-full flex-col items-center gap-0.5 rounded-xl p-1.5 text-center",
-                      mine ? "bg-primary/10" : "bg-muted/40 enabled:hover:bg-muted",
+                      "flex w-full flex-col items-center gap-0.5 rounded-lg p-1.5 text-center enabled:cursor-pointer",
+                      mine
+                        ? "bg-muted ring-2 ring-foreground ring-inset"
+                        : "enabled:hover:bg-muted",
                       taken ? "opacity-45" : null,
                       changing === character.slug ? "animate-pulse" : null,
                     )}
@@ -214,7 +215,7 @@ export function CharacterPicker(props: {
               <button
                 type="button"
                 onClick={() => load({ query, kind }, listing.characters)}
-                className="rounded-lg bg-muted px-2.5 py-0.5 font-medium text-foreground"
+                className={cn(button("lined", "small"), "h-6 text-xs text-foreground")}
               >
                 <T context="button: show the next screenful of characters">More</T>
               </button>

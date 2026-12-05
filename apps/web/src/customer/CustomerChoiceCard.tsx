@@ -5,10 +5,11 @@ import {
   isDeskChoiceAnswered,
 } from "@t3tools/client-runtime/supersteward/deskChoices";
 import { T, useGT } from "gt-react";
-import { CheckIcon, MessageCircleQuestionMarkIcon, PencilLineIcon } from "lucide-react";
+import { CheckIcon, PencilLineIcon } from "lucide-react";
 import { useState } from "react";
 
 import { cn } from "../lib/utils";
+import { button } from "./looks";
 
 const NOTHING: DeskChoiceAnswer = { picked: [], typed: "" };
 
@@ -45,11 +46,12 @@ export function CustomerChoiceCard(props: {
 
   return (
     <div
-      className="flex flex-col gap-3.5 rounded-2xl bg-card p-4 shadow-(--customer-shadow-card)"
+      className="flex flex-col gap-3.5 rounded-xl bg-card p-4 shadow-(--customer-shadow-card)"
       data-testid="customer-choices"
     >
-      <div className="flex items-center gap-1.5 text-(length:--customer-note) text-muted-foreground">
-        <MessageCircleQuestionMarkIcon className="size-3.5" />
+      {/* Orange is the reader's turn, and nothing else: here it is. */}
+      <div className="flex items-center gap-2 text-(length:--customer-note) font-medium text-warning-foreground">
+        <span aria-hidden="true" className="size-1.75 rounded-full bg-warning" />
         <T>The team needs your answer</T>
       </div>
       {props.questions.map((question, index) => {
@@ -57,7 +59,7 @@ export function CustomerChoiceCard(props: {
         return (
           <div
             key={question.question + question.options[0]?.label}
-            className="flex flex-col gap-2 not-first:border-t not-first:border-border/60 not-first:pt-3.5"
+            className="flex flex-col gap-2 not-first:border-t not-first:border-border not-first:pt-3.5"
           >
             {question.question === "" ? null : (
               <div className="font-semibold">
@@ -81,9 +83,7 @@ export function CustomerChoiceCard(props: {
                     disabled={disabled}
                     className={cn(
                       "flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition-colors disabled:cursor-default disabled:opacity-60",
-                      selected
-                        ? "bg-primary/8 ring-1 ring-primary/15 ring-inset"
-                        : "hover:bg-muted",
+                      selected ? "bg-muted ring-1 ring-foreground/12 ring-inset" : "hover:bg-muted",
                     )}
                     onClick={() => {
                       const next = change(index, (was) =>
@@ -112,7 +112,7 @@ export function CustomerChoiceCard(props: {
                     </span>
                     <span className="min-w-0 flex-1 wrap-anywhere">{option.label}</span>
                     {option.recommended ? (
-                      <span className="shrink-0 rounded-full bg-success/12 px-2 py-px text-xs text-success-foreground">
+                      <span className="shrink-0 rounded-md bg-foreground/6 px-2 py-px text-xs text-muted-foreground">
                         <T>Recommended</T>
                       </span>
                     ) : null}
@@ -122,7 +122,7 @@ export function CustomerChoiceCard(props: {
               <label
                 className={cn(
                   "flex cursor-text items-center gap-2.5 rounded-xl px-3 py-2 transition-colors focus-within:bg-muted hover:bg-muted",
-                  answer.typed.trim() !== "" && "bg-primary/8 ring-1 ring-primary/15 ring-inset",
+                  answer.typed.trim() !== "" && "bg-muted ring-1 ring-foreground/12 ring-inset",
                 )}
               >
                 <PencilLineIcon className="size-4 shrink-0 text-muted-foreground" />
@@ -153,7 +153,7 @@ export function CustomerChoiceCard(props: {
         <button
           type="button"
           disabled={disabled}
-          className="-ml-2 cursor-pointer rounded-full px-3 py-1 text-(length:--customer-note) text-muted-foreground hover:bg-muted disabled:cursor-default disabled:opacity-40"
+          className="-ml-2 cursor-pointer rounded-lg px-3 py-1 text-(length:--customer-note) text-muted-foreground hover:bg-muted disabled:cursor-default disabled:opacity-40"
           onClick={props.onSkip}
         >
           <T>Skip</T>
@@ -161,7 +161,7 @@ export function CustomerChoiceCard(props: {
         <button
           type="button"
           disabled={disabled || !answers.some(isDeskChoiceAnswered)}
-          className="cursor-pointer rounded-full bg-primary px-4 py-1.5 font-medium text-primary-foreground disabled:cursor-default disabled:opacity-40"
+          className={button("ink", "small")}
           onClick={() => send(answers)}
         >
           <T>Send answer</T>
@@ -183,7 +183,10 @@ export function ClosedChoices(props: { questions: ReadonlyArray<DeskChoiceQuesti
           {question.question === "" ? null : <div>{question.question}</div>}
           <div className="flex flex-wrap gap-1.5">
             {question.options.map((option) => (
-              <span key={option.label} className="rounded-lg border border-border px-2.5 py-0.5">
+              <span
+                key={option.label}
+                className="rounded-lg px-2.5 py-0.5 shadow-(--customer-shadow-line)"
+              >
                 {option.label}
               </span>
             ))}

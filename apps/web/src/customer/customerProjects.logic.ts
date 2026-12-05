@@ -15,7 +15,7 @@ import { formatRelativeTimeLabel } from "../timestampFormat";
 
 export type { CustomerProject, CustomerProjectStatus };
 
-export function customerStatus(thread: EnvironmentThreadShell): CustomerProjectStatus {
+function customerStatus(thread: EnvironmentThreadShell): CustomerProjectStatus {
   switch (resolveSidebarThreadStatus(thread)) {
     case "input":
     case "request":

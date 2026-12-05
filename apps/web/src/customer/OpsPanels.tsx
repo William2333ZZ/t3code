@@ -1,14 +1,18 @@
 import { Link } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
+import { ArrowUpRightIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../components/ui/tooltip";
 import { cn } from "../lib/utils";
 import { formatElapsedDurationLabel } from "../timestampFormat";
 import { OpsCompanion } from "./OpsCompanion";
-import { StartBox } from "./CustomerHome";
+import { HOME_COLUMN, HOME_PAGE, HomeHeading, HomeStart } from "./CustomerHome";
+import { PROJECT_SHELF } from "./CustomerProjectCard";
+import { button, CARD, EMPTY, FIELD, LIST, MORE } from "./looks";
 import {
-  inFlight,
   lastFinished,
+  movingAlong,
   needsYou,
   opsEmployeeBusy,
   projectStatus,
@@ -20,18 +24,12 @@ import {
   type OpsProjectStatus,
 } from "./opsOverview.logic";
 import { connectOps, disconnectOps, type OpsState } from "./opsSource";
+import { ProjectCover } from "./ProjectCover";
+import { TaskBar } from "./TeamProgress";
 import { useFaceProjects, useNowMs } from "./useFaceData";
 
 const HOME_NEEDS_COUNT = 5;
 const HOME_PROJECT_COUNT = 8;
-
-function Panel(props: { className?: string; children: ReactNode }) {
-  return (
-    <div className={cn("rounded-2xl bg-card shadow-(--customer-shadow-line)", props.className)}>
-      {props.children}
-    </div>
-  );
-}
 
 function SectionTitle(props: { title: ReactNode; note?: ReactNode; more?: ReactNode }) {
   return (
@@ -64,9 +62,9 @@ export function OpsConnectCard(props: { lost?: boolean }) {
     else setFailed(true);
   };
   return (
-    <Panel className="flex flex-col gap-3 p-5">
+    <div className={cn(CARD, "flex flex-col gap-3 p-5")}>
       <div>
-        <div className="text-base font-semibold">
+        <div className="text-(length:--customer-body) font-semibold">
           {props.lost ? (
             <T>The operations data stopped answering</T>
           ) : (
@@ -96,12 +94,12 @@ export function OpsConnectCard(props: { lost?: boolean }) {
           onChange={(event) => setLink(event.target.value)}
           placeholder="https://…/ops/enter/…"
           aria-label={gt("Console link")}
-          className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-1.5"
+          className={cn(FIELD, "flex-1")}
         />
         <button
           type="submit"
           disabled={busy || link.trim() === ""}
-          className="rounded-lg bg-primary px-3.5 py-1.5 font-medium text-primary-foreground disabled:opacity-50"
+          className={cn(button("ink"), "h-9")}
         >
           <T context="button: connect to the operations data">Connect</T>
         </button>
@@ -113,7 +111,7 @@ export function OpsConnectCard(props: { lost?: boolean }) {
           </T>
         </div>
       ) : null}
-    </Panel>
+    </div>
   );
 }
 
@@ -137,7 +135,6 @@ function NeedsYouRow(props: { item: NeedsYou }) {
   const { item } = props;
   const local = useLocalProject(item.project);
   const nowMs = useNowMs();
-  const stuck = item.kind === "stuck";
   const since =
     item.kind === "stuck"
       ? item.since === null
@@ -145,23 +142,20 @@ function NeedsYouRow(props: { item: NeedsYou }) {
         : formatElapsedDurationLabel(item.since, nowMs, messages)
       : gt("{minutes} min", { minutes: item.minutes });
   return (
-    <div className="flex items-start gap-3.5 px-5 py-4">
-      <span
-        className={cn(
-          "mt-0.5 shrink-0 rounded-lg px-2 text-xs/5 font-semibold",
-          stuck ? "bg-error/10 text-error-foreground" : "bg-warning/15 text-warning-foreground",
-        )}
-      >
-        {stuck
-          ? gt("Stuck", { $context: "badge: work failed and needs a person" })
-          : gt("Customer waiting")}
-      </span>
+    <div className="flex items-center gap-3 py-3">
+      <span aria-hidden="true" className="size-1.75 shrink-0 rounded-full bg-warning" />
       <div className="min-w-0 flex-1">
         <div className="truncate font-semibold">
           {item.project}
           {item.title ? `：${item.title}` : ""}
         </div>
         <div className="truncate text-(length:--customer-note) text-muted-foreground">
+          <span className="font-medium text-warning-foreground">
+            {item.kind === "stuck"
+              ? gt("Stuck", { $context: "badge: work failed and needs a person" })
+              : gt("Customer waiting")}
+          </span>
+          {" · "}
           {item.kind === "stuck"
             ? (item.reason ?? gt("It did not go through"))
             : item.customer
@@ -173,7 +167,7 @@ function NeedsYouRow(props: { item: NeedsYou }) {
         </div>
       </div>
       {since ? (
-        <span className="shrink-0 text-(length:--customer-note) text-muted-foreground">
+        <span className="shrink-0 text-(length:--customer-note) text-muted-foreground tabular-nums">
           {since}
         </span>
       ) : null}
@@ -182,7 +176,7 @@ function NeedsYouRow(props: { item: NeedsYou }) {
           to="/c/$environmentId/$projectId"
           params={local.projectRef}
           search={{ view: "backstage" }}
-          className="shrink-0 rounded-lg bg-primary px-3 py-1 text-(length:--customer-note) font-medium text-primary-foreground"
+          className={button("lined", "small")}
         >
           <T context="button: open the project behind the scenes">Take a look</T>
         </Link>
@@ -192,19 +186,16 @@ function NeedsYouRow(props: { item: NeedsYou }) {
 }
 
 export function NeedsYouList(props: { items: ReadonlyArray<NeedsYou> }) {
-  if (props.items.length === 0) {
-    return (
-      <Panel className="px-5 py-6 text-center text-muted-foreground">
-        <T>Nothing needs you. Everything under way is moving.</T>
-      </Panel>
-    );
-  }
   return (
-    <Panel className="flex flex-col divide-y divide-border">
-      {props.items.map((item) => (
-        <NeedsYouRow key={item.key} item={item} />
-      ))}
-    </Panel>
+    <div className={LIST}>
+      {props.items.length === 0 ? (
+        <div className="py-3.5 text-muted-foreground">
+          <T>Nothing needs you. Everything under way is moving.</T>
+        </div>
+      ) : (
+        props.items.map((item) => <NeedsYouRow key={item.key} item={item} />)
+      )}
+    </div>
   );
 }
 
@@ -220,16 +211,8 @@ function useStatusLabel(): Record<OpsProjectStatus, string> {
   };
 }
 
-const STATUS_DOT: Record<OpsProjectStatus, string> = {
-  stuck: "bg-error",
-  queued: "bg-warning",
-  working: "bg-info",
-  checking: "bg-info",
-  live: "bg-success",
-  quiet: "bg-border",
-};
-
-function OpsProjectCard(props: { overview: OpsOverview; project: OpsProject }) {
+/** One project of the service: its page, or who has it in hand, then its name and how it stands. */
+function OpsProjectCard(props: { base: string; overview: OpsOverview; project: OpsProject }) {
   const gt = useGT();
   const labels = useStatusLabel();
   const { project } = props;
@@ -237,50 +220,84 @@ function OpsProjectCard(props: { overview: OpsOverview; project: OpsProject }) {
   const recent = lastFinished(props.overview, project);
   const address = project.environment?.serving ? project.environment.address : null;
   return (
-    <Panel className="flex flex-col gap-2 p-4">
-      <div className="flex items-center gap-2">
-        <span className={cn("size-2 shrink-0 rounded-full", STATUS_DOT[status])} />
-        <span className="min-w-0 flex-1 truncate font-semibold">{project.name}</span>
+    <div className="flex min-w-0 flex-col" data-testid="ops-project-card" data-status={status}>
+      <ProjectCover
+        title={project.name}
+        page={
+          address
+            ? { kind: "live", src: address, version: project.environment?.published_at ?? "" }
+            : null
+        }
+        task={task}
+        employees={props.overview.employees}
+        base={props.base}
+      />
+      <div className="mt-2.75 flex items-baseline gap-2 px-0.5">
+        <span className="min-w-0 flex-1 truncate text-sm/5 font-semibold">{project.name}</span>
+        <span className="max-w-2/5 shrink-0 truncate text-xs text-muted-foreground">
+          {project.customers.length > 0 ? project.customers.join("、") : <T>No customer yet</T>}
+        </span>
       </div>
-      <div className="text-(length:--customer-note) text-muted-foreground">
-        {project.customers.length > 0 ? project.customers.join("、") : <T>No customer yet</T>}
-      </div>
-      <div className="text-(length:--customer-note)">
-        <span className="font-medium">{labels[status]}</span>
-        {task?.summary ? <span className="text-muted-foreground"> · {task.summary}</span> : null}
+      <div className="mt-0.5 flex items-center gap-1.75 px-0.5 text-(length:--customer-note) text-muted-foreground">
+        {status === "stuck" ? (
+          <span aria-hidden="true" className="size-1.75 shrink-0 rounded-full bg-warning" />
+        ) : task !== null ? (
+          <TaskBar task={task} className="w-10 shrink-0" />
+        ) : status === "live" ? (
+          <span aria-hidden="true" className="size-1.75 shrink-0 rounded-full bg-success" />
+        ) : null}
+        <span className="min-w-0 truncate">
+          <span className={status === "stuck" ? "font-medium text-warning-foreground" : undefined}>
+            {labels[status]}
+          </span>
+          {task?.summary ? ` · ${task.summary}` : ""}
+        </span>
       </div>
       {task === null && recent !== null ? (
-        <div className="truncate text-(length:--customer-note) text-muted-foreground">
+        <div className="mt-0.5 truncate px-0.5 text-(length:--customer-note) text-muted-foreground">
           {gt("Last: {title}, {summary}", { title: recent.title, summary: recent.summary ?? "" })}
         </div>
       ) : null}
       {address ? (
-        <a
-          href={address}
-          target="_blank"
-          rel="noreferrer"
-          className="truncate text-(length:--customer-note) text-info hover:underline"
-        >
-          {address}
-        </a>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <a
+                href={address}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-0.5 flex items-center gap-0.5 self-start px-0.5 text-(length:--customer-note) text-muted-foreground underline decoration-foreground/20 underline-offset-3 hover:text-foreground"
+              />
+            }
+          >
+            <T>Open the site</T>
+            <ArrowUpRightIcon aria-hidden="true" className="size-3.5" />
+          </TooltipTrigger>
+          <TooltipPopup side="bottom">{address.replace(/^https?:\/\//, "")}</TooltipPopup>
+        </Tooltip>
       ) : null}
-    </Panel>
+    </div>
   );
 }
 
-export function OpsProjectGrid(props: { overview: OpsOverview; limit?: number }) {
+export function OpsProjectGrid(props: { base: string; overview: OpsOverview; limit?: number }) {
   const shown = projectsByStatus(props.overview).slice(0, props.limit);
   if (shown.length === 0) {
     return (
-      <Panel className="px-5 py-6 text-center text-muted-foreground">
+      <div className={EMPTY}>
         <T>No projects yet.</T>
-      </Panel>
+      </div>
     );
   }
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3.5">
+    <div className={PROJECT_SHELF}>
       {shown.map((project) => (
-        <OpsProjectCard key={project.name} overview={props.overview} project={project} />
+        <OpsProjectCard
+          key={project.name}
+          base={props.base}
+          overview={props.overview}
+          project={project}
+        />
       ))}
     </div>
   );
@@ -325,28 +342,18 @@ function TeamRow(props: { base: string; employee: OpsEmployee }) {
   const stateLabel = useEmployeeStateLabel();
   const { employee } = props;
   return (
-    <div className="flex items-center gap-3 px-4 py-2.5">
-      <OpsCompanion base={props.base} employee={employee} size={40} />
+    <div className="flex min-w-0 items-center gap-3">
+      <OpsCompanion base={props.base} employee={employee} size={40} tile="fill" />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-1.5">
-          <span className="font-semibold">{employee.name}</span>
-          <span className="text-xs text-muted-foreground">{roleLabel(employee.role)}</span>
+          <span className="truncate font-semibold">{employee.name}</span>
+          <span className="shrink-0 text-xs text-muted-foreground">{roleLabel(employee.role)}</span>
         </div>
         <div className="truncate text-(length:--customer-note) text-muted-foreground">
           {employee.doing ?? stateLabel(employee.state)}
         </div>
       </div>
     </div>
-  );
-}
-
-function OpsTeamPanel(props: { base: string; overview: OpsOverview }) {
-  return (
-    <Panel className="flex flex-col py-1.5">
-      {props.overview.employees.map((employee) => (
-        <TeamRow key={employee.id} base={props.base} employee={employee} />
-      ))}
-    </Panel>
   );
 }
 
@@ -358,56 +365,46 @@ export function OpsHome(props: { state: Extract<OpsState, { status: "ready" | "l
   const { overview } = props.state;
   if (overview === null) return <OpsConnectCard lost />;
   const items = needsYou(overview);
-  const moving = Math.max(0, inFlight(overview) - items.length);
+  const moving = movingAlong(overview);
   const busy = overview.employees.filter((employee) => opsEmployeeBusy(employee.state)).length;
   const free = overview.employees.length - busy;
-  const faces = overview.employees.slice(0, 3);
   return (
-    <main className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-12 pt-10 pb-8">
-      {props.state.status === "lost" ? <OpsConnectCard lost /> : null}
-      <div className="flex items-center gap-4">
-        <div className="flex items-end -space-x-2">
-          {faces.map((employee) => (
-            <OpsCompanion key={employee.id} base={props.state.base} employee={employee} size={52} />
-          ))}
-        </div>
-        <div>
-          <h1 className="text-3xl/9.5 font-bold tracking-tight">
-            {greeting}{" "}
-            {items.length > 0
-              ? gt(
-                  "{needYou, plural, =1 {1 thing needs you} other {{needYou} things need you}}, {moving} more moving along.",
-                  { needYou: items.length, moving },
-                )
-              : moving > 0
-                ? gt("Nothing needs you; {moving} moving along.", { moving })
-                : gt("Nothing needs you, and nothing is under way.")}
-          </h1>
-          <div className="text-muted-foreground">
-            {gt("{merged} launched today. {busy} of the team busy, {free} free.", {
-              merged: overview.counters.merged_today,
-              busy,
-              free,
-            })}
-          </div>
-        </div>
-      </div>
-      <StartBox
+    <main className={HOME_PAGE}>
+      <HomeHeading
+        note={gt("{merged} launched today. {busy} of the team busy, {free} free.", {
+          merged: overview.counters.merged_today,
+          busy,
+          free,
+        })}
+      >
+        {greeting}{" "}
+        {items.length > 0
+          ? moving > 0
+            ? gt(
+                "{needYou, plural, =1 {1 thing needs you} other {{needYou} things need you}}, {moving} more moving along.",
+                { needYou: items.length, moving },
+              )
+            : gt("{needYou, plural, =1 {1 thing needs you.} other {{needYou} things need you.}}", {
+                needYou: items.length,
+              })
+          : moving > 0
+            ? gt("Nothing needs you; {moving} moving along.", { moving })
+            : gt("Nothing needs you, and nothing is under way.")}
+      </HomeHeading>
+      <HomeStart
         prompt={prompt}
         onPrompt={setPrompt}
         placeholder={gt("Ask the team, or start a project for a customer.")}
       />
-      <div className="grid grid-cols-[minmax(0,1fr)_300px] gap-5">
-        <section className="flex min-w-0 flex-col gap-3">
+      <div className={cn(HOME_COLUMN, "mt-11.5 gap-10")}>
+        {props.state.status === "lost" ? <OpsConnectCard lost /> : null}
+        <section className="flex flex-col gap-3">
           <SectionTitle
             title={<T>Needs you</T>}
-            note={<T>Most urgent first</T>}
+            note={items.length > 1 ? <T>Most urgent first</T> : null}
             more={
               items.length > HOME_NEEDS_COUNT ? (
-                <Link
-                  to="/c/attention"
-                  className="text-(length:--customer-note) text-muted-foreground"
-                >
+                <Link to="/c/attention" className={MORE}>
                   {gt("All {count} ›", { count: items.length })}
                 </Link>
               ) : null
@@ -415,41 +412,42 @@ export function OpsHome(props: { state: Extract<OpsState, { status: "ready" | "l
           />
           <NeedsYouList items={items.slice(0, HOME_NEEDS_COUNT)} />
         </section>
-        <section className="flex flex-col gap-3">
+        <section className="flex flex-col gap-3.5">
           <SectionTitle
             title={<T>Team</T>}
             more={
-              <Link to="/c/team" className="text-(length:--customer-note) text-muted-foreground">
+              <Link to="/c/team" className={MORE}>
                 {gt("All ›")}
               </Link>
             }
           />
-          <OpsTeamPanel base={props.state.base} overview={overview} />
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-x-5 gap-y-4">
+            {overview.employees.map((employee) => (
+              <TeamRow key={employee.id} base={props.state.base} employee={employee} />
+            ))}
+          </div>
         </section>
+        <section className="flex flex-col gap-3.5">
+          <SectionTitle
+            title={<T>All projects</T>}
+            more={
+              overview.projects.length > HOME_PROJECT_COUNT ? (
+                <Link to="/c/projects" className={MORE}>
+                  {gt("All {count} ›", { count: overview.projects.length })}
+                </Link>
+              ) : null
+            }
+          />
+          <OpsProjectGrid base={props.state.base} overview={overview} limit={HOME_PROJECT_COUNT} />
+        </section>
+        <button
+          type="button"
+          onClick={disconnectOps}
+          className="cursor-pointer self-start text-xs text-muted-foreground hover:text-foreground"
+        >
+          <T>Disconnect the operations data</T>
+        </button>
       </div>
-      <section className="flex flex-col gap-3">
-        <SectionTitle
-          title={<T>All projects</T>}
-          more={
-            overview.projects.length > HOME_PROJECT_COUNT ? (
-              <Link
-                to="/c/projects"
-                className="text-(length:--customer-note) text-muted-foreground"
-              >
-                {gt("All {count} ›", { count: overview.projects.length })}
-              </Link>
-            ) : null
-          }
-        />
-        <OpsProjectGrid overview={overview} limit={HOME_PROJECT_COUNT} />
-      </section>
-      <button
-        type="button"
-        onClick={disconnectOps}
-        className="self-start text-xs text-muted-foreground hover:text-foreground"
-      >
-        <T>Disconnect the operations data</T>
-      </button>
     </main>
   );
 }

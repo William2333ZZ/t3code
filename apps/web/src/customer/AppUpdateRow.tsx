@@ -73,7 +73,7 @@ export function AppUpdateRow() {
           "ml-auto truncate",
           action === "none"
             ? "text-muted-foreground hover:text-foreground disabled:hover:text-muted-foreground"
-            : "rounded-md bg-primary px-2 py-0.5 font-semibold text-primary-foreground",
+            : "cursor-pointer rounded-md bg-primary px-2 py-0.5 font-medium text-primary-foreground",
         )}
       >
         {label}

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { OpsTask } from "./opsOverview.logic";
 import {
+  cardLine,
   conversationTasks,
   newlySettled,
   projectTask,
@@ -126,7 +127,7 @@ describe("conversationTasks", () => {
 });
 
 describe("teamHands", () => {
-  it("names who holds the conversation's unfinished work, once each, not the finished", () => {
+  it("names who holds the unfinished work, once each, not the finished", () => {
     const making = task({
       id: "a",
       desk_thread: "t1",
@@ -142,7 +143,7 @@ describe("teamHands", () => {
       worker: "Polaris",
     });
     const done = task({ id: "c", desk_thread: "t1", worker: "Vega" });
-    const hands = teamHands({ tasks: [making, again, done], projects: [], employees: [] }, "t1");
+    const hands = teamHands([making, again, done], []);
     expect(hands.map((hand) => hand.name)).toEqual(["Polaris"]);
   });
 });
@@ -163,6 +164,34 @@ describe("projectTask", () => {
     });
     expect(projectTask([busy, done, stopped], "aibox-site")?.id).toBe("c");
     expect(projectTask([busy, done, { ...stopped, dropped: true }], "aibox-site")?.id).toBe("b");
+  });
+});
+
+describe("cardLine", () => {
+  it("says what waits for the reader before what the team is doing, and that before the page", () => {
+    const card = {
+      status: "idle" as const,
+      updatedAt: "2026-11-27T13:00:00Z",
+      task: null,
+      live: null,
+    };
+    const mark = (over: Partial<Parameters<typeof cardLine>[0]>) =>
+      cardLine({ ...card, ...over }, Date.parse("2026-11-27T14:00:00Z"), resolve as never).mark;
+    const live = { publishedAt: null };
+    const busy = task({ state: "working", live: false });
+    const queued = task({ state: "queued", live: false, worker: null });
+    const stopped = task({ state: "failed", live: false });
+    expect(mark({})).toBe("none");
+    expect(mark({ live })).toBe("live");
+    expect(mark({ live, task: task({}) })).toBe("live");
+    expect(mark({ live, task: queued })).toBe("bar");
+    expect(mark({ task: queued, status: "working" })).toBe("busy");
+    expect(mark({ task: busy, status: "working" })).toBe("bar");
+    expect(mark({ task: busy, status: "failed" })).toBe("turn");
+    expect(mark({ task: stopped, status: "working" })).toBe("turn");
+    expect(mark({ task: busy, status: "needs-answer" })).toBe("turn");
+    // A try that was left asks nothing of the reader, so the card says how its page is.
+    expect(mark({ live, task: { ...stopped, dropped: true } })).toBe("live");
   });
 });
 

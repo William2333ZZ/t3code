@@ -14,15 +14,16 @@ import {
 } from "./attention.logic";
 import { Companion } from "./Companion";
 import type { CompanionAnimation } from "./companion.logic";
-import { HomeCrew, StartBox, usePrimaryEmployee } from "./CustomerHome";
-import { CustomerProjectCard } from "./CustomerProjectCard";
+import { HOME_COLUMN, HOME_PAGE, HomeHeading, HomeStart, usePrimaryEmployee } from "./CustomerHome";
+import { CustomerProjectCard, PROJECT_SHELF } from "./CustomerProjectCard";
+import { button, CARD, EMPTY, MORE, PAGE, PAGE_TITLE } from "./looks";
 import { needsYou } from "./opsOverview.logic";
 import { NeedsYouList, OpsConnectCard, OpsHome } from "./OpsPanels";
 import { useOpsOverview } from "./opsSource";
 import { useFaceProjects } from "./useFaceData";
 
 const HOME_ATTENTION_COUNT = 6;
-const HOME_PROJECT_COUNT = 8;
+const HOME_PROJECT_COUNT = 9;
 
 const KIND_ANIMATION: Record<AttentionKind, CompanionAnimation> = {
   failed: "failed",
@@ -41,7 +42,6 @@ function AttentionCard({ item, nowMs }: { item: AttentionItem; nowMs: number }) 
   const messages = useMessages();
   const employee = usePrimaryEmployee();
   const { thread } = item;
-  const urgent = item.kind === "failed";
   const badge = {
     failed: gt("Stuck", { $context: "badge: the work failed and needs a person" }),
     limited: gt("Out of quota", { $context: "badge: the assistant hit a usage limit" }),
@@ -69,26 +69,17 @@ function AttentionCard({ item, nowMs }: { item: AttentionItem; nowMs: number }) 
           }),
   }[item.kind];
   return (
-    <div
-      className="flex flex-col gap-2.5 rounded-2xl bg-card p-4 shadow-(--customer-shadow-line)"
-      data-testid="operator-attention-card"
-    >
-      <div className="flex items-center gap-2">
-        <span
-          className={cn(
-            "rounded-lg px-2 text-xs/5 font-semibold",
-            urgent ? "bg-error/10 text-error-foreground" : "bg-warning/15 text-warning-foreground",
-          )}
-        >
-          {badge}
-        </span>
+    <div className={cn(CARD, "flex flex-col gap-2.5 p-4")} data-testid="operator-attention-card">
+      <div className="flex items-center gap-1.75 text-(length:--customer-note)">
+        <span aria-hidden="true" className="size-1.75 shrink-0 rounded-full bg-warning" />
+        <span className="font-medium text-warning-foreground">{badge}</span>
         {item.since !== null && item.kind !== "long-work" ? (
-          <span className="text-(length:--customer-note) text-muted-foreground">
+          <span className="text-muted-foreground">
             {formatElapsedDurationLabel(item.since, nowMs, messages)}
           </span>
         ) : null}
       </div>
-      <div className="line-clamp-2 text-base/5.5 font-semibold">
+      <div className="line-clamp-2 text-(length:--customer-body)/5.5 font-semibold">
         {item.projectTitle}
         {thread.title !== "" && thread.title !== item.projectTitle ? `: ${thread.title}` : ""}
       </div>
@@ -98,6 +89,7 @@ function AttentionCard({ item, nowMs }: { item: AttentionItem; nowMs: number }) 
           animation={KIND_ANIMATION[item.kind]}
           size={28}
           seed={employee?.id ?? thread.id}
+          tile="fill"
         />
         <span className="min-w-0 flex-1 truncate">{detail}</span>
       </div>
@@ -106,7 +98,7 @@ function AttentionCard({ item, nowMs }: { item: AttentionItem; nowMs: number }) 
           to="/c/$environmentId/$projectId"
           params={item.projectRef}
           search={{ view: "backstage", thread: thread.id }}
-          className="rounded-lg bg-primary px-3.5 py-1.25 font-medium text-primary-foreground"
+          className={button("ink")}
         >
           <T context="button: open the project behind the scenes">Take a look</T>
         </Link>
@@ -117,7 +109,7 @@ function AttentionCard({ item, nowMs }: { item: AttentionItem; nowMs: number }) 
 
 function AttentionGrid(props: { items: ReadonlyArray<AttentionItem>; nowMs: number }) {
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-3.5">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4">
       {props.items.map((item) => (
         <AttentionCard
           key={`${item.thread.environmentId}:${item.thread.id}`}
@@ -151,89 +143,81 @@ function LocalOperatorHome(props: { lost: boolean }) {
   const idle = projects.filter((project) => project.status === "idle").length;
 
   return (
-    <main className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-12 pt-10 pb-8">
-      <OpsConnectCard lost={props.lost} />
-      <div className="flex items-center gap-4">
-        <HomeCrew size={52} />
-        <div>
-          <h1 className="text-3xl/9.5 font-bold tracking-tight" data-testid="operator-headline">
-            {ready
-              ? operatorHeadline(summary, new Date(nowMs).getHours(), messages)
-              : gt("Looking at how things stand…")}
-          </h1>
-          {ready ? (
-            <div className="text-muted-foreground">
-              {gt(
+    <main className={HOME_PAGE}>
+      <HomeHeading
+        testId="operator-headline"
+        note={
+          ready
+            ? gt(
                 "{total, plural, =1 {1 project} other {{total} projects}} · {moving} moving · {idle} resting",
                 { total: summary.total, moving: summary.moving, idle },
-              )}
-            </div>
-          ) : null}
-        </div>
-      </div>
-      <StartBox
+              )
+            : null
+        }
+      >
+        {ready
+          ? operatorHeadline(summary, new Date(nowMs).getHours(), messages)
+          : gt("Looking at how things stand…")}
+      </HomeHeading>
+      <HomeStart
         prompt={prompt}
         onPrompt={setPrompt}
         placeholder={gt(
           "Ask your assistant, or start a project. For example: why does the sign-up page keep failing?",
         )}
       />
-      {attention.length > 0 ? (
-        <section className="flex flex-col gap-3">
-          <div className="flex items-baseline gap-2">
-            <h2 className="text-base font-semibold">
-              <T>Needs you</T>
+      <div className={cn(HOME_COLUMN, "mt-11.5 gap-10")}>
+        <OpsConnectCard lost={props.lost} />
+        {attention.length > 0 ? (
+          <section className="flex flex-col gap-3.5">
+            <div className="flex items-baseline gap-2">
+              <h2 className="text-base font-semibold">
+                <T>Needs you</T>
+              </h2>
+              <span className="text-(length:--customer-note) text-muted-foreground">
+                <T>Most urgent first</T>
+              </span>
+              <span className="flex-1" />
+              {attention.length > HOME_ATTENTION_COUNT ? (
+                <Link to="/c/attention" className={MORE}>
+                  {gt("All {count} ›", { count: attention.length })}
+                </Link>
+              ) : null}
+            </div>
+            <AttentionGrid items={attention.slice(0, HOME_ATTENTION_COUNT)} nowMs={nowMs} />
+          </section>
+        ) : null}
+        <section className="flex flex-col gap-3.5">
+          <div className="flex items-baseline">
+            <h2 className="flex-1 text-base font-semibold">
+              <T>All projects</T>
             </h2>
-            <span className="text-(length:--customer-note) text-muted-foreground">
-              <T>Most urgent first</T>
-            </span>
-            <span className="flex-1" />
-            {attention.length > HOME_ATTENTION_COUNT ? (
-              <Link
-                to="/c/attention"
-                className="text-(length:--customer-note) text-muted-foreground"
-              >
-                {gt("All {count} ›", { count: attention.length })}
+            {projects.length > HOME_PROJECT_COUNT ? (
+              <Link to="/c/projects" className={MORE}>
+                {gt("All {count} ›", { count: projects.length })}
               </Link>
             ) : null}
           </div>
-          <AttentionGrid items={attention.slice(0, HOME_ATTENTION_COUNT)} nowMs={nowMs} />
-        </section>
-      ) : null}
-      <section className="flex flex-col gap-3">
-        <div className="flex items-center">
-          <h2 className="text-base font-semibold">
-            <T>All projects</T>
-          </h2>
-          <span className="flex-1" />
-          {projects.length > HOME_PROJECT_COUNT ? (
-            <Link to="/c/projects" className="text-(length:--customer-note) text-muted-foreground">
-              {gt("All {count} ›", { count: projects.length })}
-            </Link>
-          ) : null}
-        </div>
-        {projects.length > 0 ? (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3.5">
-            {projects.slice(0, HOME_PROJECT_COUNT).map((project) => {
-              const kind = attentionByProject.get(
-                `${project.projectRef.environmentId}\0${project.projectRef.projectId}`,
-              )?.kind;
-              return (
+          {projects.length > 0 ? (
+            <div className={PROJECT_SHELF}>
+              {projects.slice(0, HOME_PROJECT_COUNT).map((project) => (
                 <CustomerProjectCard
                   key={`${project.projectRef.environmentId}:${project.projectRef.projectId}`}
                   project={project}
                   showOwner
-                  attention={kind === undefined ? null : kind === "failed" ? "urgent" : "waiting"}
+                  attention={attentionByProject.has(
+                    `${project.projectRef.environmentId}\0${project.projectRef.projectId}`,
+                  )}
                 />
-              );
-            })}
-          </div>
-        ) : (
-          <div className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-muted-foreground">
-            {ready ? <T>No projects yet.</T> : <T>Loading projects…</T>}
-          </div>
-        )}
-      </section>
+              ))}
+            </div>
+          ) : (
+            <div className={EMPTY}>
+              {ready ? <T>No projects yet.</T> : <T>Loading projects…</T>}
+            </div>
+          )}
+        </section>
+      </div>
     </main>
   );
 }
@@ -245,8 +229,8 @@ export function OperatorAttentionPage() {
   const ops = useOpsOverview();
   const overview = ops.status === "ready" || ops.status === "lost" ? ops.overview : null;
   return (
-    <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-12 pt-10 pb-8">
-      <h1 className="text-2xl font-bold">
+    <main className={PAGE}>
+      <h1 className={PAGE_TITLE}>
         <T>Needs you</T>
       </h1>
       {overview !== null ? (
@@ -254,7 +238,7 @@ export function OperatorAttentionPage() {
       ) : attention.length > 0 ? (
         <AttentionGrid items={attention} nowMs={nowMs} />
       ) : (
-        <div className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-muted-foreground">
+        <div className={EMPTY}>
           {ready ? <T>Nothing needs you right now.</T> : <T>Looking at how things stand…</T>}
         </div>
       )}
