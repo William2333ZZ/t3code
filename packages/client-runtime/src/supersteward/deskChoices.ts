@@ -107,3 +107,23 @@ export function deskChoiceReply(
   });
   return lines.join("\n");
 }
+
+/**
+ * The answer that takes the front desk's advice: the options it marked, or `otherwise`, a sentence
+ * leaving it the choice, when a question has none marked.
+ */
+export function deskRecommendedReply(
+  questions: ReadonlyArray<DeskChoiceQuestion>,
+  otherwise: string,
+): string {
+  const picks = questions.map((question) => {
+    const labels = question.options.filter((option) => option.recommended).map((o) => o.label);
+    return question.multi ? labels : labels.slice(0, 1);
+  });
+  return picks.every((labels) => labels.length > 0)
+    ? deskChoiceReply(
+        questions,
+        picks.map((picked) => ({ picked, typed: "" })),
+      )
+    : otherwise;
+}

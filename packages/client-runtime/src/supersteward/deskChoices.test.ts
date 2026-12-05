@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { deskChoiceReply, openDeskChoices, readDeskChoices } from "./deskChoices.ts";
+import {
+  deskChoiceReply,
+  deskRecommendedReply,
+  openDeskChoices,
+  readDeskChoices,
+} from "./deskChoices.ts";
 
 const REPLY = [
   "W/S 漂移修好了。",
@@ -67,5 +72,16 @@ describe("deskChoiceReply", () => {
     expect(
       deskChoiceReply(questions, [undefined, { picked: ["多地图"], typed: " 再加联机 " }]),
     ).toBe("「扩展里先做哪几样?」已选:多地图、再加联机");
+  });
+});
+
+describe("deskRecommendedReply", () => {
+  it("picks what the front desk marked, and leaves it the choice when a question has no mark", () => {
+    const { questions } = readDeskChoices(REPLY);
+    expect(deskRecommendedReply(questions, "你定")).toBe(
+      "「人物形象怎么做?」已选:B 游戏里也能看见全身\n「扩展里先做哪几样?」已选:背包和倍镜",
+    );
+    const unmarked = readDeskChoices("先做哪个?\n- ( ) 甲\n- ( ) 乙").questions;
+    expect(deskRecommendedReply([...questions, ...unmarked], "你定")).toBe("你定");
   });
 });

@@ -52,6 +52,8 @@ function AssistantRow(props: {
   speaker: { employee: EnvironmentEmployee | undefined; note: string | null } | null;
   /** True while this reply's questions are the card under the conversation. */
   choicesOpen: boolean;
+  /** True while a reader who is not the customer sees questions the customer has yet to answer. */
+  choicesWaiting: boolean;
   onDocument: (path: string) => void;
 }) {
   // A streaming reply's row holds still while its text grows; the text comes from its own atom.
@@ -78,7 +80,9 @@ function AssistantRow(props: {
           isStreaming={props.row.streaming}
         />
       )}
-      {questions.length > 0 && !props.choicesOpen ? <ClosedChoices questions={questions} /> : null}
+      {questions.length > 0 && !props.choicesOpen ? (
+        <ClosedChoices questions={questions} waiting={props.choicesWaiting} />
+      ) : null}
     </div>
   );
 }
@@ -101,6 +105,8 @@ export function CustomerConversation({
   workStartedAt: string | null;
   /** The reply whose questions are being asked in a card below, if any. */
   openChoicesId: string | null;
+  /** The reply whose questions wait on the customer, for someone reading along. */
+  waitingChoicesId?: string | null;
   /** Opens a document the assistant linked to. */
   onDocument: (path: string) => void;
   children: ReactNode;
@@ -187,6 +193,7 @@ export function CustomerConversation({
                       : { employee, note: before?.kind === "summary" ? before.label : null }
                   }
                   choicesOpen={row.id === props.openChoicesId}
+                  choicesWaiting={row.id === props.waitingChoicesId}
                   onDocument={props.onDocument}
                 />
               );

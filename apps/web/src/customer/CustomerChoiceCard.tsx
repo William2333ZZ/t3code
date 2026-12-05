@@ -19,6 +19,8 @@ export function CustomerChoiceCard(props: {
   busy: boolean;
   onSend: (text: string) => Promise<boolean>;
   onSkip: () => void;
+  /** Leaves this and every later question of the work to the front desk's own advice. */
+  onFollow: () => void;
 }) {
   const gt = useGT();
   const [answers, setAnswers] = useState<ReadonlyArray<DeskChoiceAnswer>>(() =>
@@ -28,14 +30,15 @@ export function CustomerChoiceCard(props: {
   const disabled = props.busy || sent;
   // One question with one pick is answered by the click itself.
   const quick = props.questions.length === 1 && !props.questions[0]!.multi;
-  const send = (next: ReadonlyArray<DeskChoiceAnswer>) => {
-    const text = deskChoiceReply(props.questions, next);
+  const say = (text: string) => {
     if (text === "") return;
     setSent(true);
     void props.onSend(text).then((delivered) => {
       if (!delivered) setSent(false);
     });
   };
+  const send = (next: ReadonlyArray<DeskChoiceAnswer>) =>
+    say(deskChoiceReply(props.questions, next));
   // Through the latest state, so two quick picks both count.
   const change = (index: number, to: (answer: DeskChoiceAnswer) => DeskChoiceAnswer) => {
     const apply = (all: ReadonlyArray<DeskChoiceAnswer>) =>
@@ -158,39 +161,74 @@ export function CustomerChoiceCard(props: {
         >
           <T>Skip</T>
         </button>
-        <button
-          type="button"
-          disabled={disabled || !answers.some(isDeskChoiceAnswered)}
-          className={button("ink", "small")}
-          onClick={() => send(answers)}
-        >
-          <T>Send answer</T>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={disabled}
+            className={button("lined", "small")}
+            onClick={props.onFollow}
+          >
+            <T>Always go with the recommended</T>
+          </button>
+          <button
+            type="button"
+            disabled={disabled || !answers.some(isDeskChoiceAnswered)}
+            className={button("ink", "small")}
+            onClick={() => send(answers)}
+          >
+            <T>Send answer</T>
+          </button>
+        </div>
       </div>
     </div>
   );
 }
 
-/** Questions that can no longer be answered here, kept so the conversation still reads whole. */
-export function ClosedChoices(props: { questions: ReadonlyArray<DeskChoiceQuestion> }) {
+/** Questions that cannot be answered here, kept so the conversation still reads whole. */
+export function ClosedChoices(props: {
+  questions: ReadonlyArray<DeskChoiceQuestion>;
+  /** True for someone reading along while the customer has yet to answer. */
+  waiting?: boolean;
+}) {
   return (
     <div
-      className="flex flex-col gap-2 text-muted-foreground"
+      className="flex flex-col gap-3 rounded-xl bg-muted px-3.5 py-3"
       data-testid="customer-choices-closed"
     >
+      {props.waiting ? (
+        <div className="flex items-center gap-2 text-(length:--customer-note) font-medium text-muted-foreground">
+          <span aria-hidden="true" className="size-1.75 rounded-full bg-muted-foreground/50" />
+          <T>Waiting for the customer's answer</T>
+        </div>
+      ) : null}
       {props.questions.map((question) => (
-        <div key={question.question + question.options[0]?.label} className="flex flex-col gap-1">
-          {question.question === "" ? null : <div>{question.question}</div>}
-          <div className="flex flex-wrap gap-1.5">
+        <div
+          key={question.question + question.options[0]?.label}
+          className="flex flex-col gap-2 not-first:border-t not-first:border-border not-first:pt-3"
+        >
+          {question.question === "" ? null : (
+            <div className="font-semibold">{question.question}</div>
+          )}
+          {/* The marks the customer's own card has, with nothing to press: these are theirs to pick. */}
+          <ul className="flex flex-col gap-1.5">
             {question.options.map((option) => (
-              <span
-                key={option.label}
-                className="rounded-lg px-2.5 py-0.5 shadow-(--customer-shadow-line)"
-              >
-                {option.label}
-              </span>
+              <li key={option.label} className="flex items-start gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "mt-1 size-3.5 shrink-0 border border-muted-foreground/45",
+                    question.multi ? "rounded-xs" : "rounded-full",
+                  )}
+                />
+                <span className="min-w-0 flex-1 wrap-anywhere">{option.label}</span>
+                {option.recommended ? (
+                  <span className="shrink-0 rounded-md bg-foreground/6 px-2 py-px text-xs text-muted-foreground">
+                    <T>Recommended</T>
+                  </span>
+                ) : null}
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       ))}
     </div>

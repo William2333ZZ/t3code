@@ -439,8 +439,17 @@ function AskBlock(props: {
 }) {
   const gt = useGT();
   const statusLine = useStatusLine();
+  const messages = useMessages();
   const { request, onSay, onDraft } = props;
   const title = request.title;
+  // Someone reading along is not the one asked: to them it waits on the customer.
+  const why = request.current === null ? null : whyLine(request.current.now, messages);
+  const status =
+    onSay !== undefined
+      ? statusLine(request)
+      : [gt("Waiting for the customer's decision"), why]
+          .filter((part) => part !== null)
+          .join(" · ");
   return (
     <li
       data-testid="team-request"
@@ -458,7 +467,7 @@ function AskBlock(props: {
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="font-semibold wrap-break-word">{title}</span>
             <span className={cn(NOTE, "font-medium wrap-break-word text-warning-foreground")}>
-              {statusLine(request)}
+              {status}
             </span>
           </span>
           <Disclosure open={props.open} className="mt-0.75" />
@@ -471,8 +480,8 @@ function AskBlock(props: {
         <p className={cn(NOTE, "mt-2 text-muted-foreground")}>
           {onSay === undefined ? (
             <T>
-              Tell the front desk in the conversation what to do next: have it done again, change
-              what you asked for, or leave it.
+              The customer says what happens next: have it done again, change what they asked for,
+              or leave it.
             </T>
           ) : props.told ? (
             <T>It is in the conversation now. The front desk takes it from there.</T>
@@ -570,7 +579,11 @@ export function TeamProgress(props: {
     .join(" · ");
   const headline =
     asking > 0 ? (
-      <T>Needs your decision</T>
+      props.onSay === undefined ? (
+        <T>Waiting for the customer's decision</T>
+      ) : (
+        <T>Needs your decision</T>
+      )
     ) : underWay > 1 ? (
       gt("{count, plural, one {The team is on # thing} other {The team is on # things}}", {
         count: underWay,
