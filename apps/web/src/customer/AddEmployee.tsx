@@ -2,6 +2,19 @@ import { T, useGT } from "gt-react";
 import * as Schema from "effect/Schema";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { CloudIcon, LaptopIcon, ServerIcon } from "lucide-react";
+
+import { Button } from "../components/ui/button";
+import {
+  Dialog,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogPanel,
+  DialogPopup,
+  DialogTitle,
+} from "../components/ui/dialog";
+import { Input } from "../components/ui/input";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { cn } from "../lib/utils";
 import {
@@ -18,8 +31,9 @@ import {
 
 const WAYS: ReadonlyArray<OpsAddWay> = ["cloud", "computer", "server"];
 const WATCH_MS = 5_000;
-const FIELD =
-  "min-w-0 rounded-lg border border-border bg-background px-2.5 py-1 text-(length:--customer-note)";
+const WAY_ICON = { cloud: CloudIcon, computer: LaptopIcon, server: ServerIcon };
+const PICK =
+  "h-8.5 w-full min-w-0 rounded-lg border border-input bg-background px-2.5 text-base outline-none focus-visible:border-ring sm:h-7.5 sm:text-sm dark:bg-input/32";
 
 const EMPTY = { name: "", id: "", about: "", role: "", agent: "", model: "", host: "", port: "" };
 
@@ -47,33 +61,34 @@ function Copyable(props: { text: string; secret?: boolean }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex items-start gap-2">
-      <pre className="max-h-32 min-w-0 flex-1 overflow-auto rounded-lg bg-muted/60 p-2 text-2xs break-all whitespace-pre-wrap select-all">
+      <pre className="max-h-32 min-w-0 flex-1 overflow-auto rounded-lg bg-muted/60 p-2.5 font-mono text-xs break-all whitespace-pre-wrap select-all">
         {props.secret ? `${props.text.slice(0, 28)}…` : props.text}
       </pre>
-      <button
+      <Button
         type="button"
+        size="sm"
+        variant="outline"
         onClick={() => {
           navigator.clipboard.writeText(props.text).then(
             () => setCopied(true),
             () => setCopied(false),
           );
         }}
-        className="shrink-0 rounded-lg bg-muted px-2.5 py-1 text-xs font-medium"
       >
         {copied ? (
           <T context="button label after the text was copied">Copied</T>
         ) : (
           <T context="button: copy the text beside it">Copy</T>
         )}
-      </button>
+      </Button>
     </div>
   );
 }
 
 function Labelled(props: { label: string; children: ReactNode }) {
   return (
-    <label className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground">
-      {props.label}
+    <label className="flex min-w-0 flex-col gap-1.5">
+      <span className="text-sm font-medium">{props.label}</span>
       {props.children}
     </label>
   );
@@ -81,6 +96,7 @@ function Labelled(props: { label: string; children: ReactNode }) {
 
 /** Add an employee to the team: in the service's own sandbox, on a person's computer, or on a server of yours. */
 export function AddEmployee(props: {
+  open: boolean;
   adding: ReadonlyArray<OpsAdding>;
   onChanged: () => void;
   onDone: () => void;
@@ -175,211 +191,250 @@ export function AddEmployee(props: {
           : gt("Did not work");
 
   return (
-    <div className="flex flex-col gap-3" data-testid="add-employee">
-      <div className="flex items-center gap-2">
-        <span className="min-w-0 flex-1 truncate text-(length:--customer-note) font-semibold">
-          <T>Add an employee</T>
-        </span>
-        <button
-          type="button"
-          onClick={props.onDone}
-          className="rounded-lg px-2 py-0.5 text-xs text-muted-foreground hover:bg-muted"
-        >
-          <T context="button: close the add-employee panel">Close</T>
-        </button>
-      </div>
-
-      {props.adding.length > 0 ? (
-        <ul className="flex flex-col gap-2">
-          {props.adding.map((entry) => (
-            <li key={entry.employee} className="flex flex-col gap-1 rounded-xl bg-muted/40 p-2.5">
-              <div className="flex items-center gap-2 text-(length:--customer-note)">
-                <span className="font-semibold">{entry.name}</span>
-                <span className="text-xs text-muted-foreground">{wayText[entry.way]?.title}</span>
-                <span
-                  className={cn(
-                    "ml-auto text-xs",
-                    entry.state === "needs" || entry.state === "failed"
-                      ? "text-warning-foreground"
-                      : "text-muted-foreground",
-                  )}
-                >
-                  {stateText(entry)}
-                </span>
-              </div>
-              {entry.note ? <div className="text-xs break-words">{entry.note}</div> : null}
-              {code?.employee === entry.employee ? (
-                <div className="flex flex-col gap-1.5 text-xs">
-                  <T>
-                    On that computer, open SuperSteward, go to Settings, Connections, Host a team
-                    employee on this computer, and paste this code. It is shown this once and lets
-                    the team run commands there, so send it only to that computer's owner.
-                  </T>
-                  <Copyable text={code.code} secret />
-                </div>
-              ) : null}
-              {entry.state !== "working" ? (
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => act(retryOpsEmployee(entry.employee))}
-                    className="rounded-lg bg-muted px-2.5 py-0.5 text-xs font-medium"
-                  >
-                    {entry.state === "waiting" ? (
-                      <T context="button: make a new connection code for the computer">New code</T>
-                    ) : (
-                      <T context="button: try again to add the employee">Try again</T>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => act(cancelOpsEmployee(entry.employee))}
-                    className="rounded-lg px-2.5 py-0.5 text-xs text-muted-foreground hover:bg-muted"
-                  >
-                    <T context="button: stop adding this employee">Cancel</T>
-                  </button>
-                </div>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      {options === null ? (
-        refusal === null ? (
-          <div className="text-(length:--customer-note) text-muted-foreground">
-            <T>Loading…</T>
-          </div>
-        ) : null
-      ) : (
+    <Dialog
+      open={props.open}
+      onOpenChange={(open) => {
+        if (!open) props.onDone();
+      }}
+    >
+      <DialogPopup className="sm:max-w-2xl" data-testid="add-employee">
         <form
-          className="flex flex-col gap-3"
+          className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault();
             submit();
           }}
         >
-          <div className="grid gap-2 sm:grid-cols-3">
-            {WAYS.filter((each) => options.ways[each] !== undefined).map((each) => (
-              <button
-                key={each}
-                type="button"
-                aria-pressed={way === each}
-                onClick={() => {
-                  setWay(each);
-                  setForm({ ...form, agent: "", role: "", model: "" });
-                }}
-                className={cn(
-                  "flex flex-col gap-1 rounded-xl border p-2.5 text-left",
-                  way === each ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50",
-                )}
-              >
-                <span className="text-(length:--customer-note) font-semibold">
-                  {wayText[each].title}
-                </span>
-                <span className="text-xs text-muted-foreground">{wayText[each].about}</span>
-              </button>
-            ))}
-          </div>
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            <Labelled label={gt("Name")}>
-              <input required value={form.name} onChange={set("name")} className={FIELD} />
-            </Labelled>
-            <Labelled label={gt("Short id (letters and digits; made from the name if empty)")}>
-              <input value={form.id} onChange={set("id")} className={FIELD} placeholder="rigel" />
-            </Labelled>
-            <Labelled label={gt("Role")}>
-              <select value={form.role || "worker"} onChange={set("role")} className={FIELD}>
-                {(offered?.roles ?? []).map((role) => (
-                  <option key={role} value={role}>
-                    {roleText[role] ?? role}
-                  </option>
-                ))}
-              </select>
-            </Labelled>
-            <Labelled label={gt("Coding agent")}>
-              <select value={agent} onChange={set("agent")} className={FIELD}>
-                {(offered?.agents ?? []).map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </Labelled>
-            {way === "cloud" ? null : (
-              <Labelled label={gt("Model (one the agent's account offers)")}>
-                <input
-                  value={form.model}
-                  onChange={set("model")}
-                  className={FIELD}
-                  placeholder={options.models[agent] ?? ""}
-                />
-              </Labelled>
-            )}
-            {way === "server" ? (
-              <>
-                <Labelled label={gt("Server address")}>
-                  <input
-                    required
-                    value={form.host}
-                    onChange={set("host")}
-                    className={FIELD}
-                    placeholder="203.0.113.7"
-                  />
-                </Labelled>
-                <Labelled label={gt("SSH port")}>
-                  <input
-                    value={form.port}
-                    onChange={set("port")}
-                    className={FIELD}
-                    inputMode="numeric"
-                    placeholder="22"
-                  />
-                </Labelled>
-              </>
+          <DialogHeader>
+            <DialogTitle>
+              <T>Add an employee</T>
+            </DialogTitle>
+            <DialogDescription>
+              <T>Choose where it works, then say who it is.</T>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogPanel>
+            {props.adding.length > 0 ? (
+              <section className="flex flex-col gap-2">
+                <h3 className="text-xs font-medium text-muted-foreground">
+                  <T context="heading above the employees still being added">Under way</T>
+                </h3>
+                <ul className="flex flex-col gap-2">
+                  {props.adding.map((entry) => (
+                    <li
+                      key={entry.employee}
+                      className="flex flex-col gap-2 rounded-xl border border-border bg-muted/40 p-3"
+                    >
+                      <div className="flex items-center gap-2 text-sm">
+                        <span className="font-semibold">{entry.name}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {wayText[entry.way]?.title}
+                        </span>
+                        <span
+                          className={cn(
+                            "ml-auto text-xs",
+                            entry.state === "needs" || entry.state === "failed"
+                              ? "text-warning-foreground"
+                              : "text-muted-foreground",
+                          )}
+                        >
+                          {stateText(entry)}
+                        </span>
+                      </div>
+                      {entry.note ? <div className="text-xs break-words">{entry.note}</div> : null}
+                      {code?.employee === entry.employee ? (
+                        <div className="flex flex-col gap-1.5 text-xs">
+                          <T>
+                            On that computer, open SuperSteward, go to Settings, Connections, Host a
+                            team employee on this computer, and paste this code. It is shown this
+                            once and lets the team run commands there, so send it only to that
+                            computer's owner.
+                          </T>
+                          <Copyable text={code.code} secret />
+                        </div>
+                      ) : null}
+                      {entry.state !== "working" ? (
+                        <div className="flex gap-2">
+                          <Button
+                            type="button"
+                            size="compact"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => act(retryOpsEmployee(entry.employee))}
+                          >
+                            {entry.state === "waiting" ? (
+                              <T context="button: make a new connection code for the computer">
+                                New code
+                              </T>
+                            ) : (
+                              <T context="button: try again to add the employee">Try again</T>
+                            )}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="compact"
+                            variant="ghost"
+                            disabled={busy}
+                            onClick={() => act(cancelOpsEmployee(entry.employee))}
+                          >
+                            <T context="button: stop adding this employee">Cancel</T>
+                          </Button>
+                        </div>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </section>
             ) : null}
-            <div className="sm:col-span-2">
-              <Labelled label={gt("One line people see about it (optional)")}>
-                <input value={form.about} onChange={set("about")} className={FIELD} />
-              </Labelled>
-            </div>
-          </div>
-          {way === "server" && offered?.prepare !== undefined ? (
-            <div className="flex flex-col gap-1.5 text-xs">
-              <T>
-                First run this once on the server as root (Linux on x86_64, with curl, git, tar and
-                python3). It makes the account the service signs in to and lets that account reach
-                the team's code host. The agent itself you install and sign in to on the server.
-              </T>
-              <Copyable text={offered.prepare} />
-            </div>
-          ) : null}
-          {way === "computer" ? (
-            <div className="text-xs text-muted-foreground">
-              <T>
-                You get a code for that computer's owner to paste into their SuperSteward app. While
-                hosting is on, the team can run commands on that computer as its owner. The agent
-                must be installed and signed in there.
-              </T>
-            </div>
-          ) : null}
-          {refusal !== null ? <div className="text-xs text-error-foreground">{refusal}</div> : null}
-          <div>
-            <button
+
+            {options === null ? (
+              refusal === null ? (
+                <div className="text-sm text-muted-foreground">
+                  <T>Loading…</T>
+                </div>
+              ) : null
+            ) : (
+              <>
+                <div className="grid gap-2.5 sm:grid-cols-3">
+                  {WAYS.filter((each) => options.ways[each] !== undefined).map((each) => {
+                    const Icon = WAY_ICON[each];
+                    return (
+                      <button
+                        key={each}
+                        type="button"
+                        aria-pressed={way === each}
+                        onClick={() => {
+                          setWay(each);
+                          setForm({ ...form, agent: "", role: "", model: "" });
+                        }}
+                        className={cn(
+                          "flex items-start gap-3 rounded-xl border p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:flex-col sm:gap-2",
+                          way === each
+                            ? "border-primary bg-primary/5 ring-1 ring-primary"
+                            : "border-border hover:bg-muted/50",
+                        )}
+                      >
+                        <Icon
+                          className={cn(
+                            "size-5 shrink-0",
+                            way === each ? "text-primary" : "text-muted-foreground",
+                          )}
+                        />
+                        <span className="flex min-w-0 flex-col gap-1">
+                          <span className="text-sm font-semibold">{wayText[each].title}</span>
+                          <span className="text-xs leading-relaxed text-muted-foreground">
+                            {wayText[each].about}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="grid gap-x-4 gap-y-3.5 sm:grid-cols-2">
+                  <Labelled label={gt("Name")}>
+                    <Input required value={form.name} onChange={set("name")} />
+                  </Labelled>
+                  <Labelled label={gt("Short id")}>
+                    <Input
+                      value={form.id}
+                      onChange={set("id")}
+                      placeholder={gt("Made from the name if left empty")}
+                    />
+                  </Labelled>
+                  <Labelled label={gt("Role")}>
+                    <select value={form.role || "worker"} onChange={set("role")} className={PICK}>
+                      {(offered?.roles ?? []).map((role) => (
+                        <option key={role} value={role}>
+                          {roleText[role] ?? role}
+                        </option>
+                      ))}
+                    </select>
+                  </Labelled>
+                  <Labelled label={gt("Coding agent")}>
+                    <select value={agent} onChange={set("agent")} className={PICK}>
+                      {(offered?.agents ?? []).map((name) => (
+                        <option key={name} value={name}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  </Labelled>
+                  {way === "server" ? (
+                    <>
+                      <Labelled label={gt("Server address")}>
+                        <Input
+                          required
+                          value={form.host}
+                          onChange={set("host")}
+                          placeholder="203.0.113.7"
+                        />
+                      </Labelled>
+                      <Labelled label={gt("SSH port")}>
+                        <Input
+                          value={form.port}
+                          onChange={set("port")}
+                          inputMode="numeric"
+                          placeholder="22"
+                        />
+                      </Labelled>
+                    </>
+                  ) : null}
+                  {way === "cloud" ? null : (
+                    <Labelled label={gt("Model (one the agent's account offers)")}>
+                      <Input
+                        value={form.model}
+                        onChange={set("model")}
+                        placeholder={options.models[agent] ?? ""}
+                      />
+                    </Labelled>
+                  )}
+                  <div className={way === "cloud" ? "sm:col-span-2" : undefined}>
+                    <Labelled label={gt("One line people see about it (optional)")}>
+                      <Input value={form.about} onChange={set("about")} />
+                    </Labelled>
+                  </div>
+                </div>
+                {way === "server" && offered?.prepare !== undefined ? (
+                  <div className="flex flex-col gap-2 rounded-xl bg-muted/40 p-3 text-xs leading-relaxed">
+                    <T>
+                      First run this once on the server as root (Linux on x86_64, with curl, git,
+                      tar and python3). It makes the account the service signs in to and lets that
+                      account reach the team's code host. The agent itself you install and sign in
+                      to on the server.
+                    </T>
+                    <Copyable text={offered.prepare} />
+                  </div>
+                ) : null}
+                {way === "computer" ? (
+                  <div className="rounded-xl bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
+                    <T>
+                      You get a code for that computer's owner to paste into their SuperSteward app.
+                      While hosting is on, the team can run commands on that computer as its owner.
+                      The agent must be installed and signed in there.
+                    </T>
+                  </div>
+                ) : null}
+              </>
+            )}
+            {refusal !== null ? (
+              <p className="text-sm text-error-foreground" role="alert">
+                {refusal}
+              </p>
+            ) : null}
+          </DialogPanel>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={props.onDone}>
+              <T context="button: close the add-employee panel">Close</T>
+            </Button>
+            <Button
               type="submit"
-              disabled={busy || offered === undefined || agent === ""}
-              className="rounded-lg bg-primary px-3.5 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-50"
+              disabled={busy || options === null || offered === undefined || agent === ""}
             >
               <T context="button: start adding the employee described in the form">Add employee</T>
-            </button>
-          </div>
+            </Button>
+          </DialogFooter>
         </form>
-      )}
-      {options === null && refusal !== null ? (
-        <div className="text-xs text-error-foreground">{refusal}</div>
-      ) : null}
-    </div>
+      </DialogPopup>
+    </Dialog>
   );
 }
