@@ -150,10 +150,14 @@ export class OpsPeopleError extends Schema.TaggedError<OpsPeopleError>()("OpsPeo
   reason: Schema.String,
 }) {}
 
-async function askPeople<Answer>(path: string, body?: Record<string, string>): Promise<Answer> {
+function askPeople<Answer>(path: string, body?: Record<string, string>): Promise<Answer> {
+  return askManager(`/ops/people${path}`, body);
+}
+
+async function askManager<Answer>(path: string, body?: Record<string, string>): Promise<Answer> {
   const asked = source;
   if (asked === null) throw new OpsPeopleError({ reason: "signed-out" });
-  const response = await fetch(`${asked.base}/ops/people${path}`, {
+  const response = await fetch(`${asked.base}${path}`, {
     method: body === undefined ? "GET" : "POST",
     headers: {
       Authorization: `Bearer ${asked.token}`,
@@ -252,4 +256,75 @@ export function listOpsCharacters(input: {
 export async function setOpsCharacter(employee: string, character: string): Promise<void> {
   await askPeople("/companion", { employee, character });
   await refresh();
+}
+
+/** Where a new employee can work. */
+export type OpsAddWay = "cloud" | "computer" | "server";
+
+/** What the service offers for one way of adding an employee. */
+export interface OpsAddWayOptions {
+  readonly agents: ReadonlyArray<string>;
+  readonly roles: ReadonlyArray<string>;
+  /** For a server: the account the service signs in to, and what its owner runs once as root. */
+  readonly user?: string;
+  readonly prepare?: string;
+}
+
+export interface OpsAddOptions {
+  readonly ways: Partial<Record<OpsAddWay, OpsAddWayOptions>>;
+  /** The model an agent is first asked for, where the service has one in mind. */
+  readonly models: Readonly<Record<string, string>>;
+}
+
+/** An employee that is being added and is not on the team yet. */
+export interface OpsAdding {
+  readonly employee: string;
+  readonly name: string;
+  readonly way: OpsAddWay;
+  readonly agent: string;
+  /** `needs` is waiting for something a person must do; `note` says what, in the service's words. */
+  readonly state: "working" | "waiting" | "needs" | "failed" | string;
+  readonly note?: string;
+  readonly host?: string;
+}
+
+export function readOpsAddOptions(): Promise<OpsAddOptions> {
+  return askManager("/ops/employees/options", {});
+}
+
+let addingBefore = 0;
+
+/** The employees being added. One that has left the list is on the team, so the overview is read again. */
+export async function listOpsAdding(): Promise<ReadonlyArray<OpsAdding>> {
+  const { adding } = await askManager<{ adding: ReadonlyArray<OpsAdding> }>(
+    "/ops/employees/adding",
+    {},
+  );
+  if (adding.length < addingBefore) await refresh();
+  addingBefore = adding.length;
+  return adding;
+}
+
+/** Begin adding an employee. For a computer the answer carries the code to paste there, shown once. */
+export function addOpsEmployee(input: {
+  way: OpsAddWay;
+  name: string;
+  id: string;
+  about: string;
+  role: string;
+  agent: string;
+  model: string;
+  host: string;
+  port: string;
+}): Promise<{ employee: string; code?: string }> {
+  return askManager("/ops/employees/add", input);
+}
+
+/** Try again what did not work; for a computer that has not connected, a new code. */
+export function retryOpsEmployee(employee: string): Promise<{ employee: string; code?: string }> {
+  return askManager("/ops/employees/retry", { employee });
+}
+
+export async function cancelOpsEmployee(employee: string): Promise<void> {
+  await askManager("/ops/employees/cancel", { employee });
 }

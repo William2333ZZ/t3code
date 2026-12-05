@@ -14,6 +14,7 @@ import { Input } from "../ui/input";
 import {
   EMPTY_EMPLOYEE_HOST_FORM,
   type EmployeeHostForm,
+  readEmployeeHostCode,
   readEmployeeHostForm,
 } from "./EmployeeHostSetting.logic";
 import { SettingsRow } from "./settingsLayout";
@@ -127,6 +128,21 @@ export function EmployeeHostRow({ environmentId }: { readonly environmentId: Env
     >
       {status.state === "off" && open ? (
         <div className="flex flex-col gap-3 pb-2">
+          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+            {gt("Code from the team (fills in the rest)")}
+            <Input
+              size="sm"
+              type="password"
+              autoComplete="off"
+              value=""
+              disabled={pending}
+              placeholder="supersteward://host?…"
+              onChange={(event) => {
+                const filled = readEmployeeHostCode(event.target.value);
+                if (filled !== null) setForm(filled);
+              }}
+            />
+          </label>
           <div className="grid gap-3 sm:grid-cols-2">
             {field("gatewayUrl", gt("Gateway address"), "https://…")}
             {field("name", gt("Name the team gave this computer"), "out-…")}
