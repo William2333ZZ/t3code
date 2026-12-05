@@ -7,7 +7,9 @@ import {
 } from "@t3tools/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+
+import { Switch } from "../components/ui/switch";
 
 import { cn } from "../lib/utils";
 import { useAllEnvironmentShellsBootstrapped, useVisibleThreadShells } from "../state/entities";
@@ -24,8 +26,12 @@ import { CustomerPreviewPane, FrameBar } from "./CustomerPreviewPane";
 import { CustomerProgressCard } from "./CustomerProgressCard";
 import { conversationTasks } from "./projectBackstage.logic";
 import { TeamProgress } from "./TeamProgress";
-import { openDeskChoices } from "@t3tools/client-runtime/supersteward/deskChoices";
+import {
+  deskRecommendedReply,
+  openDeskChoices,
+} from "@t3tools/client-runtime/supersteward/deskChoices";
 import { CustomerChoiceCard } from "./CustomerChoiceCard";
+import { setFollowsRecommended, useFollowsRecommended } from "./followRecommended";
 import { CustomerQuestionCard } from "./CustomerQuestionCard";
 import { OperatorBackstage } from "./OperatorBackstage";
 import { useFaceProjects } from "./useFaceData";
@@ -166,7 +172,28 @@ function ThreadWorkspace(props: {
   const asked = thread.isWorking
     ? null
     : openDeskChoices(thread.rows, (row) => (row.kind === "assistant" ? row : null));
-  const choices = asked !== null && asked.id !== skippedChoices && !operator ? asked : null;
+  const work = `${props.projectRef.environmentId}:${props.projectRef.projectId}`;
+  const follows = useFollowsRecommended(work);
+  const choices =
+    asked !== null && asked.id !== skippedChoices && !operator && !follows ? asked : null;
+  const answered = useRef<string | null>(null);
+  // Told once in words, so the front desk stops asking; the open question is answered with it.
+  const follow = (next: boolean) => {
+    setFollowsRecommended(work, next);
+    if (!next) return void send(gt("From now on, ask me again before choosing for me."), []);
+    const answer = asked === null ? "" : deskRecommendedReply(asked.questions, "");
+    answered.current = asked?.id ?? null;
+    const standing = gt(
+      "From now on, wherever I would have to choose, go with what you recommend and don't ask me.",
+    );
+    void send(answer === "" ? standing : `${answer}\n${standing}`, []);
+  };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a question arriving from the front desk is answered for the reader while the switch is on
+  useEffect(() => {
+    if (!follows || asked === null || answered.current === asked.id) return;
+    answered.current = asked.id;
+    void send(deskRecommendedReply(asked.questions, gt("Go with what you recommend.")), []);
+  });
   const tabs = (
     <SideSwitch projectRef={props.projectRef} threadId={threadRef.threadId} view={props.view} />
   );
@@ -183,6 +210,10 @@ function ThreadWorkspace(props: {
               {shell.owner}
             </span>
           ) : null}
+          <label className="ml-auto flex shrink-0 cursor-pointer items-center gap-2 text-(length:--customer-note) text-muted-foreground">
+            <T>Go with the recommended</T>
+            <Switch size="sm" checked={follows} onCheckedChange={follow} />
+          </label>
         </header>
         {backstage ? (
           <div className="px-1.5 pb-2 text-(length:--customer-note) text-muted-foreground">
@@ -201,6 +232,7 @@ function ThreadWorkspace(props: {
           threadRef={threadRef}
           rows={thread.rows}
           openChoicesId={choices?.id ?? null}
+          waitingChoicesId={operator && !follows ? (asked?.id ?? null) : null}
           showWorkingLine={teamWorking && thread.steps.length === 0}
           workStartedAt={thread.workStartedAt}
         >
@@ -228,6 +260,7 @@ function ThreadWorkspace(props: {
               busy={thread.isWorking}
               onSend={send}
               onSkip={() => setSkippedChoices(choices.id)}
+              onFollow={() => follow(true)}
             />
           ) : null}
           {thread.hasPendingApproval && !backstage ? (
