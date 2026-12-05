@@ -328,3 +328,9 @@ export function retryOpsEmployee(employee: string): Promise<{ employee: string; 
 export async function cancelOpsEmployee(employee: string): Promise<void> {
   await askManager("/ops/employees/cancel", { employee });
 }
+
+/** Takes an employee off the team for good, then reads the team again so it is gone from the page. */
+export async function removeOpsEmployee(employee: string): Promise<void> {
+  await askManager("/ops/employees/remove", { employee });
+  await refresh();
+}
