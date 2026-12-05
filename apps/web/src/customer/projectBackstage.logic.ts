@@ -1,3 +1,4 @@
+import { standingOf } from "@t3tools/client-runtime/supersteward/taskProgress";
 import { msg } from "gt-react";
 
 import { m, type MessageResolver } from "../i18n/messages";
@@ -137,7 +138,8 @@ export function versionLine(release: OpsRelease, resolve: MessageResolver = m): 
       : resolve(msg("{count, plural, one {# request} other {# requests}}", { count: tasks }));
 }
 
-export type TaskTone = "waiting" | "working" | "done" | "failed";
+/** `asking` waits for the customer's decision; `dropped` did not get done and was left at that. */
+export type TaskTone = "waiting" | "working" | "done" | "asking" | "dropped";
 
 export interface TaskNow {
   /** Where the request stands, said as who is doing what. */
@@ -152,15 +154,27 @@ export function taskNow(task: OpsTask, resolve: MessageResolver = m): TaskNow {
   if (task.live) return { line: resolve(msg("Live")), who: null, tone: "done" };
   switch (task.state) {
     case "failed":
-      return { line: resolve(msg("Didn't go through")), who: null, tone: "failed" };
+      // One try that did not get done is not the end of the request: only while nobody has said
+      // what to do about it does it wait for the customer.
+      return task.redone_by
+        ? { line: resolve(msg("Being done again")), who: null, tone: "dropped" }
+        : task.dropped
+          ? { line: resolve(msg("Not done")), who: null, tone: "dropped" }
+          : { line: resolve(msg("Needs your decision")), who: null, tone: "asking" };
     case "queued":
-      return task.after
-        ? {
-            line: resolve(msg("Starts when the piece before it is done")),
-            who: null,
-            tone: "waiting",
-          }
-        : { line: resolve(msg("Waiting for a free engineer")), who: null, tone: "waiting" };
+      return {
+        line: task.paused
+          ? resolve(msg("Paused until you say to go on"))
+          : task.stopped
+            ? resolve(msg("Set aside until its engineer is free again"))
+            : task.waits === "customer"
+              ? resolve(msg("Waiting for your decision on the piece before it"))
+              : task.after
+                ? resolve(msg("Starts when the piece before it is done"))
+                : resolve(msg("Waiting for a free engineer")),
+        who: null,
+        tone: "waiting",
+      };
     case "working":
       return task.worker
         ? {
@@ -192,6 +206,28 @@ export function taskNow(task: OpsTask, resolve: MessageResolver = m): TaskNow {
   }
 }
 
+/** Why a request did not get done, as the service recorded it; null when it gave no reason. */
+export function whyLine(task: OpsTask, resolve: MessageResolver = m): string | null {
+  switch (task.why) {
+    case "rounds":
+      return resolve(
+        msg("Didn't pass verification after {round, plural, one {# round} other {# rounds}}", {
+          round: task.round ?? 1,
+        }),
+      );
+    case "stuck":
+      return resolve(msg("The engineer couldn't fix what verification found"));
+    case "stalled":
+      return resolve(msg("The engineer stopped without delivering"));
+    case "handover":
+      return resolve(msg("Couldn't be handed to an engineer"));
+    case "closed":
+      return resolve(msg("Closed before it was finished"));
+    default:
+      return null;
+  }
+}
+
 function newestFirst(left: OpsTask, right: OpsTask): number {
   return (right.at.queued ?? "").localeCompare(left.at.queued ?? "");
 }
@@ -220,25 +256,36 @@ export function conversationTasks(
     .toSorted(newestFirst);
 }
 
-/** What a project's card says the team is doing: the newest unfinished request, else the newest. */
+/**
+ * What a project's card says the team is doing: the newest request that waits for the customer,
+ * else the newest unfinished one, else the newest.
+ */
 export function projectTask(tasks: ReadonlyArray<OpsTask>, project: string): OpsTask | null {
   const own = tasks.filter((task) => task.project === project).toSorted(newestFirst);
-  return own.find((task) => !task.live && task.state !== "failed") ?? own[0] ?? null;
+  return (
+    own.find((task) => standingOf(task) === "asking") ??
+    own.find((task) => !task.live && task.state !== "failed") ??
+    own[0] ??
+    null
+  );
 }
 
-/** A request that went live or did not get done since the last look, worth telling about. */
+/**
+ * A request that went live, or stopped and now waits for the customer, since the last look. One
+ * that is already being done again is not worth telling about.
+ */
 export function newlySettled(
   before: ReadonlyArray<OpsTask>,
   after: ReadonlyArray<OpsTask>,
-): ReadonlyArray<{ task: OpsTask; outcome: "live" | "failed" }> {
+): ReadonlyArray<{ task: OpsTask; outcome: "live" | "asking" }> {
   const earlier = new Map(before.map((task) => [task.id, task]));
-  const settled: { task: OpsTask; outcome: "live" | "failed" }[] = [];
+  const settled: { task: OpsTask; outcome: "live" | "asking" }[] = [];
   for (const task of after) {
     const was = earlier.get(task.id);
     if (was === undefined) continue;
     if (task.live && !was.live) settled.push({ task, outcome: "live" });
-    else if (task.state === "failed" && was.state !== "failed") {
-      settled.push({ task, outcome: "failed" });
+    else if (was.state !== "failed" && standingOf(task) === "asking") {
+      settled.push({ task, outcome: "asking" });
     }
   }
   return settled;

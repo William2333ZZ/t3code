@@ -13,7 +13,7 @@ import {
   type OpsOverview,
   type OpsTask,
 } from "./opsOverview.logic";
-import { StepBar } from "./TeamProgress";
+import { TaskBar } from "./TeamProgress";
 import officeUrl from "./office/office.svg";
 import { OFFICE_LAYOUT } from "./office/officeLayout.gen";
 import {
@@ -26,7 +26,6 @@ import {
   walkPath,
   type TownPlace,
 } from "./teamTown.logic";
-import { useNowMs } from "./useFaceData";
 
 /** A companion's width as a share of the drawing's. */
 const COMPANION_SHARE = 0.05;
@@ -283,7 +282,7 @@ function Card(props: { className?: string; children: ReactNode }) {
   );
 }
 
-function TaskRow(props: { task: OpsTask; operator: boolean; nowMs: number }) {
+function TaskRow(props: { task: OpsTask; operator: boolean }) {
   const { task } = props;
   return (
     <li className="flex flex-col gap-1.5 rounded-xl bg-muted/50 px-3 py-2.5">
@@ -293,7 +292,7 @@ function TaskRow(props: { task: OpsTask; operator: boolean; nowMs: number }) {
           <span className="text-xs text-muted-foreground">{task.customer}</span>
         ) : null}
       </div>
-      <StepBar task={task} nowMs={props.nowMs} />
+      <TaskBar task={task} />
       {task.summary ? (
         <span className="text-(length:--customer-note) text-muted-foreground">{task.summary}</span>
       ) : null}
@@ -330,7 +329,6 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
   const doingLine = useDoingLine();
   const roleName = useRoleName();
   const places = usePlaceNames();
-  const nowMs = useNowMs();
   const frameRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
   const [selection, setSelection] = useState<Selection>(null);
@@ -541,7 +539,7 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
               {held.length > 0 ? (
                 <ul className="flex flex-col gap-2">
                   {held.map((task) => (
-                    <TaskRow key={task.id} task={task} operator={props.operator} nowMs={nowMs} />
+                    <TaskRow key={task.id} task={task} operator={props.operator} />
                   ))}
                 </ul>
               ) : (
@@ -606,7 +604,7 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
               ) : made.length > 0 ? (
                 <ul className="flex flex-col gap-2">
                   {made.map((task) => (
-                    <TaskRow key={task.id} task={task} operator={props.operator} nowMs={nowMs} />
+                    <TaskRow key={task.id} task={task} operator={props.operator} />
                   ))}
                 </ul>
               ) : place === "launch" && launches.length > 0 ? (

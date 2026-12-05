@@ -1,5 +1,6 @@
 import {
   progressGroups,
+  standingOf,
   timelineEntries,
   timelineOpen,
   usageOf,
@@ -18,7 +19,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { cn } from "../../lib/cn";
 import { Companion } from "./Companion";
 import { LIFTED } from "./CustomerAvatar";
-import { StatusDot, type StatusTone } from "./statusDot";
+import { StatusDot, toneTextColor, type StatusTone } from "./statusDot";
 import { readTeamReview } from "./teamSource";
 
 type GT = ReturnType<typeof useGT>;
@@ -37,18 +38,19 @@ function taskLine(task: OpsTask, gt: GT): string {
     case "merged":
       return task.live ? gt("Live") : gt("Done");
     case "failed":
-      return gt("Didn't go through");
+      // One try that did not get done is not the end of the request: it waits for the customer
+      // only while nobody has said what to do about it.
+      return task.redone_by
+        ? gt("Being done again")
+        : task.dropped
+          ? gt("Not done")
+          : gt("Needs your decision");
   }
 }
 
 function taskTone(task: OpsTask): StatusTone {
-  return task.state === "merged"
-    ? "live"
-    : task.state === "failed"
-      ? "problem"
-      : task.state === "queued"
-        ? "idle"
-        : "busy";
+  if (task.state === "failed") return standingOf(task) === "asking" ? "waiting" : "idle";
+  return task.state === "merged" ? "live" : task.state === "queued" ? "idle" : "busy";
 }
 
 /** Whoever has a request now: its reviewer while it is being checked, else its writer. */
@@ -63,7 +65,10 @@ function useUsageLine() {
   const locale = useLocale();
   return (tasks: ReadonlyArray<OpsTask>): string | null => {
     const words = usageWords(usageOf(tasks), locale);
-    return words === null ? null : gt("{tokens} tokens, about ${cost}", words);
+    if (words === null) return null;
+    return words.cost === null
+      ? gt("{tokens} tokens", { tokens: words.tokens })
+      : gt("{tokens} tokens, about ${cost}", { tokens: words.tokens, cost: words.cost });
   };
 }
 
@@ -323,10 +328,11 @@ export function TeamWork(props: {
                         {task.plan ? `${task.plan.piece}. ${task.title}` : task.title}
                       </Text>
                       <Text
-                        className={cn(
-                          "text-xs",
-                          task.state === "failed" ? "text-red-600" : "text-foreground-secondary",
-                        )}
+                        className="text-xs text-foreground-secondary"
+                        style={{
+                          color:
+                            standingOf(task) === "asking" ? toneTextColor("waiting") : undefined,
+                        }}
                       >
                         {taskLine(task, gt)}
                       </Text>
