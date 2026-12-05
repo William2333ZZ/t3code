@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { doingOf, townPlace, townSpots, walkMs, walkPath } from "./teamTown.logic";
+import { crowdSpot, doingOf, townPlace, townSpots, walkMs, walkPath } from "./teamTown.logic";
 
 describe("townPlace", () => {
   it("sends each employee where their work is, and anyone whose workstation is off to sleep", () => {
@@ -37,20 +37,60 @@ describe("townSpots", () => {
 });
 
 describe("walkPath", () => {
-  it("goes out to the aisle, along it and in, at one pace over every leg", () => {
-    const path = walkPath({ at: [0, 0], aisle: [0, 30] }, { at: [40, 0], aisle: [40, 30] });
+  it("goes out by the door, along the street and in, at one pace over every leg", () => {
+    const path = walkPath(
+      {
+        at: [0, 0],
+        way: [
+          [0, 20],
+          [0, 30],
+        ],
+      },
+      {
+        at: [40, 0],
+        way: [
+          [40, 20],
+          [40, 30],
+        ],
+      },
+    );
     expect(path.length).toBe(100);
     expect(path.stops).toEqual([
-      { at: [0, 0], offset: 0 },
-      { at: [0, 30], offset: 0.3 },
-      { at: [40, 30], offset: 0.7 },
-      { at: [40, 0], offset: 1 },
+      { at: [0, 0], offset: 0, facing: "right" },
+      { at: [0, 20], offset: 0.2, facing: "right" },
+      { at: [0, 30], offset: 0.3, facing: "right" },
+      { at: [40, 30], offset: 0.7, facing: "right" },
+      { at: [40, 20], offset: 0.8, facing: "right" },
+      { at: [40, 0], offset: 1, facing: "right" },
     ]);
-    // Two spots that share an aisle point walk straight through it.
-    expect(
-      walkPath({ at: [0, 0], aisle: [0, 30] }, { at: [0, 60], aisle: [0, 30] }).stops,
-    ).toHaveLength(3);
-    expect([walkMs(10), walkMs(400), walkMs(5000)]).toEqual([900, 2800, 6000]);
+    expect([walkMs(10), walkMs(400), walkMs(5000)]).toEqual([900, 3600, 9000]);
+  });
+
+  it("walks straight across inside one place, facing where it goes", () => {
+    const way = [
+      [0, 20],
+      [0, 30],
+    ] as const;
+    const path = walkPath({ at: [50, 0], way }, { at: [10, 0], way });
+    expect(path.stops).toEqual([
+      { at: [50, 0], offset: 0, facing: "left" },
+      { at: [10, 0], offset: 1, facing: "left" },
+    ]);
+  });
+});
+
+describe("crowdSpot", () => {
+  it("doubles people up beside the spots once a place is full", () => {
+    const spots = [
+      [10, 10],
+      [30, 10],
+    ] as const;
+    expect([0, 1, 2, 5].map((slot) => crowdSpot(spots, slot))).toEqual([
+      [10, 10],
+      [30, 10],
+      [19, 15],
+      [48, 20],
+    ]);
   });
 });
 

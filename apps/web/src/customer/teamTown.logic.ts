@@ -76,18 +76,33 @@ export function heldTasks(tasks: ReadonlyArray<OpsTask>, name: string): Readonly
 
 type Point = readonly [number, number];
 
+export interface Standing {
+  readonly at: Point;
+  /** From this place out to the street: where to turn inside, the door, the street. */
+  readonly way: ReadonlyArray<Point>;
+}
+
 /**
- * The way from one spot to another: out to the aisle, along it, and in. Each stop carries how far
- * along the whole walk it is (0 to 1), so a walker keeps one pace over every leg.
+ * The walk from one spot to another: out of the place by its way, along the street, and in by the
+ * other's. Each stop carries how far along the whole walk it is (0 to 1), so a walker keeps one
+ * pace over every leg, and which side they face on the leg that starts there.
  */
 export function walkPath(
-  from: { readonly at: Point; readonly aisle: Point },
-  to: { readonly at: Point; readonly aisle: Point },
+  from: Standing,
+  to: Standing,
 ): {
-  readonly stops: ReadonlyArray<{ readonly at: Point; readonly offset: number }>;
+  readonly stops: ReadonlyArray<{
+    readonly at: Point;
+    readonly offset: number;
+    readonly facing: "left" | "right";
+  }>;
   readonly length: number;
 } {
-  const points = [from.at, from.aisle, to.aisle, to.at].filter(
+  const samePlace = from.way[0]?.[0] === to.way[0]?.[0] && from.way[0]?.[1] === to.way[0]?.[1];
+  const route = samePlace
+    ? [from.at, to.at]
+    : [from.at, ...from.way, ...to.way.toReversed(), to.at];
+  const points = route.filter(
     (point, index, all) =>
       index === 0 || Math.hypot(point[0] - all[index - 1]![0], point[1] - all[index - 1]![1]) > 0.5,
   );
@@ -96,16 +111,32 @@ export function walkPath(
     .map((point, index) => Math.hypot(point[0] - points[index]![0], point[1] - points[index]![1]));
   const length = legs.reduce((sum, leg) => sum + leg, 0);
   let walked = 0;
+  let facing: "left" | "right" = "right";
   const stops = points.map((point, index) => {
     if (index > 0) walked += legs[index - 1]!;
-    return { at: point, offset: length === 0 ? 0 : walked / length };
+    // Going straight up or down keeps the side they already faced.
+    const ahead = points[index + 1];
+    if (ahead !== undefined && Math.abs(ahead[0] - point[0]) > 2) {
+      facing = ahead[0] < point[0] ? "left" : "right";
+    }
+    return { at: point, offset: length === 0 ? 0 : walked / length, facing };
   });
   return { stops, length };
 }
 
 /** How long a walk of this many drawing units takes: a steady pace, never a dash and never a crawl. */
 export function walkMs(length: number): number {
-  return Math.round(Math.min(6000, Math.max(900, length * 7)));
+  return Math.round(Math.min(9000, Math.max(900, length * 9)));
+}
+
+/**
+ * Where the person with this turn at a place stands. Past the last spot people double up, each a
+ * little to the side of whoever has the spot, so a crowd still reads as a crowd.
+ */
+export function crowdSpot(spots: ReadonlyArray<Point>, slot: number): Point {
+  const spot = spots[slot % spots.length]!;
+  const lap = Math.floor(slot / spots.length);
+  return lap === 0 ? spot : [spot[0] + 9 * lap, spot[1] + 5 * lap];
 }
 
 /** The requests a place is busy with: being made in the workshop, being checked in the review room. */

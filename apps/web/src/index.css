@@ -2822,6 +2822,26 @@ code {
 [data-customer-ui] .team-office .office-flag[data-n="4"] {
   fill: #f0a020;
 }
+[data-customer-ui] .team-office .office-screen {
+  fill: #62dcc0;
+  pointer-events: none;
+}
+/* Someone asked about stands over everyone else, so what they say is not cut off by a neighbour. */
+[data-customer-ui] .team-office .office-person:hover,
+[data-customer-ui] .team-office .office-person:focus-visible,
+[data-customer-ui] .team-office .office-person[aria-pressed="true"] {
+  z-index: 2000 !important;
+}
+[data-customer-ui] .team-office .office-flame {
+  position: absolute;
+  top: 88%;
+  left: 40%;
+  width: 20%;
+  height: 26%;
+  background: linear-gradient(#f6c445 0 45%, #f08a4b 45% 80%, #e8674a 80%);
+  clip-path: polygon(0 0, 100% 0, 75% 45%, 62% 80%, 50% 100%, 38% 80%, 25% 45%);
+  opacity: 0;
+}
 [data-customer-ui] .team-office .office-person .office-lift {
   transition: transform 0.15s ease-out;
 }

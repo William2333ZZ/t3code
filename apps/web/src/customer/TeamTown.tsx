@@ -17,8 +17,11 @@ import {
 } from "./opsOverview.logic";
 import { TaskBar } from "./TeamProgress";
 import officeUrl from "./office/office.svg";
+import officeFrontUrl from "./office/office-front.svg";
+import rocketUrl from "./office/rocket.svg";
 import { OFFICE_LAYOUT } from "./office/officeLayout.gen";
 import {
+  crowdSpot,
   doingOf,
   heldTasks,
   recentLaunches,
@@ -26,12 +29,17 @@ import {
   townSpots,
   walkMs,
   walkPath,
+  type Standing,
   type TownPlace,
 } from "./teamTown.logic";
 
 /** A companion's width as a share of the drawing's. */
-const COMPANION_SHARE = 0.05;
+const COMPANION_SHARE = 0.026;
+/** Up to this many people, everyone's name is written under them; a bigger team shows it when asked. */
+const NAMES_SHOWN_UP_TO = 12;
 const { width: OFFICE_WIDTH, height: OFFICE_HEIGHT } = OFFICE_LAYOUT;
+/** What is drawn in front of people (tree tops, the near walls) sits above every row of them. */
+const FRONT_LAYER = OFFICE_HEIGHT + 1;
 
 type Spot = TownPlace | "launch";
 type Selection =
@@ -40,18 +48,12 @@ type Selection =
   | null;
 
 const PLACES: ReadonlyArray<Spot> = ["dorm", "workshop", "review", "desk", "park", "launch"];
-/** The drawing calls the park its lounge. */
-const zoneOf = (place: Spot) => OFFICE_LAYOUT.zones[place === "park" ? "lounge" : place];
+const zoneOf = (place: Spot) => OFFICE_LAYOUT.places[place];
 
-interface Standing {
-  readonly at: readonly [number, number];
-  readonly aisle: readonly [number, number];
-}
-
-/** Where someone stands for their turn at a place; past its last spot they share the last one. */
+/** Where someone stands for their turn at a place, and the way from there to the street. */
 function standingAt(place: TownPlace, slot: number): Standing {
-  const spots: ReadonlyArray<Standing> = OFFICE_LAYOUT.spots[place];
-  return spots[Math.min(slot, spots.length - 1)]!;
+  const { spots, way } = OFFICE_LAYOUT.places[place];
+  return { at: crowdSpot(spots, slot), way };
 }
 
 const share = (value: number, of: number) => `${(value / of) * 100}%`;
@@ -181,46 +183,62 @@ function useRoleName(): (role: string) => string {
         : gt("Engineer", { $context: "an employee who writes the software" });
 }
 
-/** One employee in the office: walks the aisle to their spot, then acts out what they do. */
+/** One employee in the town: walks out by the door and along the street to their spot. */
 function Townsperson(props: {
   base: string;
   employee: OpsEmployee;
-  standing: Standing;
-  /** Lifts what they say clear of the neighbour's, for every second person at a place. */
-  raised: boolean;
+  place: TownPlace;
+  slot: number;
   size: number;
   line: string;
   tone: Tone;
+  named: boolean;
   selected: boolean;
   onSelect: () => void;
 }) {
-  const { standing, tone } = props;
+  const { tone, place, slot } = props;
+  const standing = standingAt(place, slot);
   const ref = useRef<HTMLButtonElement | null>(null);
-  const from = useRef(standing);
+  const figureRef = useRef<HTMLSpanElement | null>(null);
+  const from = useRef({ place, slot });
   const [walking, setWalking] = useState(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a walk is an animation the browser runs on the element when the spot changes
   useEffect(() => {
     const element = ref.current;
     const start = from.current;
-    from.current = standing;
-    if (element === null || start === standing) return;
+    from.current = { place, slot };
+    if (element === null || (start.place === place && start.slot === slot)) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const path = walkPath(start, standing);
+    const path = walkPath(standingAt(start.place, start.slot), standingAt(place, slot));
     if (path.length === 0) return;
     setWalking(true);
+    const duration = walkMs(path.length);
     const walk = element.animate(
       path.stops.map((stop) => ({
         left: share(stop.at[0], OFFICE_WIDTH),
         top: share(stop.at[1], OFFICE_HEIGHT),
+        // Whoever is nearer the front is drawn over whoever is behind, all along the walk.
+        zIndex: Math.round(stop.at[1]),
         offset: stop.offset,
       })),
-      { duration: walkMs(path.length), easing: "linear" },
+      { duration, easing: "linear" },
+    );
+    const turn = figureRef.current?.animate(
+      path.stops.map((stop) => ({
+        transform: stop.facing === "left" ? "scaleX(-1)" : "scaleX(1)",
+        offset: stop.offset,
+        easing: "step-end",
+      })),
+      { duration },
     );
     walk.onfinish = () => setWalking(false);
     walk.oncancel = () => setWalking(false);
-    return () => walk.cancel();
-  }, [standing]);
-  const quiet = tone === "free" || tone === "asleep";
+    return () => {
+      walk.cancel();
+      turn?.cancel();
+    };
+  }, [place, slot]);
+  const atWork = tone === "working" || tone === "checking";
   return (
     <button
       ref={ref}
@@ -232,19 +250,17 @@ function Townsperson(props: {
       style={{
         left: share(standing.at[0], OFFICE_WIDTH),
         top: share(standing.at[1], OFFICE_HEIGHT),
-        // Whoever stands nearer the front is drawn over whoever stands behind.
         zIndex: Math.round(standing.at[1]),
       }}
     >
+      {/* What they are doing is said when asked; at a glance, a mark says who is at work. */}
       <span
         className={cn(
-          "office-lift flex max-w-52 items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-2 text-xs shadow-(--customer-shadow-card)",
-          props.selected ? "bg-primary text-primary-foreground" : "bg-card text-foreground",
-          // Whoever is resting says so only when asked, so the office reads as who is at work.
-          quiet && !props.selected
-            ? "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
-            : null,
-          props.raised ? "mb-6" : "mb-0.5",
+          "absolute bottom-full mb-1 max-w-52 items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-2 text-xs shadow-(--customer-shadow-card)",
+          props.selected
+            ? "flex bg-primary text-primary-foreground"
+            : "hidden bg-card text-foreground",
+          "group-hover:flex group-focus-visible:flex",
         )}
       >
         <span className={cn("size-1.5 shrink-0 rounded-full", TONE_DOT[tone])} />
@@ -253,31 +269,107 @@ function Townsperson(props: {
       <span
         className={cn(
           "office-lift relative flex",
-          tone === "asleep" ? "opacity-75 saturate-50" : null,
+          tone === "asleep" ? "opacity-80 saturate-50" : null,
         )}
       >
-        <OpsCompanion
-          base={props.base}
-          employee={props.employee}
-          size={props.size}
-          {...(walking ? { animation: "running" as const } : {})}
-        />
+        <span ref={figureRef} className="flex">
+          <OpsCompanion
+            base={props.base}
+            employee={props.employee}
+            size={props.size}
+            animation={walking ? "running" : "idle"}
+          />
+        </span>
+        {atWork && !walking && !props.selected ? (
+          <span
+            aria-hidden="true"
+            className="absolute -top-1.5 left-1/2 flex -translate-x-1/2 gap-px rounded-sm bg-card px-1 py-0.75 shadow-(--customer-shadow-line) group-hover:hidden"
+          >
+            <span className="size-0.75 rounded-full bg-foreground" />
+            <span className="size-0.75 rounded-full bg-foreground" />
+            <span className="size-0.75 rounded-full bg-foreground" />
+          </span>
+        ) : null}
         {tone === "asleep" ? (
-          <span className="absolute -top-2 -right-1 text-xs font-semibold text-foreground/55 italic">
-            z z
+          <span className="absolute -top-2 -right-1.5 text-2xs font-semibold text-foreground/55 italic">
+            z
           </span>
         ) : null}
       </span>
-      <span aria-hidden="true" className="-mt-1.5 h-1.5 w-1/2 rounded-full bg-black/15 blur-xs" />
+      <span aria-hidden="true" className="-mt-1 h-1 w-1/2 rounded-full bg-black/15 blur-xs" />
       <span
         className={cn(
-          "-mt-0.5 rounded-full px-1.5 text-2xs leading-4 font-semibold shadow-(--customer-shadow-line)",
+          "absolute top-full rounded-full px-1.5 text-2xs leading-4 font-semibold whitespace-nowrap shadow-(--customer-shadow-line)",
           props.selected ? "bg-primary text-primary-foreground" : "bg-card/95 text-foreground",
+          props.named || props.selected
+            ? null
+            : "hidden group-hover:block group-focus-visible:block",
         )}
       >
         {props.employee.name}
       </span>
     </button>
+  );
+}
+
+/**
+ * The rocket on the launch pad. It lifts off once when a request goes live while the page is open,
+ * and is back on its pad a little later.
+ */
+function Rocket(props: { newest: string | null; frameHeight: number }) {
+  const { at, box, scale } = OFFICE_LAYOUT.rocket;
+  const ref = useRef<HTMLDivElement | null>(null);
+  const flameRef = useRef<HTMLSpanElement | null>(null);
+  const seen = useRef(props.newest);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a lift-off is an animation the browser runs on the rocket when a new launch shows up
+  useEffect(() => {
+    const element = ref.current;
+    const before = seen.current;
+    seen.current = props.newest;
+    if (element === null || props.newest === null || props.newest === before) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const lift = element.animate(
+      [
+        { transform: "translateY(0)", opacity: 1, offset: 0 },
+        { transform: "translate(1px, 0)", offset: 0.1 },
+        { transform: "translate(-1px, -2px)", offset: 0.14 },
+        { transform: `translateY(-${props.frameHeight}px)`, opacity: 1, offset: 0.8 },
+        { transform: `translateY(-${props.frameHeight}px)`, opacity: 0, offset: 0.81 },
+        { transform: "translateY(0)", opacity: 0, offset: 0.86 },
+        { transform: "translateY(0)", opacity: 1, offset: 1 },
+      ],
+      { duration: 6500, easing: "cubic-bezier(0.5, 0, 0.9, 0.4)" },
+    );
+    const flame = flameRef.current?.animate(
+      [
+        { opacity: 1, offset: 0 },
+        { opacity: 1, offset: 0.8 },
+        { opacity: 0, offset: 0.81 },
+        { opacity: 0, offset: 1 },
+      ],
+      { duration: 6500 },
+    );
+    return () => {
+      lift.cancel();
+      flame?.cancel();
+    };
+  }, [props.newest, props.frameHeight]);
+  const [left, top, width, height] = box;
+  return (
+    <div
+      ref={ref}
+      className="pointer-events-none absolute"
+      style={{
+        left: share(at[0] + left * scale, OFFICE_WIDTH),
+        top: share(at[1] + top * scale, OFFICE_HEIGHT),
+        width: share(width * scale, OFFICE_WIDTH),
+        aspectRatio: `${width} / ${height}`,
+        zIndex: Math.round(at[1]),
+      }}
+    >
+      <img src={rocketUrl} alt="" className="size-full" draggable={false} />
+      <span ref={flameRef} aria-hidden="true" className="office-flame" />
+    </div>
   );
 }
 
@@ -322,9 +414,9 @@ function PersonChip(props: { onClick: () => void; children: ReactNode }) {
 }
 
 /**
- * The team as an office: requests come in at the front desk, engineers work at the workshop's
- * desks, work is checked in the review room, whoever is free waits in the lounge, and a flag goes
- * up by the launch pad for each request that went live. Click a person or a room to see what is there.
+ * The team as a small town seen from above: requests come in at the front desk, engineers work at
+ * the workshop's desks, work is checked in the review room, whoever is free waits in the park, and
+ * the rocket lifts off when a request goes live. Click a person or a place to see what is there.
  */
 export function TeamTown(props: { base: string; overview: OpsOverview; operator: boolean }) {
   const gt = useGT();
@@ -352,7 +444,10 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
   const events = props.overview.events ?? [];
   const spots = townSpots(employees);
   const launches = recentLaunches(tasks, 5);
-  const size = Math.max(30, Math.round(width * COMPANION_SHARE));
+  const size = Math.max(20, Math.round(width * COMPANION_SHARE));
+  const named = employees.length <= NAMES_SHOWN_UP_TO;
+  const counts = new Map<Spot, number>();
+  for (const spot of spots.values()) counts.set(spot.place, (counts.get(spot.place) ?? 0) + 1);
   const busy = employees.filter((employee) => {
     const tone = stateLine(employee).tone;
     return tone === "working" || tone === "checking";
@@ -416,10 +511,25 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
               key={`${x}-${y}`}
               className="office-flag"
               data-n={index % 5}
-              d={`M${x - 5} ${y} h10 l-5 12 Z`}
+              d={`M${x - 4} ${y - 2}h8l-4 8z`}
             />
           ))}
+          {/* A desk's screen is lit while someone has that desk. */}
+          {OFFICE_LAYOUT.screens.slice(0, counts.get("workshop") ?? 0).map(([x, y]) => (
+            <rect key={`${x}-${y}`} className="office-screen" x={x} y={y} width={10} height={6} />
+          ))}
         </svg>
+        <Rocket
+          newest={launches[0]?.id ?? null}
+          frameHeight={(width * OFFICE_HEIGHT) / OFFICE_WIDTH}
+        />
+        <img
+          src={officeFrontUrl}
+          alt=""
+          className="pointer-events-none absolute inset-0 size-full"
+          style={{ zIndex: FRONT_LAYER }}
+          draggable={false}
+        />
         {PLACES.map((where) => (
           <span
             key={where}
@@ -430,9 +540,13 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
             style={{
               left: share(zoneOf(where).label[0], OFFICE_WIDTH),
               top: share(zoneOf(where).label[1], OFFICE_HEIGHT),
+              zIndex: FRONT_LAYER + 1,
             }}
           >
             {places[where].name}
+            {(counts.get(where) ?? 0) > 0 ? (
+              <span className="font-medium tabular-nums opacity-60">{counts.get(where)}</span>
+            ) : null}
             {where === "desk" && queue.length > 0 ? (
               <span className="rounded-full bg-current/12 px-1.5 text-2xs leading-4 font-medium">
                 {gt("{count} waiting", { count: queue.length })}
@@ -440,7 +554,10 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
             ) : null}
           </span>
         ))}
-        <div className="pointer-events-none absolute top-3 left-3 flex gap-1.5">
+        <div
+          className="pointer-events-none absolute right-3 bottom-3 flex gap-1.5"
+          style={{ zIndex: FRONT_LAYER + 1 }}
+        >
           <span className={CHIP}>
             {gt("{busy} of {all} at work", { busy, all: employees.length })}
           </span>
@@ -460,6 +577,7 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
               CHIP,
               "absolute top-3 right-3 cursor-pointer px-3 font-semibold outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
             )}
+            style={{ zIndex: FRONT_LAYER + 1 }}
             data-testid="add-employee-open"
           >
             {adding.length > 0
@@ -477,9 +595,10 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
                   key={employee.id}
                   base={props.base}
                   employee={employee}
-                  standing={standingAt(spot.place, spot.slot)}
-                  raised={spot.slot % 2 === 1}
+                  place={spot.place}
+                  slot={spot.slot}
                   size={size}
+                  named={named}
                   line={doingLine(employee, tasks, line.text)}
                   tone={line.tone}
                   selected={person?.id === employee.id}
