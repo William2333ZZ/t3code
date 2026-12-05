@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { observeResize } from "../lib/observeResize";
 import { cn } from "../lib/utils";
+import { AddEmployee, useOpsAdding } from "./AddEmployee";
 import { CharacterPicker } from "./CharacterPicker";
 import { OpsCompanion } from "./OpsCompanion";
 import {
@@ -333,6 +334,8 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
   const [width, setWidth] = useState(0);
   const [selection, setSelection] = useState<Selection>(null);
   const [pickingFor, setPickingFor] = useState<string | null>(null);
+  const [addingOpen, setAddingOpen] = useState(false);
+  const { adding, reload: reloadAdding } = useOpsAdding(props.operator);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the companions are sized to the width the page gives the drawing
   useEffect(() => {
     const frame = frameRef.current;
@@ -445,6 +448,18 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
             </span>
           ) : null}
         </div>
+        {props.operator ? (
+          <button
+            type="button"
+            onClick={() => setAddingOpen(true)}
+            className="absolute top-3 right-3 rounded-full bg-card px-3 py-1 text-xs font-semibold shadow-sm hover:bg-muted"
+            data-testid="add-employee-open"
+          >
+            {adding.length > 0
+              ? gt("Add employee · {count} under way", { count: adding.length })
+              : gt("Add employee")}
+          </button>
+        ) : null}
         {width > 0
           ? employees.map((employee) => {
               const spot = spots.get(employee.id);
@@ -475,7 +490,13 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
         )}
       >
         <Card className="flex min-h-28 flex-col gap-3">
-          {person !== null && props.operator && pickingFor === person.id ? (
+          {props.operator && addingOpen ? (
+            <AddEmployee
+              adding={adding}
+              onChanged={reloadAdding}
+              onDone={() => setAddingOpen(false)}
+            />
+          ) : person !== null && props.operator && pickingFor === person.id ? (
             <CharacterPicker
               base={props.base}
               employee={person}
