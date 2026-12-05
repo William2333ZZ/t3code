@@ -25,9 +25,10 @@ import { useCustomerWorkEnvironmentId } from "./useFrontDesk";
 
 const PROJECT_NAME_MAX_LENGTH = 40;
 
-function projectNameFromPrompt(prompt: string): string {
+function projectNameFromPrompt(prompt: string, label: string | undefined): string {
   const firstLine = prompt.split("\n", 1)[0]!.trim();
-  return [...firstLine].slice(0, PROJECT_NAME_MAX_LENGTH).join("");
+  const name = label === undefined ? firstLine : `${label} · ${firstLine}`;
+  return [...name].slice(0, PROJECT_NAME_MAX_LENGTH).join("");
 }
 
 /** The model a new thread starts with on this environment; a new project has no settings yet. */
@@ -47,10 +48,14 @@ function readDefaultModelSelection(environmentId: EnvironmentId): ModelSelection
   }).selection;
 }
 
-/** Starts a project from one sentence: a new project, its first thread, and the first turn. */
-export function useCustomerStart() {
+/**
+ * Starts a project from one sentence: a new project, its first thread, and the first turn. With
+ * `direct` it starts on that employee's own workstation, past the front desk, under that label.
+ */
+export function useCustomerStart(direct?: { environmentId: EnvironmentId; label: string }) {
   const gt = useGT();
-  const environmentId = useCustomerWorkEnvironmentId();
+  const desk = useCustomerWorkEnvironmentId();
+  const environmentId = direct?.environmentId ?? desk;
   const createProject = useAtomCommand(projectEnvironment.createNew, { reportFailure: false });
   const startTurn = useOrchestrationCommand(threadEnvironment.startTurn, { reportFailure: false });
   const [starting, setStarting] = useState(false);
@@ -88,7 +93,7 @@ export function useCustomerStart() {
     }
     const created = await createProject({
       environmentId,
-      input: { name: projectNameFromPrompt(prompt) },
+      input: { name: projectNameFromPrompt(prompt, direct?.label) },
     });
     if (created._tag === "Failure") {
       setError(failed);

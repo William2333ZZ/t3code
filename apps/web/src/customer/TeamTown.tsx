@@ -6,6 +6,7 @@ import { cn } from "../lib/utils";
 import { AddEmployee, useOpsAdding } from "./AddEmployee";
 import { CharacterPicker } from "./CharacterPicker";
 import { RemoveEmployee } from "./RemoveEmployee";
+import { TalkToEmployee } from "./TalkToEmployee";
 import { OpsCompanion } from "./OpsCompanion";
 import { button, CARD } from "./looks";
 import {
@@ -335,6 +336,7 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
   const [width, setWidth] = useState(0);
   const [selection, setSelection] = useState<Selection>(null);
   const [pickingFor, setPickingFor] = useState<string | null>(null);
+  const [talkingTo, setTalkingTo] = useState<string | null>(null);
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const [addingOpen, setAddingOpen] = useState(false);
   const { adding, reload: reloadAdding } = useOpsAdding(props.operator);
@@ -522,6 +524,19 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
                 </div>
                 {props.operator ? (
                   <div className="ml-auto flex shrink-0 gap-1.5">
+                    {/* The front desk is talked to from the home; anyone else, here. */}
+                    {person.role === "desk" ? null : (
+                      <button
+                        type="button"
+                        aria-expanded={talkingTo === person.id}
+                        onClick={() => setTalkingTo(talkingTo === person.id ? null : person.id)}
+                        className={button("lined", "small")}
+                      >
+                        <T context="button: open a conversation with this one employee">
+                          Talk directly
+                        </T>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setPickingFor(person.id)}
@@ -543,6 +558,9 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
                   </div>
                 ) : null}
               </div>
+              {props.operator && talkingTo === person.id ? (
+                <TalkToEmployee key={person.id} employee={person} />
+              ) : null}
               {held.length > 0 ? (
                 <ul className="flex flex-col gap-2">
                   {held.map((task) => (

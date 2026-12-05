@@ -34,6 +34,7 @@ import { CustomerChoiceCard } from "./CustomerChoiceCard";
 import { setFollowsRecommended, useFollowsRecommended } from "./followRecommended";
 import { CustomerQuestionCard } from "./CustomerQuestionCard";
 import { OperatorBackstage } from "./OperatorBackstage";
+import { useEnvironmentEmployee } from "./useEnvironmentEmployee";
 import { useFaceProjects } from "./useFaceData";
 import { useCustomerThread } from "./useCustomerThread";
 
@@ -172,8 +173,13 @@ function ThreadWorkspace(props: {
   const asked = thread.isWorking
     ? null
     : openDeskChoices(thread.rows, (row) => (row.kind === "assistant" ? row : null));
+  // On a worker's or reviewer's own workstation an operator talks to that employee, not for the desk.
+  const member = useEnvironmentEmployee(threadRef.environmentId);
+  const role =
+    member?.role ?? overview?.employees.find((employee) => employee.id === member?.id)?.role;
+  const direct = operator && member !== undefined && role !== undefined && role !== "desk";
   const work = `${props.projectRef.environmentId}:${props.projectRef.projectId}`;
-  const follows = useFollowsRecommended(work);
+  const follows = useFollowsRecommended(work) && !direct;
   const choices =
     asked !== null && asked.id !== skippedChoices && !operator && !follows ? asked : null;
   const answered = useRef<string | null>(null);
@@ -210,10 +216,13 @@ function ThreadWorkspace(props: {
               {shell.owner}
             </span>
           ) : null}
-          <label className="ml-auto flex shrink-0 cursor-pointer items-center gap-2 text-(length:--customer-note) text-muted-foreground">
-            <T>Go with the recommended</T>
-            <Switch size="sm" checked={follows} onCheckedChange={follow} />
-          </label>
+          {/* The switch is about the front desk's questions; an employee talked to directly asks none. */}
+          {direct ? null : (
+            <label className="ml-auto flex shrink-0 cursor-pointer items-center gap-2 text-(length:--customer-note) text-muted-foreground">
+              <T>Go with the recommended</T>
+              <Switch size="sm" checked={follows} onCheckedChange={follow} />
+            </label>
+          )}
         </header>
         {backstage ? (
           <div className="px-1.5 pb-2 text-(length:--customer-note) text-muted-foreground">
@@ -319,7 +328,7 @@ function ThreadWorkspace(props: {
           onSend={send}
           working={thread.isWorking}
           onStop={thread.interrupt}
-          asFrontDesk={operator}
+          asFrontDesk={operator && !direct}
         />
       </section>
       <main className="my-2.5 mr-2.5 flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-card shadow-(--customer-shadow-card)">
