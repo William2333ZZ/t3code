@@ -5,6 +5,7 @@ import { observeResize } from "../lib/observeResize";
 import { cn } from "../lib/utils";
 import { AddEmployee, useOpsAdding } from "./AddEmployee";
 import { CharacterPicker } from "./CharacterPicker";
+import { RemoveEmployee } from "./RemoveEmployee";
 import { OpsCompanion } from "./OpsCompanion";
 import {
   opsEmployeeBusy,
@@ -334,6 +335,7 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
   const [width, setWidth] = useState(0);
   const [selection, setSelection] = useState<Selection>(null);
   const [pickingFor, setPickingFor] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const [addingOpen, setAddingOpen] = useState(false);
   const { adding, reload: reloadAdding } = useOpsAdding(props.operator);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the companions are sized to the width the page gives the drawing
@@ -514,16 +516,26 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
                   </div>
                 </div>
                 {props.operator ? (
-                  <button
-                    type="button"
-                    onClick={() => setPickingFor(person.id)}
-                    className="ml-auto shrink-0 rounded-lg bg-muted/60 px-2.5 py-1 text-xs font-medium hover:bg-muted"
-                    data-testid="change-character"
-                  >
-                    <T context="button: pick another character for this employee">
-                      Change character
-                    </T>
-                  </button>
+                  <div className="ml-auto flex shrink-0 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setPickingFor(person.id)}
+                      className="rounded-lg bg-muted/60 px-2.5 py-1 text-xs font-medium hover:bg-muted"
+                      data-testid="change-character"
+                    >
+                      <T context="button: pick another character for this employee">
+                        Change character
+                      </T>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRemoving({ id: person.id, name: person.name })}
+                      className="rounded-lg px-2.5 py-1 text-xs font-medium text-destructive-foreground hover:bg-destructive/10"
+                      data-testid="remove-employee-open"
+                    >
+                      <T context="button: take this employee off the team">Remove</T>
+                    </button>
+                  </div>
                 ) : null}
               </div>
               {held.length > 0 ? (
@@ -656,6 +668,15 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
           </Card>
         ) : null}
       </div>
+      {props.operator ? (
+        <RemoveEmployee
+          employee={removing}
+          onDone={(removed) => {
+            setRemoving(null);
+            if (removed) setSelection(null);
+          }}
+        />
+      ) : null}
       {props.operator ? (
         <AddEmployee
           open={addingOpen}
