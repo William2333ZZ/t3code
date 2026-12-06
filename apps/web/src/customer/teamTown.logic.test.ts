@@ -1,17 +1,38 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { crowdSpot, doingOf, townPlace, townSpots, walkMs, walkPath } from "./teamTown.logic";
+import {
+  crowdSpot,
+  doingOf,
+  townGround,
+  townPlace,
+  townSpots,
+  walkMs,
+  walkPath,
+  workingTogether,
+} from "./teamTown.logic";
 
 describe("townPlace", () => {
   it("sends each employee where their work is, and anyone whose workstation is off to sleep", () => {
-    expect(townPlace({ role: "desk", state: "idle" })).toBe("desk");
-    expect(townPlace({ role: "desk", state: "down" })).toBe("dorm");
-    expect(townPlace({ role: "worker", state: "making" })).toBe("workshop");
-    expect(townPlace({ role: "worker", state: "fixing" })).toBe("workshop");
-    expect(townPlace({ role: "worker", state: "awaiting" })).toBe("review");
-    expect(townPlace({ role: "reviewer", state: "verifying" })).toBe("review");
-    expect(townPlace({ role: "reviewer", state: "idle" })).toBe("park");
-    expect(townPlace({ role: "worker", state: "paused" })).toBe("dorm");
+    const at = (role: string, state: Parameters<typeof townPlace>[0]["state"]) =>
+      townPlace({ id: "nova", role, state });
+    expect(at("desk", "idle")).toBe("desk");
+    expect(at("desk", "down")).toBe("dorm");
+    expect(at("worker", "making")).toBe("workshop");
+    expect(at("worker", "fixing")).toBe("workshop");
+    expect(at("worker", "awaiting")).toBe("review");
+    expect(at("reviewer", "verifying")).toBe("review");
+    expect(at("worker", "paused")).toBe("dorm");
+  });
+
+  it("spreads the free ones over the park, the café and the library, and moves them on with the day", () => {
+    const free = (id: string, stretch: number) =>
+      townPlace({ id, role: "worker", state: "idle" }, stretch);
+    const team = ["nova", "vega", "argus", "lyra", "orion", "atlas"];
+    expect(new Set(team.map((id) => free(id, 0))).size).toBeGreaterThan(1);
+    expect(free("nova", 3)).toBe(free("nova", 3));
+    expect(new Set([0, 1, 2, 3].map((stretch) => free("nova", stretch)))).toEqual(
+      new Set(["park", "cafe", "library"]),
+    );
   });
 });
 
@@ -20,7 +41,7 @@ describe("townSpots", () => {
     const team = [
       { id: "nova", role: "worker", state: "making" as const },
       { id: "vega", role: "worker", state: "making" as const },
-      { id: "argus", role: "reviewer", state: "idle" as const },
+      { id: "argus", role: "reviewer", state: "awaiting" as const },
       { id: "lyra", role: "worker", state: "making" as const },
     ];
     const spots = townSpots(team);
@@ -30,52 +51,67 @@ describe("townSpots", () => {
       { place: "workshop", slot: 2 },
     ]);
     // Vega leaving the workshop moves nobody listed before her.
-    const after = townSpots([team[0]!, { ...team[1]!, state: "idle" }, team[2]!]);
+    const after = townSpots([team[0]!, { ...team[1]!, state: "awaiting" }, team[2]!]);
     expect(after.get("nova")).toEqual(spots.get("nova"));
-    expect(after.get("vega")).toEqual({ place: "park", slot: 0 });
+    expect(after.get("vega")).toEqual({ place: "review", slot: 0 });
+    expect(after.get("argus")).toEqual({ place: "review", slot: 1 });
+  });
+});
+
+describe("workingTogether", () => {
+  it("names the maker and the checker of a request while it is being checked", () => {
+    const task = (state: string, worker: string, reviewer: string | null) =>
+      ({ state, worker, reviewer }) as unknown as Parameters<typeof workingTogether>[0][number];
+    expect(
+      workingTogether([
+        task("verifying", "nova", "argus"),
+        task("working", "vega", "argus"),
+        task("verifying", "lyra", null),
+      ]),
+    ).toEqual(new Set(["nova", "argus"]));
   });
 });
 
 describe("walkPath", () => {
-  it("goes out by the door, along the street and in, at one pace over every leg", () => {
-    const path = walkPath(
-      {
-        at: [0, 0],
-        way: [
-          [0, 20],
-          [0, 30],
-        ],
-      },
-      {
-        at: [40, 0],
-        way: [
-          [40, 20],
-          [40, 30],
-        ],
-      },
-    );
-    expect(path.length).toBe(100);
-    expect(path.stops).toEqual([
-      { at: [0, 0], offset: 0, facing: "right" },
-      { at: [0, 20], offset: 0.2, facing: "right" },
-      { at: [0, 30], offset: 0.3, facing: "right" },
-      { at: [40, 30], offset: 0.7, facing: "right" },
-      { at: [40, 20], offset: 0.8, facing: "right" },
-      { at: [40, 0], offset: 1, facing: "right" },
-    ]);
-    expect([walkMs(10), walkMs(400), walkMs(5000)]).toEqual([900, 3600, 9000]);
+  // Eight cells across, five down, ten units each; a wall down the fourth column, open at the bottom.
+  const walled = townGround({
+    cell: 10,
+    cols: 8,
+    rows: 5,
+    blocked: ["10", "10", "10", "10", "00"],
+    paved: ["00", "00", "00", "00", "00"],
   });
 
-  it("walks straight across inside one place, facing where it goes", () => {
-    const way = [
-      [0, 20],
-      [0, 30],
-    ] as const;
-    const path = walkPath({ at: [50, 0], way }, { at: [10, 0], way });
-    expect(path.stops).toEqual([
-      { at: [50, 0], offset: 0, facing: "left" },
-      { at: [10, 0], offset: 1, facing: "left" },
-    ]);
+  it("goes round what stands in the way, at one pace over every leg", () => {
+    const path = walkPath(walled, [15, 5], [55, 5]);
+    expect(path.stops[0]).toEqual({ at: [15, 5], offset: 0, facing: "right" });
+    expect(path.stops.at(-1)).toMatchObject({ at: [55, 5], offset: 1 });
+    // Through the gap in the bottom row, and never on the wall.
+    expect(path.stops.some((stop) => stop.at[1] === 45)).toBe(true);
+    expect(
+      path.stops.every((stop) => !(stop.at[0] >= 30 && stop.at[0] < 40 && stop.at[1] < 40)),
+    ).toBe(true);
+    const offsets = path.stops.map((stop) => stop.offset);
+    expect(offsets).toEqual(offsets.toSorted((left, right) => left - right));
+    expect([walkMs(10), walkMs(400), walkMs(5000)]).toEqual([900, 3600, 14000]);
+  });
+
+  it("keeps to the paving when the grass is the shorter way", () => {
+    const street = townGround({
+      cell: 10,
+      cols: 8,
+      rows: 5,
+      blocked: ["00", "00", "00", "00", "00"],
+      paved: ["81", "81", "ff", "00", "00"],
+    });
+    const path = walkPath(street, [5, 5], [75, 5]);
+    expect(path.stops.some((stop) => stop.at[1] === 25)).toBe(true);
+  });
+
+  it("steps off what someone was lying on, and faces where it goes", () => {
+    const path = walkPath(walled, [35, 15], [5, 15]);
+    expect(path.stops[0]).toEqual({ at: [35, 15], offset: 0, facing: "left" });
+    expect(path.stops.at(-1)?.at).toEqual([5, 15]);
   });
 });
 

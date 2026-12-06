@@ -1,10 +1,19 @@
 import type { OpsEmployee, OpsTask } from "./opsOverview.logic";
 
 /** The places in the town, each for one kind of thing an employee can be doing. */
-export type TownPlace = "desk" | "workshop" | "review" | "park" | "dorm";
+export type TownPlace = "desk" | "workshop" | "review" | "park" | "cafe" | "library" | "dorm";
 
-/** Where an employee goes for what they are doing now. */
-export function townPlace(employee: Pick<OpsEmployee, "role" | "state">): TownPlace {
+/** Where someone with nothing to do spends this stretch of the day: half in the park, the rest indoors. */
+const FREE_TIME: ReadonlyArray<TownPlace> = ["park", "cafe", "park", "library"];
+
+/**
+ * Where an employee goes for what they are doing now. Someone free picks a place by who they are
+ * and which stretch of the day it is, so the free ones spread out and move on now and then.
+ */
+export function townPlace(
+  employee: Pick<OpsEmployee, "id" | "role" | "state">,
+  stretch = 0,
+): TownPlace {
   switch (employee.state) {
     case "paused":
     case "down":
@@ -23,8 +32,11 @@ export function townPlace(employee: Pick<OpsEmployee, "role" | "state">): TownPl
     case "verifying":
     case "awaiting":
       return "review";
-    default:
-      return "park";
+    default: {
+      let mix = stretch;
+      for (const letter of employee.id) mix = (mix * 31 + letter.charCodeAt(0)) >>> 0;
+      return FREE_TIME[mix % FREE_TIME.length]!;
+    }
   }
 }
 
@@ -40,11 +52,12 @@ export interface TownSpot {
  */
 export function townSpots(
   employees: ReadonlyArray<Pick<OpsEmployee, "id" | "role" | "state">>,
+  stretch = 0,
 ): ReadonlyMap<string, TownSpot> {
   const counts = new Map<TownPlace, number>();
   const spots = new Map<string, TownSpot>();
   for (const employee of employees) {
-    const place = townPlace(employee);
+    const place = townPlace(employee, stretch);
     const index = counts.get(place) ?? 0;
     counts.set(place, index + 1);
     spots.set(employee.id, { place, slot: index });
@@ -74,22 +87,163 @@ export function heldTasks(tasks: ReadonlyArray<OpsTask>, name: string): Readonly
   );
 }
 
+/** Who is on a request together right now: its maker and its checker while it is being checked. */
+export function workingTogether(tasks: ReadonlyArray<OpsTask>): ReadonlySet<string> {
+  const names = new Set<string>();
+  for (const task of tasks) {
+    if (task.state !== "verifying" || !task.worker || !task.reviewer) continue;
+    names.add(task.worker);
+    names.add(task.reviewer);
+  }
+  return names;
+}
+
 type Point = readonly [number, number];
 
-export interface Standing {
-  readonly at: Point;
-  /** From this place out to the street: where to turn inside, the door, the street. */
-  readonly way: ReadonlyArray<Point>;
+/** The town's ground in square cells: where feet cannot go, and where it is paved. */
+export interface TownGround {
+  readonly cell: number;
+  readonly cols: number;
+  readonly rows: number;
+  readonly blocked: Uint8Array;
+  readonly paved: Uint8Array;
+}
+
+/** Reads the ground as the drawing ships it: a row is hex digits, four cells each, leftmost high. */
+export function townGround(source: {
+  readonly cell: number;
+  readonly cols: number;
+  readonly rows: number;
+  readonly blocked: ReadonlyArray<string>;
+  readonly paved: ReadonlyArray<string>;
+}): TownGround {
+  const read = (rows: ReadonlyArray<string>) => {
+    const cells = new Uint8Array(source.cols * source.rows);
+    rows.forEach((row, rowIndex) => {
+      for (let col = 0; col < source.cols; col += 1) {
+        const digit = Number.parseInt(row[col >> 2] ?? "0", 16);
+        cells[rowIndex * source.cols + col] = (digit >> (3 - (col & 3))) & 1;
+      }
+    });
+    return cells;
+  };
+  return {
+    cell: source.cell,
+    cols: source.cols,
+    rows: source.rows,
+    blocked: read(source.blocked),
+    paved: read(source.paved),
+  };
+}
+
+/** The free cell nearest a point: someone on a bed or a sofa steps off it to start walking. */
+function footing(ground: TownGround, [x, y]: Point): number | null {
+  const col = Math.min(ground.cols - 1, Math.max(0, Math.floor(x / ground.cell)));
+  const row = Math.min(ground.rows - 1, Math.max(0, Math.floor(y / ground.cell)));
+  for (let reach = 0; reach < 6; reach += 1) {
+    let best: { readonly far: number; readonly cell: number } | null = null;
+    for (let down = -reach; down <= reach; down += 1) {
+      for (let across = -reach; across <= reach; across += 1) {
+        const [c, r] = [col + across, row + down];
+        if (c < 0 || r < 0 || c >= ground.cols || r >= ground.rows) continue;
+        if (ground.blocked[r * ground.cols + c]) continue;
+        const far = Math.hypot(across, down);
+        if (best === null || far < best.far) best = { far, cell: r * ground.cols + c };
+      }
+    }
+    if (best !== null) return best.cell;
+  }
+  return null;
+}
+
+const STEPS: ReadonlyArray<readonly [number, number]> = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+  [1, 1],
+  [1, -1],
+  [-1, 1],
+  [-1, -1],
+];
+
+/**
+ * The cheapest way over the ground between two cells: paving is cheap, grass costs more, and a cell
+ * beside a wall or a table costs extra, so people keep to the streets and off the furniture.
+ */
+function cheapestWay(ground: TownGround, start: number, goal: number): ReadonlyArray<number> {
+  const { cols, rows, blocked, paved } = ground;
+  const cost = new Float64Array(cols * rows).fill(Number.POSITIVE_INFINITY);
+  const came = new Int32Array(cols * rows).fill(-1);
+  const free = (c: number, r: number) =>
+    c >= 0 && r >= 0 && c < cols && r < rows && !blocked[r * cols + c];
+  const heap: Array<readonly [number, number]> = [[0, start]];
+  cost[start] = 0;
+  const push = (entry: readonly [number, number]) => {
+    let at = heap.push(entry) - 1;
+    while (at > 0) {
+      const up = (at - 1) >> 1;
+      if (heap[up]![0] <= heap[at]![0]) break;
+      [heap[up], heap[at]] = [heap[at]!, heap[up]!];
+      at = up;
+    }
+  };
+  const pop = () => {
+    const top = heap[0]!;
+    const last = heap.pop()!;
+    if (heap.length > 0) {
+      heap[0] = last;
+      let at = 0;
+      for (;;) {
+        const left = at * 2 + 1;
+        let least = at;
+        if (left < heap.length && heap[left]![0] < heap[least]![0]) least = left;
+        if (left + 1 < heap.length && heap[left + 1]![0] < heap[least]![0]) least = left + 1;
+        if (least === at) break;
+        [heap[least], heap[at]] = [heap[at]!, heap[least]!];
+        at = least;
+      }
+    }
+    return top;
+  };
+  while (heap.length > 0) {
+    const [spent, cell] = pop();
+    if (cell === goal) break;
+    if (spent > cost[cell]!) continue;
+    const [col, row] = [cell % cols, Math.floor(cell / cols)];
+    for (const [across, down] of STEPS) {
+      const [c, r] = [col + across, row + down];
+      if (!free(c, r)) continue;
+      // No cutting a corner between two things.
+      if (across !== 0 && down !== 0 && !(free(col + across, row) && free(col, row + down))) {
+        continue;
+      }
+      const next = r * cols + c;
+      const tight = STEPS.some(([a, d]) => !free(c + a, r + d));
+      const step =
+        (across !== 0 && down !== 0 ? Math.SQRT2 : 1) * (paved[next] ? 1 : 2.5) + (tight ? 1.5 : 0);
+      if (spent + step < cost[next]!) {
+        cost[next] = spent + step;
+        came[next] = cell;
+        push([spent + step, next]);
+      }
+    }
+  }
+  if (goal !== start && came[goal] === -1) return [];
+  const way = [goal];
+  while (way[way.length - 1] !== start) way.push(came[way[way.length - 1]!]!);
+  return way.toReversed();
 }
 
 /**
- * The walk from one spot to another: out of the place by its way, along the street, and in by the
- * other's. Each stop carries how far along the whole walk it is (0 to 1), so a walker keeps one
- * pace over every leg, and which side they face on the leg that starts there.
+ * The walk from one spot to another over the town's ground, round whatever stands in the way. Each
+ * stop carries how far along the whole walk it is (0 to 1), so a walker keeps one pace over every
+ * leg, and which side they face on the leg that starts there.
  */
 export function walkPath(
-  from: Standing,
-  to: Standing,
+  ground: TownGround,
+  from: Point,
+  to: Point,
 ): {
   readonly stops: ReadonlyArray<{
     readonly at: Point;
@@ -98,14 +252,22 @@ export function walkPath(
   }>;
   readonly length: number;
 } {
-  const samePlace = from.way[0]?.[0] === to.way[0]?.[0] && from.way[0]?.[1] === to.way[0]?.[1];
-  const route = samePlace
-    ? [from.at, to.at]
-    : [from.at, ...from.way, ...to.way.toReversed(), to.at];
-  const points = route.filter(
-    (point, index, all) =>
-      index === 0 || Math.hypot(point[0] - all[index - 1]![0], point[1] - all[index - 1]![1]) > 0.5,
-  );
+  const [start, goal] = [footing(ground, from), footing(ground, to)];
+  const centre = (cell: number): Point => [
+    (cell % ground.cols) * ground.cell + ground.cell / 2,
+    Math.floor(cell / ground.cols) * ground.cell + ground.cell / 2,
+  ];
+  const cells = start === null || goal === null ? [] : cheapestWay(ground, start, goal);
+  const route = [from, ...cells.map(centre), to];
+  // Keep only where the walk starts, turns and ends.
+  const points = route.filter((point, index, all) => {
+    if (index === 0 || index === all.length - 1) return true;
+    const [before, after] = [all[index - 1]!, all[index + 1]!];
+    const cross =
+      (point[0] - before[0]) * (after[1] - point[1]) -
+      (point[1] - before[1]) * (after[0] - point[0]);
+    return Math.abs(cross) > 0.01;
+  });
   const legs = points
     .slice(1)
     .map((point, index) => Math.hypot(point[0] - points[index]![0], point[1] - points[index]![1]));
@@ -126,7 +288,7 @@ export function walkPath(
 
 /** How long a walk of this many drawing units takes: a steady pace, never a dash and never a crawl. */
 export function walkMs(length: number): number {
-  return Math.round(Math.min(9000, Math.max(900, length * 9)));
+  return Math.round(Math.min(14000, Math.max(900, length * 9)));
 }
 
 /**

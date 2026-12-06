@@ -1,5 +1,5 @@
 import { T, useGT } from "gt-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 
 import { observeResize } from "../lib/observeResize";
 import { cn } from "../lib/utils";
@@ -16,8 +16,8 @@ import {
   type OpsTask,
 } from "./opsOverview.logic";
 import { TaskBar } from "./TeamProgress";
-import officeUrl from "./office/office.svg";
-import officeFrontUrl from "./office/office-front.svg";
+import officeUrl from "./office/office.png";
+import officeFrontUrl from "./office/office-front.png";
 import rocketUrl from "./office/rocket.svg";
 import { OFFICE_LAYOUT } from "./office/officeLayout.gen";
 import {
@@ -26,15 +26,18 @@ import {
   heldTasks,
   recentLaunches,
   tasksAt,
+  townGround,
   townSpots,
+  workingTogether,
   walkMs,
   walkPath,
-  type Standing,
   type TownPlace,
 } from "./teamTown.logic";
 
 /** A companion's width as a share of the drawing's. */
-const COMPANION_SHARE = 0.026;
+const COMPANION_SHARE = 0.021;
+/** How long someone free stays where they are before they stroll somewhere else. */
+const FREE_STRETCH_MS = 20 * 60_000;
 /** Up to this many people, everyone's name is written under them; a bigger team shows it when asked. */
 const NAMES_SHOWN_UP_TO = 12;
 const { width: OFFICE_WIDTH, height: OFFICE_HEIGHT } = OFFICE_LAYOUT;
@@ -47,16 +50,76 @@ type Selection =
   | { readonly kind: "place"; readonly place: Spot }
   | null;
 
-const PLACES: ReadonlyArray<Spot> = ["dorm", "workshop", "review", "desk", "park", "launch"];
+const PLACES: ReadonlyArray<Spot> = [
+  "dorm",
+  "workshop",
+  "review",
+  "desk",
+  "park",
+  "launch",
+  "cafe",
+  "library",
+];
 const zoneOf = (place: Spot) => OFFICE_LAYOUT.places[place];
 
-/** Where someone stands for their turn at a place, and the way from there to the street. */
-function standingAt(place: TownPlace, slot: number): Standing {
-  const { spots, way } = OFFICE_LAYOUT.places[place];
-  return { at: crowdSpot(spots, slot), way };
-}
+const GROUND = townGround(OFFICE_LAYOUT.ground);
+
+/** Where someone stands for their turn at a place. */
+const standingAt = (place: TownPlace, slot: number) =>
+  crowdSpot(OFFICE_LAYOUT.places[place].spots, slot);
 
 const share = (value: number, of: number) => `${(value / of) * 100}%`;
+
+const ZOOMS = [1, 1.7, 2.6] as const;
+type Point = readonly [number, number];
+interface View {
+  readonly zoom: number;
+  /** Where the middle of the frame looks; nobody chose a spot while this is null. */
+  readonly centre: Point | null;
+}
+
+/** How far the drawing is moved so the frame looks at a point, never past the drawing's edge. */
+function cameraShift(focus: Point, zoom: number, width: number): Point {
+  const height = (width * OFFICE_HEIGHT) / OFFICE_WIDTH;
+  const hold = (value: number, least: number) => Math.min(0, Math.max(least, value));
+  return [
+    hold(width / 2 - (focus[0] / OFFICE_WIDTH) * width * zoom, width * (1 - zoom)),
+    hold(height / 2 - (focus[1] / OFFICE_HEIGHT) * height * zoom, height * (1 - zoom)),
+  ];
+}
+const cameraTransform = (focus: Point, zoom: number, width: number) => {
+  const [x, y] = cameraShift(focus, zoom, width);
+  return `translate(${x}px, ${y}px) scale(${zoom})`;
+};
+
+type Activity = "making" | "fixing" | "checking" | "waiting" | "talking";
+
+/** What someone at work is doing, as the mark over their head; two on one request are talking it over. */
+function activityOf(employee: OpsEmployee, together: boolean): Activity | null {
+  if (together && (employee.state === "verifying" || employee.state === "awaiting"))
+    return "talking";
+  switch (employee.state) {
+    case "making":
+    case "busy":
+      return employee.role === "desk" ? "talking" : "making";
+    case "fixing":
+      return "fixing";
+    case "verifying":
+      return "checking";
+    case "awaiting":
+      return "waiting";
+    default:
+      return null;
+  }
+}
+
+const ACTIVITY_MARK: Record<Activity, string> = {
+  making: "M2 10l1-3 5-5 2 2-5 5z",
+  fixing: "M3 10l4-4M6.5 3.5a2 2 0 1 0 2 2L7 5z",
+  checking: "M7.2 7.2l3 3M8 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
+  waiting: "M3 2h6M3 10h6M3.5 2c0 3 5 3 5 8M8.5 2c0 3-5 3-5 8",
+  talking: "M2 3h8v5H6l-2 2V8H2z",
+};
 
 function usePlaceNames(): Record<Spot, { readonly name: string; readonly about: string }> {
   const gt = useGT();
@@ -78,8 +141,16 @@ function usePlaceNames(): Record<Spot, { readonly name: string; readonly about: 
       about: gt("Each flag on the string is a request that went live."),
     },
     park: {
-      name: gt("Lounge", { $context: "a room in the team's office" }),
+      name: gt("Park", { $context: "a place in the team's town" }),
       about: gt("Whoever is free waits here for the next thing."),
+    },
+    cafe: {
+      name: gt("Café", { $context: "a place in the team's town" }),
+      about: gt("Free between requests, some sit here for a while."),
+    },
+    library: {
+      name: gt("Library", { $context: "a place in the team's town" }),
+      about: gt("A quiet place to read until the next request comes."),
     },
     dorm: {
       name: gt("Sleeping pods", { $context: "a room in the team's office" }),
@@ -172,6 +243,8 @@ const TONE_DOT: Record<Tone, string> = {
 };
 
 const CHIP = "rounded-full bg-card px-2.5 py-1 text-xs font-medium shadow-(--customer-shadow-card)";
+const ZOOM_BUTTON =
+  "flex h-7 w-7 cursor-pointer items-center justify-center px-0 text-sm font-semibold outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-default disabled:opacity-40";
 
 function useRoleName(): (role: string) => string {
   const gt = useGT();
@@ -194,9 +267,15 @@ function Townsperson(props: {
   tone: Tone;
   named: boolean;
   selected: boolean;
+  /** Close enough that there is room to say what each person is doing. */
+  wordy: boolean;
+  /** On a request with someone else right now. */
+  together: boolean;
   onSelect: () => void;
+  onWalk: (stops: ReadonlyArray<{ at: Point; offset: number }>, duration: number) => void;
 }) {
   const { tone, place, slot } = props;
+  const followed = useEffectEvent(props.onWalk);
   const standing = standingAt(place, slot);
   const ref = useRef<HTMLButtonElement | null>(null);
   const figureRef = useRef<HTMLSpanElement | null>(null);
@@ -209,10 +288,11 @@ function Townsperson(props: {
     from.current = { place, slot };
     if (element === null || (start.place === place && start.slot === slot)) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const path = walkPath(standingAt(start.place, start.slot), standingAt(place, slot));
+    const path = walkPath(GROUND, standingAt(start.place, start.slot), standingAt(place, slot));
     if (path.length === 0) return;
     setWalking(true);
     const duration = walkMs(path.length);
+    followed(path.stops, duration);
     const walk = element.animate(
       path.stops.map((stop) => ({
         left: share(stop.at[0], OFFICE_WIDTH),
@@ -238,7 +318,7 @@ function Townsperson(props: {
       turn?.cancel();
     };
   }, [place, slot]);
-  const atWork = tone === "working" || tone === "checking";
+  const activity = activityOf(props.employee, props.together);
   return (
     <button
       ref={ref}
@@ -248,18 +328,20 @@ function Townsperson(props: {
       aria-label={`${props.employee.name}: ${props.line}`}
       className="office-person group absolute flex -translate-x-1/2 -translate-y-full flex-col items-center outline-none"
       style={{
-        left: share(standing.at[0], OFFICE_WIDTH),
-        top: share(standing.at[1], OFFICE_HEIGHT),
-        zIndex: Math.round(standing.at[1]),
+        left: share(standing[0], OFFICE_WIDTH),
+        top: share(standing[1], OFFICE_HEIGHT),
+        zIndex: Math.round(standing[1]),
       }}
     >
       {/* What they are doing is said when asked; at a glance, a mark says who is at work. */}
       <span
         className={cn(
-          "absolute bottom-full mb-1 max-w-52 items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-2 text-xs shadow-(--customer-shadow-card)",
+          "town-label absolute bottom-full mb-1 max-w-52 origin-bottom items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-2 text-xs shadow-(--customer-shadow-card)",
           props.selected
             ? "flex bg-primary text-primary-foreground"
-            : "hidden bg-card text-foreground",
+            : props.wordy && activity !== null && !walking
+              ? "flex max-w-28 bg-card text-foreground"
+              : "hidden bg-card text-foreground",
           "group-hover:flex group-focus-visible:flex",
         )}
       >
@@ -280,14 +362,14 @@ function Townsperson(props: {
             animation={walking ? "running" : "idle"}
           />
         </span>
-        {atWork && !walking && !props.selected ? (
+        {activity !== null && !walking && !props.selected && !props.wordy ? (
           <span
             aria-hidden="true"
-            className="absolute -top-1.5 left-1/2 flex -translate-x-1/2 gap-px rounded-sm bg-card px-1 py-0.75 shadow-(--customer-shadow-line) group-hover:hidden"
+            className="town-label absolute -top-3 left-1/2 flex origin-bottom -translate-x-1/2 rounded-sm bg-card p-0.5 text-foreground shadow-(--customer-shadow-line) group-hover:hidden"
           >
-            <span className="size-0.75 rounded-full bg-foreground" />
-            <span className="size-0.75 rounded-full bg-foreground" />
-            <span className="size-0.75 rounded-full bg-foreground" />
+            <svg viewBox="0 0 12 12" className="size-2.5" fill="none" stroke="currentColor">
+              <path d={ACTIVITY_MARK[activity]} strokeWidth="1.4" strokeLinejoin="round" />
+            </svg>
           </span>
         ) : null}
         {tone === "asleep" ? (
@@ -299,7 +381,7 @@ function Townsperson(props: {
       <span aria-hidden="true" className="-mt-1 h-1 w-1/2 rounded-full bg-black/15 blur-xs" />
       <span
         className={cn(
-          "absolute top-full rounded-full px-1.5 text-2xs leading-4 font-semibold whitespace-nowrap shadow-(--customer-shadow-line)",
+          "town-label absolute top-full origin-top rounded-full px-1.5 text-2xs leading-4 font-semibold whitespace-nowrap shadow-(--customer-shadow-line)",
           props.selected ? "bg-primary text-primary-foreground" : "bg-card/95 text-foreground",
           props.named || props.selected
             ? null
@@ -426,6 +508,9 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
   const places = usePlaceNames();
   const frameRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
+  const worldRef = useRef<HTMLDivElement | null>(null);
+  const drag = useRef<{ x: number; y: number; from: Point; moved: boolean } | null>(null);
+  const [view, setView] = useState<View>({ zoom: 1, centre: null });
   const [selection, setSelection] = useState<Selection>(null);
   const [pickingFor, setPickingFor] = useState<string | null>(null);
   const [talkingTo, setTalkingTo] = useState<string | null>(null);
@@ -440,9 +525,16 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
     fit();
     return observeResize(frame, fit);
   }, []);
+  const [stretch, setStretch] = useState(() => Math.floor(Date.now() / FREE_STRETCH_MS));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the clock is outside React: the free ones move on when the stretch of the day turns
+  useEffect(() => {
+    const timer = setInterval(() => setStretch(Math.floor(Date.now() / FREE_STRETCH_MS)), 60_000);
+    return () => clearInterval(timer);
+  }, []);
   const { employees, tasks, queue } = props.overview;
   const events = props.overview.events ?? [];
-  const spots = townSpots(employees);
+  const spots = townSpots(employees, stretch);
+  const together = workingTogether(tasks);
   const launches = recentLaunches(tasks, 5);
   const size = Math.max(20, Math.round(width * COMPANION_SHARE));
   const named = employees.length <= NAMES_SHOWN_UP_TO;
@@ -457,10 +549,36 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
       ? (employees.find((employee) => employee.id === selection.id) ?? null)
       : null;
   const place = selection?.kind === "place" ? selection.place : null;
-  const pickPerson = (id: string) =>
+  const pickPerson = (id: string) => {
+    // Picking someone lets go of where the map was dragged to: the frame goes to them.
+    setView((current) => ({ zoom: current.zoom, centre: null }));
     setSelection((current) =>
       current?.kind === "person" && current.id === id ? null : { kind: "person", id },
     );
+  };
+  const personSpot = person === null ? undefined : spots.get(person.id);
+  const focus: Point =
+    view.centre ??
+    (personSpot === undefined
+      ? [OFFICE_WIDTH / 2, OFFICE_HEIGHT / 2]
+      : standingAt(personSpot.place, personSpot.slot));
+  const zoomTo = (zoom: number) => setView({ zoom, centre: zoom === 1 ? null : view.centre });
+  const zoomStep = ZOOMS.indexOf(view.zoom as (typeof ZOOMS)[number]);
+  // The frame walks along with whoever it is on.
+  const followWalk = (
+    id: string,
+    stops: ReadonlyArray<{ at: Point; offset: number }>,
+    duration: number,
+  ) => {
+    if (view.zoom === 1 || view.centre !== null || person?.id !== id) return;
+    worldRef.current?.animate(
+      stops.map((stop) => ({
+        transform: cameraTransform(stop.at, view.zoom, width),
+        offset: stop.offset,
+      })),
+      { duration, easing: "linear" },
+    );
+  };
   const pickPlace = (where: Spot) =>
     setSelection((current) =>
       current?.kind === "place" && current.place === where ? null : { kind: "place", place: where },
@@ -475,85 +593,197 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
     <section className="grid items-start gap-3.5 2xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div
         ref={frameRef}
-        className="team-office relative isolate mx-auto w-full overflow-hidden rounded-2xl bg-(--customer-canvas) shadow-(--customer-shadow-card)"
+        className={cn(
+          "team-office relative isolate mx-auto w-full touch-pan-y overflow-hidden rounded-2xl bg-(--customer-canvas) shadow-(--customer-shadow-card)",
+          view.zoom > 1 ? "cursor-grab active:cursor-grabbing" : null,
+        )}
         style={{
           aspectRatio: `${OFFICE_WIDTH} / ${OFFICE_HEIGHT}`,
           maxWidth: `calc((100dvh - 11rem) * ${OFFICE_WIDTH} / ${OFFICE_HEIGHT})`,
         }}
+        onPointerDown={(event) => {
+          if (view.zoom === 1 || event.button !== 0) return;
+          drag.current = { x: event.clientX, y: event.clientY, from: focus, moved: false };
+        }}
+        onPointerMove={(event) => {
+          const held = drag.current;
+          if (held === null) return;
+          const [dx, dy] = [event.clientX - held.x, event.clientY - held.y];
+          if (!held.moved && Math.hypot(dx, dy) < 5) return;
+          held.moved = true;
+          const unit = OFFICE_WIDTH / (width * view.zoom);
+          const half: Point = [OFFICE_WIDTH / view.zoom / 2, OFFICE_HEIGHT / view.zoom / 2];
+          setView({
+            zoom: view.zoom,
+            centre: [
+              Math.min(OFFICE_WIDTH - half[0], Math.max(half[0], held.from[0] - dx * unit)),
+              Math.min(OFFICE_HEIGHT - half[1], Math.max(half[1], held.from[1] - dy * unit)),
+            ],
+          });
+        }}
+        onPointerUp={() => {
+          // The click that ends a drag is the drag's, not a pick: it is swallowed below.
+          if (drag.current?.moved !== true) drag.current = null;
+        }}
+        onPointerLeave={() => {
+          drag.current = null;
+        }}
+        onClickCapture={(event) => {
+          if (drag.current?.moved !== true) return;
+          drag.current = null;
+          event.stopPropagation();
+        }}
       >
-        <img src={officeUrl} alt="" className="absolute inset-0 size-full" draggable={false} />
-        <svg
-          viewBox={`0 0 ${OFFICE_WIDTH} ${OFFICE_HEIGHT}`}
-          className="absolute inset-0 size-full"
+        <div
+          ref={worldRef}
+          className="team-world absolute inset-0 origin-top-left"
+          data-zoom={view.zoom}
+          style={{
+            transform: cameraTransform(focus, view.zoom, width),
+            ["--town-zoom" as string]: view.zoom,
+          }}
         >
-          {PLACES.map((where) => (
-            <polygon
-              key={where}
-              role="button"
-              tabIndex={0}
-              aria-pressed={place === where}
-              aria-label={places[where].name}
-              className="office-zone"
-              points={zoneOf(where)
-                .outline.map(([x, y]) => `${x},${y}`)
-                .join(" ")}
-              onClick={() => pickPlace(where)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === " ") {
-                  event.preventDefault();
-                  pickPlace(where);
-                }
-              }}
-            />
-          ))}
-          {OFFICE_LAYOUT.flags.slice(0, launches.length).map(([x, y], index) => (
-            <path
-              key={`${x}-${y}`}
-              className="office-flag"
-              data-n={index % 5}
-              d={`M${x - 4} ${y - 2}h8l-4 8z`}
-            />
-          ))}
-          {/* A desk's screen is lit while someone has that desk. */}
-          {OFFICE_LAYOUT.screens.slice(0, counts.get("workshop") ?? 0).map(([x, y]) => (
-            <rect key={`${x}-${y}`} className="office-screen" x={x} y={y} width={10} height={6} />
-          ))}
-        </svg>
-        <Rocket
-          newest={launches[0]?.id ?? null}
-          frameHeight={(width * OFFICE_HEIGHT) / OFFICE_WIDTH}
-        />
-        <img
-          src={officeFrontUrl}
-          alt=""
-          className="pointer-events-none absolute inset-0 size-full"
-          style={{ zIndex: FRONT_LAYER }}
-          draggable={false}
-        />
-        {PLACES.map((where) => (
-          <span
-            key={where}
-            className={cn(
-              "pointer-events-none absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap shadow-(--customer-shadow-line)",
-              place === where ? "bg-primary text-primary-foreground" : "bg-card/90 text-foreground",
-            )}
-            style={{
-              left: share(zoneOf(where).label[0], OFFICE_WIDTH),
-              top: share(zoneOf(where).label[1], OFFICE_HEIGHT),
-              zIndex: FRONT_LAYER + 1,
-            }}
+          <img
+            src={officeUrl}
+            alt=""
+            className="town-art absolute inset-0 size-full"
+            draggable={false}
+          />
+          <svg
+            viewBox={`0 0 ${OFFICE_WIDTH} ${OFFICE_HEIGHT}`}
+            className="absolute inset-0 size-full"
           >
-            {places[where].name}
-            {(counts.get(where) ?? 0) > 0 ? (
-              <span className="font-medium tabular-nums opacity-60">{counts.get(where)}</span>
-            ) : null}
-            {where === "desk" && queue.length > 0 ? (
-              <span className="rounded-full bg-current/12 px-1.5 text-2xs leading-4 font-medium">
-                {gt("{count} waiting", { count: queue.length })}
-              </span>
-            ) : null}
-          </span>
-        ))}
+            {PLACES.map((where) => (
+              <polygon
+                key={where}
+                role="button"
+                tabIndex={0}
+                aria-pressed={place === where}
+                aria-label={places[where].name}
+                className="office-zone"
+                points={zoneOf(where)
+                  .outline.map(([x, y]) => `${x},${y}`)
+                  .join(" ")}
+                onClick={() => pickPlace(where)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    pickPlace(where);
+                  }
+                }}
+              />
+            ))}
+            {OFFICE_LAYOUT.flags.slice(0, launches.length).map(([x, y], index) => (
+              <path
+                key={`${x}-${y}`}
+                className="office-flag"
+                data-n={index % 5}
+                d={`M${x - 4} ${y - 2}h8l-4 8z`}
+              />
+            ))}
+            {/* A desk's screen is lit while someone has that desk. */}
+            {OFFICE_LAYOUT.screens.slice(0, counts.get("workshop") ?? 0).map(([x, y]) => (
+              <rect key={`${x}-${y}`} className="office-screen" x={x} y={y} width={10} height={6} />
+            ))}
+          </svg>
+          <Rocket
+            newest={launches[0]?.id ?? null}
+            frameHeight={(width * OFFICE_HEIGHT) / OFFICE_WIDTH}
+          />
+          <img
+            src={officeFrontUrl}
+            alt=""
+            className="pointer-events-none absolute inset-0 size-full"
+            style={{ zIndex: FRONT_LAYER }}
+            draggable={false}
+          />
+          {PLACES.map((where) => (
+            <span
+              key={where}
+              className={cn(
+                "town-label pointer-events-none absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap shadow-(--customer-shadow-line)",
+                place === where
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-card/90 text-foreground",
+              )}
+              style={{
+                left: share(zoneOf(where).label[0], OFFICE_WIDTH),
+                top: share(zoneOf(where).label[1], OFFICE_HEIGHT),
+                zIndex: FRONT_LAYER + 1,
+              }}
+            >
+              {places[where].name}
+              {(counts.get(where) ?? 0) > 0 ? (
+                <span className="font-medium tabular-nums opacity-60">{counts.get(where)}</span>
+              ) : null}
+              {where === "desk" && queue.length > 0 ? (
+                <span className="rounded-full bg-current/12 px-1.5 text-2xs leading-4 font-medium">
+                  {gt("{count} waiting", { count: queue.length })}
+                </span>
+              ) : null}
+            </span>
+          ))}
+          {width > 0
+            ? employees.map((employee) => {
+                const spot = spots.get(employee.id);
+                if (spot === undefined) return null;
+                const line = stateLine(employee);
+                return (
+                  <Townsperson
+                    key={employee.id}
+                    base={props.base}
+                    employee={employee}
+                    place={spot.place}
+                    slot={spot.slot}
+                    size={size}
+                    named={named}
+                    line={doingLine(employee, tasks, line.text)}
+                    tone={line.tone}
+                    selected={person?.id === employee.id}
+                    wordy={view.zoom >= ZOOMS[2]}
+                    together={together.has(employee.name)}
+                    onSelect={() => pickPerson(employee.id)}
+                    onWalk={(stops, duration) => followWalk(employee.id, stops, duration)}
+                  />
+                );
+              })
+            : null}
+        </div>
+        <div
+          className="absolute bottom-3 left-3 flex gap-1"
+          style={{ zIndex: FRONT_LAYER + 1 }}
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          <button
+            type="button"
+            disabled={zoomStep >= ZOOMS.length - 1}
+            onClick={() => zoomTo(ZOOMS[zoomStep + 1] ?? view.zoom)}
+            aria-label={gt("Zoom in", { $context: "button on the map of the team's town" })}
+            className={cn(CHIP, ZOOM_BUTTON)}
+            data-testid="town-zoom-in"
+          >
+            +
+          </button>
+          <button
+            type="button"
+            disabled={zoomStep <= 0}
+            onClick={() => zoomTo(ZOOMS[zoomStep - 1] ?? view.zoom)}
+            aria-label={gt("Zoom out", { $context: "button on the map of the team's town" })}
+            className={cn(CHIP, ZOOM_BUTTON)}
+            data-testid="town-zoom-out"
+          >
+            −
+          </button>
+          {view.zoom > 1 ? (
+            <button
+              type="button"
+              onClick={() => zoomTo(1)}
+              className={cn(CHIP, ZOOM_BUTTON, "w-auto px-2.5")}
+            >
+              <T context="button: zoom the map out until the whole town shows">Whole town</T>
+            </button>
+          ) : null}
+        </div>
         <div
           className="pointer-events-none absolute right-3 bottom-3 flex gap-1.5"
           style={{ zIndex: FRONT_LAYER + 1 }}
@@ -585,28 +815,6 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
               : gt("Add employee")}
           </button>
         ) : null}
-        {width > 0
-          ? employees.map((employee) => {
-              const spot = spots.get(employee.id);
-              if (spot === undefined) return null;
-              const line = stateLine(employee);
-              return (
-                <Townsperson
-                  key={employee.id}
-                  base={props.base}
-                  employee={employee}
-                  place={spot.place}
-                  slot={spot.slot}
-                  size={size}
-                  named={named}
-                  line={doingLine(employee, tasks, line.text)}
-                  tone={line.tone}
-                  selected={person?.id === employee.id}
-                  onSelect={() => pickPerson(employee.id)}
-                />
-              );
-            })
-          : null}
       </div>
 
       <div
