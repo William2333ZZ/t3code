@@ -66,7 +66,7 @@ export function FaceProjectsPage() {
               })}
             </span>
           </h2>
-          <OpsProjectGrid base={team.base} overview={team.overview} />
+          <OpsProjectGrid base={team.base} overview={team.overview} manage={operator} />
         </section>
       ) : null}
       {projects.length === 0 && team !== null ? null : projects.length === 0 ? (

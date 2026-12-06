@@ -25,6 +25,7 @@ import {
 } from "./opsOverview.logic";
 import { connectOps, disconnectOps, type OpsState } from "./opsSource";
 import { ProjectCover } from "./ProjectCover";
+import { RemoveProject } from "./RemoveProject";
 import { TaskBar } from "./TeamProgress";
 import { useFaceProjects, useNowMs } from "./useFaceData";
 
@@ -223,7 +224,12 @@ function useStatusLabel(): Record<OpsProjectStatus, string> {
 }
 
 /** One project of the service: its page, or who has it in hand, then its name and how it stands. */
-function OpsProjectCard(props: { base: string; overview: OpsOverview; project: OpsProject }) {
+function OpsProjectCard(props: {
+  base: string;
+  overview: OpsOverview;
+  project: OpsProject;
+  onDelete?: (() => void) | undefined;
+}) {
   const gt = useGT();
   const labels = useStatusLabel();
   const { project } = props;
@@ -287,11 +293,28 @@ function OpsProjectCard(props: { base: string; overview: OpsOverview; project: O
           <TooltipPopup side="bottom">{address.replace(/^https?:\/\//, "")}</TooltipPopup>
         </Tooltip>
       ) : null}
+      {props.onDelete ? (
+        <button
+          type="button"
+          onClick={props.onDelete}
+          className="mt-0.5 self-start rounded-sm px-0.5 text-(length:--customer-note) text-muted-foreground underline decoration-foreground/20 underline-offset-3 outline-none hover:text-error-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+          data-testid="ops-project-delete"
+        >
+          <T context="button on a project card: delete this project for good">Delete</T>
+        </button>
+      ) : null}
     </div>
   );
 }
 
-export function OpsProjectGrid(props: { base: string; overview: OpsOverview; limit?: number }) {
+export function OpsProjectGrid(props: {
+  base: string;
+  overview: OpsOverview;
+  limit?: number;
+  /** A manager's page: each project can be deleted from its card. */
+  manage?: boolean;
+}) {
+  const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
   const shown = projectsByStatus(props.overview).slice(0, props.limit);
   if (shown.length === 0) {
     return (
@@ -308,8 +331,14 @@ export function OpsProjectGrid(props: { base: string; overview: OpsOverview; lim
           base={props.base}
           overview={props.overview}
           project={project}
+          onDelete={
+            props.manage && project.id
+              ? () => setDeleting({ id: project.id ?? "", name: project.name })
+              : undefined
+          }
         />
       ))}
+      {props.manage ? <RemoveProject project={deleting} onDone={() => setDeleting(null)} /> : null}
     </div>
   );
 }
