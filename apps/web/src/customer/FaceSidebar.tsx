@@ -286,7 +286,9 @@ export function FaceSidebar() {
     team: operator
       ? gt("Team", { $context: "sidebar: the people and assistants doing the work" })
       : gt("My team"),
-    shelf: gt("Team's work", { $context: "sidebar: projects the team shared with each other" }),
+    shelf: gt("Recommended projects", {
+      $context: "sidebar: projects people shared and managers picked",
+    }),
   };
   const icons: Record<SidebarItemId, ReactNode> = {
     home: <HouseIcon aria-hidden className="size-4.5" />,
