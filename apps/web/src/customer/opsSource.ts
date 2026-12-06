@@ -341,6 +341,12 @@ export async function pickOpsShared(project: string, picked: boolean): Promise<v
   await refresh();
 }
 
+/** Deletes a project for good, with its code and its page, then reads the team again. */
+export async function removeOpsProject(project: string): Promise<void> {
+  await askManager("/ops/projects/remove", { project });
+  await refresh();
+}
+
 /** Take a project off the team's shelf, whoever put it there. */
 export async function removeOpsShared(project: string): Promise<void> {
   await askManager("/ops/showcase/remove", { project });
