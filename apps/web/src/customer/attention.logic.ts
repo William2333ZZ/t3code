@@ -183,3 +183,13 @@ export function operatorHeadline(
   // Chinese and Japanese join two sentences without a space; the translation decides.
   return resolve(msg("{greeting} {sentence}", { greeting, sentence }));
 }
+
+/** Why a project waits on its customer: a question to answer, a way on to choose, or a stop to restart. */
+export type YourTurn = "answer" | "decide" | "retry";
+
+/** Whether a project is the customer's move, from its conversation and from the team's own request. */
+export function yourTurnOf(status: CustomerProject["status"], teamAsks: boolean): YourTurn | null {
+  if (status === "needs-answer") return "answer";
+  if (teamAsks) return "decide";
+  return status === "failed" ? "retry" : null;
+}

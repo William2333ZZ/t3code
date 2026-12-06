@@ -8,6 +8,7 @@ import {
   mostUrgentByProject,
   operatorHeadline,
   summarizeOperatorDesk,
+  yourTurnOf,
   type AttentionItem,
 } from "./attention.logic";
 import { deriveCustomerProjects } from "./customerProjects.logic";
@@ -206,4 +207,17 @@ describe("operatorHeadline", () => {
   ] as const)("says %j at %i o'clock", (summary, hour, text) => {
     expect(operatorHeadline(summary, hour)).toBe(text);
   });
+});
+
+it.each([
+  ["needs-answer", false, "answer"],
+  ["needs-answer", true, "answer"],
+  ["working", true, "decide"],
+  ["idle", true, "decide"],
+  ["failed", false, "retry"],
+  ["working", false, null],
+  ["idle", false, null],
+  ["blocked", false, null],
+] as const)("a %s project (team asks: %s) is the customer's turn to %s", (status, asks, turn) => {
+  expect(yourTurnOf(status, asks)).toBe(turn);
 });

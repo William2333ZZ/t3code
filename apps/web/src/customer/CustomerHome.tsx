@@ -1,18 +1,23 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { useState, type ReactNode } from "react";
 
 import { cn } from "../lib/utils";
+import { formatRelativeTimeLabel } from "../timestampFormat";
+import { yourTurnOf, type YourTurn } from "./attention.logic";
 import { useAllEnvironmentShellsBootstrapped } from "../state/entities";
 import { Companion } from "./Companion";
 import { AttachButton, CustomerAttachmentStrip, transferFiles } from "./CustomerAttachmentStrip";
 import { useCustomerAttachments } from "./useCustomerAttachments";
 import { CustomerProjectCard, PROJECT_SHELF } from "./CustomerProjectCard";
-import { EMPTY, MORE } from "./looks";
+import { EMPTY, LIST, MORE } from "./looks";
 import { OpsCompanion } from "./OpsCompanion";
 import { opsHomeCrew } from "./opsOverview.logic";
+import { projectTask } from "./projectBackstage.logic";
+import { standingOf } from "./taskTimeline.logic";
 import { useTeamOverview } from "./teamSource";
-import { useFaceProjects } from "./useFaceData";
+import type { FaceProject } from "@t3tools/client-runtime/supersteward/teamProjects";
+import { useFaceProjects, useNowMs } from "./useFaceData";
 import { useCustomerStart } from "./useCustomerStart";
 import { useEnvironmentEmployee } from "./useEnvironmentEmployee";
 import { useCustomerWorkEnvironmentId } from "./useFrontDesk";
@@ -208,12 +213,66 @@ export function HomeStart(props: {
   );
 }
 
+/** The customer's projects that wait on them, each a way straight into its conversation. */
+function YourTurnList(props: {
+  items: ReadonlyArray<{ readonly project: FaceProject; readonly turn: YourTurn }>;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  const nowMs = useNowMs();
+  const why: Record<YourTurn, string> = {
+    answer: gt("The team asked you a question"),
+    decide: gt("The team needs you to decide how to go on"),
+    retry: gt("It stopped. Send a message to try again."),
+  };
+  return (
+    <section className={cn(HOME_COLUMN, "mt-11.5 gap-3.5")} data-testid="your-turn">
+      <h2 className="text-base font-semibold">
+        <T context="heading: the reader's projects that wait for them to answer or decide">
+          Your turn
+        </T>
+      </h2>
+      <div className={LIST}>
+        {props.items.map(({ project, turn }) => (
+          <Link
+            key={`${project.projectRef.environmentId}:${project.projectRef.projectId}`}
+            to="/c/$environmentId/$projectId"
+            params={project.projectRef}
+            className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-3 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+          >
+            <span aria-hidden="true" className="size-1.75 shrink-0 rounded-full bg-warning" />
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-semibold">{project.title}</div>
+              <div className="truncate text-(length:--customer-note) text-muted-foreground">
+                {why[turn]}
+              </div>
+            </div>
+            <span className="shrink-0 text-(length:--customer-note) text-muted-foreground tabular-nums">
+              {formatRelativeTimeLabel(project.updatedAt, nowMs, messages)}
+            </span>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /** The first screen: one box to say what to make, and the projects already under way. */
 export function CustomerHome() {
   const gt = useGT();
   const [prompt, setPrompt] = useState("");
   const ready = useAllEnvironmentShellsBootstrapped();
   const { projects } = useFaceProjects();
+  const team = useTeamOverview();
+  const overview = team.status === "ready" || team.status === "lost" ? team.overview : null;
+  const turns = projects.flatMap((project) => {
+    const task =
+      overview !== null && project.team !== null
+        ? projectTask(overview.tasks, project.team.name)
+        : null;
+    const turn = yourTurnOf(project.status, task !== null && standingOf(task) === "asking");
+    return turn === null ? [] : [{ project, turn }];
+  });
   const examples = [
     gt("An event sign-up page"),
     gt("A small expense-claim tool"),
@@ -252,7 +311,8 @@ export function CustomerHome() {
           </button>
         ))}
       </div>
-      <section className={cn(HOME_COLUMN, "mt-11.5")}>
+      {turns.length > 0 ? <YourTurnList items={turns} /> : null}
+      <section className={cn(HOME_COLUMN, turns.length > 0 ? "mt-10" : "mt-11.5")}>
         <div className="mb-3.5 flex items-baseline">
           <h2 className="flex-1 text-base font-semibold">
             <T>My projects</T>

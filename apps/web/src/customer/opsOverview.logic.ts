@@ -29,6 +29,8 @@ export type NeedsYou =
       readonly title: string | null;
       readonly reason: string | null;
       readonly since: string | null;
+      /** The front desk conversation the request came from, when the service knows it. */
+      readonly thread: string | null;
     }
   | {
       readonly kind: "customer-waiting";
@@ -38,10 +40,13 @@ export type NeedsYou =
       readonly customer: string | null;
       readonly minutes: number;
       readonly place: number;
+      readonly thread: string | null;
     };
 
 /** What needs a person, stuck work first, then the customers kept waiting longest. */
 export function needsYou(overview: OpsOverview): ReadonlyArray<NeedsYou> {
+  const threadOf = (task: string | null) =>
+    overview.tasks.find((known) => known.id === task)?.desk_thread ?? null;
   const stuck = overview.attention.map((item, index): NeedsYou => ({
     kind: "stuck",
     key: `stuck:${item.task ?? `${item.project}:${index}`}`,
@@ -49,6 +54,7 @@ export function needsYou(overview: OpsOverview): ReadonlyArray<NeedsYou> {
     title: item.title,
     reason: item.reason,
     since: item.since,
+    thread: threadOf(item.task),
   }));
   const waiting = overview.queue
     .filter((item) => (item.waiting_minutes ?? 0) >= CUSTOMER_WAIT_MINUTES)
@@ -61,6 +67,7 @@ export function needsYou(overview: OpsOverview): ReadonlyArray<NeedsYou> {
       customer: item.customer,
       minutes: item.waiting_minutes ?? 0,
       place: item.place,
+      thread: threadOf(item.id),
     }));
   return [...stuck, ...waiting];
 }
