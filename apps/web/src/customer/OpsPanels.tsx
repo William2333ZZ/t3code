@@ -126,7 +126,12 @@ function useGreeting(): string {
 /** A project of the service as the t3 project of the same name, when one is open here. */
 function useLocalProject(name: string) {
   const { projects } = useFaceProjects();
-  return projects.find((project) => project.title === name) ?? null;
+  // The service names a project by its repository; here it goes by the title the customer gave it.
+  return (
+    projects.find((project) => project.team?.name === name) ??
+    projects.find((project) => project.title === name) ??
+    null
+  );
 }
 
 function NeedsYouRow(props: { item: NeedsYou }) {
@@ -141,12 +146,12 @@ function NeedsYouRow(props: { item: NeedsYou }) {
         ? null
         : formatElapsedDurationLabel(item.since, nowMs, messages)
       : gt("{minutes} min", { minutes: item.minutes });
-  return (
-    <div className="flex items-center gap-3 py-3">
+  const body = (
+    <>
       <span aria-hidden="true" className="size-1.75 shrink-0 rounded-full bg-warning" />
       <div className="min-w-0 flex-1">
         <div className="truncate font-semibold">
-          {item.project}
+          {local?.title ?? item.project}
           {item.title ? `：${item.title}` : ""}
         </div>
         <div className="truncate text-(length:--customer-note) text-muted-foreground">
@@ -171,17 +176,23 @@ function NeedsYouRow(props: { item: NeedsYou }) {
           {since}
         </span>
       ) : null}
-      {local !== null ? (
-        <Link
-          to="/c/$environmentId/$projectId"
-          params={local.projectRef}
-          search={{ view: "backstage" }}
-          className={button("lined", "small")}
-        >
-          <T context="button: open the project behind the scenes">Take a look</T>
-        </Link>
-      ) : null}
-    </div>
+    </>
+  );
+  // The whole row opens the conversation the request came from; one not open in this app only reads.
+  return local === null ? (
+    <div className="flex items-center gap-3 py-3">{body}</div>
+  ) : (
+    <Link
+      to="/c/$environmentId/$projectId"
+      params={local.projectRef}
+      search={
+        item.thread === null ? { view: "backstage" } : { view: "backstage", thread: item.thread }
+      }
+      className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-3 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+      data-testid="needs-you-row"
+    >
+      {body}
+    </Link>
   );
 }
 
