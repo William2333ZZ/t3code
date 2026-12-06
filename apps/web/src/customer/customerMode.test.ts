@@ -194,6 +194,7 @@ describe("isCustomerPath", () => {
     expect(isCustomerPath("/c")).toBe(true);
     expect(isCustomerPath("/c/env/project")).toBe(true);
     expect(isCustomerPath("/c/team")).toBe(true);
+    expect(isCustomerPath("/c/shelf")).toBe(true);
     expect(isCustomerPath("/c/docs/env/project")).toBe(true);
     expect(isCustomerPath("/c/thread")).toBe(false);
     expect(isCustomerPath("/c/env/project/more")).toBe(false);

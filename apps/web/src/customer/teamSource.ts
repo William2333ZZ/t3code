@@ -255,6 +255,46 @@ export async function sendTeamSecret(
   }
 }
 
+async function tellTeam(
+  environmentId: EnvironmentId,
+  route: "share" | "unshare",
+  body: Record<string, string>,
+): Promise<boolean> {
+  const access = await readAccess(environmentId);
+  if (access === null) return false;
+  const query =
+    access.ticket === null ? "" : `?${new URLSearchParams({ wsTicket: access.ticket })}`;
+  try {
+    const response = await fetch(`${access.base}/api/team/${route}${query}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(body),
+      ...(access.ticket === null ? { credentials: "include" as const } : {}),
+      cache: "no-store",
+    });
+    if (response.ok) await refresh(environmentId, storeFor(environmentId));
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Put one of the person's own live projects out for the whole team. Whether it was taken. */
+export function shareTeamProject(
+  environmentId: EnvironmentId,
+  shared: { readonly project: string; readonly title: string; readonly note: string },
+): Promise<boolean> {
+  return tellTeam(environmentId, "share", shared);
+}
+
+/** Take one of the person's own projects back off the team's shelf. */
+export function unshareTeamProject(
+  environmentId: EnvironmentId,
+  project: string,
+): Promise<boolean> {
+  return tellTeam(environmentId, "unshare", { project });
+}
+
 /** The connected environment whose employee profile says it is the team's front desk. */
 export function useDeskEnvironmentId(): EnvironmentId | null {
   const { environments } = useEnvironments();

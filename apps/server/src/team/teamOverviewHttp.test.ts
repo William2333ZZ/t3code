@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 
-import { confineOverview, devicePayload, secretRequest } from "./teamOverviewHttp.ts";
+import { confineOverview, devicePayload, secretRequest, shareRequest } from "./teamOverviewHttp.ts";
 
 it.effect(
   "a customer of a shared front desk sees only the work asked in their own conversations",
@@ -14,15 +14,24 @@ it.effect(
           { id: "c", project: "site", desk_thread: null },
         ],
         projects: [
-          { name: "site", desk_threads: ["mine", "theirs"] },
-          { name: "shop", desk_threads: ["theirs"] },
+          { name: "site", id: "p-000001", desk_threads: ["mine", "theirs"] },
+          { name: "shop", id: "p-000002", desk_threads: ["theirs"] },
+        ],
+        showcase: [
+          { id: "p-000002", mine: true },
+          { id: "p-000001", mine: true },
         ],
         employees: [{ id: "nova", projects: ["site", "shop"] }],
         queue: [{ project: "shop" }, { project: "site" }],
       };
       const seen = yield* confineOverview(overview, (thread) => Effect.succeed(thread === "mine"));
       expect(seen.tasks.map((task) => task.desk_thread)).toEqual(["mine"]);
-      expect(seen.projects).toEqual([{ name: "site", desk_threads: ["mine"] }]);
+      expect(seen.projects).toEqual([{ name: "site", id: "p-000001", desk_threads: ["mine"] }]);
+      // The whole shelf is shown; only their own project is theirs to take down.
+      expect(seen.showcase).toEqual([
+        { id: "p-000002", mine: false },
+        { id: "p-000001", mine: true },
+      ]);
       expect(seen.queue).toEqual([{ project: "site" }]);
       expect(seen.employees).toEqual([{ id: "nova", projects: ["site"] }]);
     }),
@@ -53,4 +62,24 @@ it("asks for a phone link only for the person signed in, and only for a session 
   });
   expect(devicePayload({ scopes: ["orchestration:read"], person: "wang" })).toBeNull();
   expect(devicePayload({ scopes: ["orchestration:operate"] })).toBeNull();
+});
+
+it("takes a share only as a project id, a title and a short line about it", () => {
+  expect(shareRequest({ project: "p-0a1b2c", title: " Sign-up ", note: " for the fair " })).toEqual(
+    {
+      project: "p-0a1b2c",
+      title: "Sign-up",
+      note: "for the fair",
+    },
+  );
+  for (const bad of [
+    null,
+    { project: "todo-list", title: "Sign-up", note: "" },
+    { project: "p-0a1b2c", title: "  ", note: "" },
+    { project: "p-0a1b2c", title: "x".repeat(81), note: "" },
+    { project: "p-0a1b2c", title: "Sign-up", note: "x".repeat(281) },
+    { project: "p-0a1b2c", title: "Sign-up" },
+  ]) {
+    expect(shareRequest(bad)).toBeNull();
+  }
 });

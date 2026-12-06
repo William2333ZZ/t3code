@@ -5,6 +5,7 @@ import {
   BellIcon,
   ChevronsUpDownIcon,
   HouseIcon,
+  StarIcon,
   LayoutGridIcon,
   PanelLeftIcon,
   PlusIcon,
@@ -109,6 +110,12 @@ function NavLink(props: {
     case "team":
       return (
         <Link to="/c/team" {...common}>
+          {content}
+        </Link>
+      );
+    case "shelf":
+      return (
+        <Link to="/c/shelf" {...common}>
           {content}
         </Link>
       );
@@ -279,12 +286,14 @@ export function FaceSidebar() {
     team: operator
       ? gt("Team", { $context: "sidebar: the people and assistants doing the work" })
       : gt("My team"),
+    shelf: gt("Team's work", { $context: "sidebar: projects the team shared with each other" }),
   };
   const icons: Record<SidebarItemId, ReactNode> = {
     home: <HouseIcon aria-hidden className="size-4.5" />,
     attention: <BellIcon aria-hidden className="size-4.5" />,
     projects: <LayoutGridIcon aria-hidden className="size-4.5" />,
     team: <UsersIcon aria-hidden className="size-4.5" />,
+    shelf: <StarIcon aria-hidden className="size-4.5" />,
   };
   const toggle = (
     <button

@@ -81,7 +81,7 @@ function decodePathSegment(segment: string): string {
 }
 
 // Pages directly under /c. Any other `/c/<one segment>` is the developer thread route.
-const CUSTOMER_PAGES = new Set(["projects", "attention", "team", "docs"]);
+const CUSTOMER_PAGES = new Set(["projects", "attention", "team", "shelf", "docs"]);
 
 /** `/c`, its pages, `/c/<environment>/<project>` and `/c/docs/<environment>/<project>`. */
 export function isCustomerPath(pathname: string): boolean {

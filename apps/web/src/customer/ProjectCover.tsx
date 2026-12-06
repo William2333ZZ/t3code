@@ -23,7 +23,7 @@ const PAGE_FILE = "index.html";
 const FRAME = "relative aspect-16/10 overflow-hidden rounded-lg shadow-(--customer-shadow-card)";
 
 /** A page itself, drawn at desktop width and shrunk to the cover. */
-function PageThumbnail({ src }: { src: string }) {
+export function PageThumbnail({ src }: { src: string }) {
   const gt = useGT();
   const frameRef = useRef<HTMLDivElement | null>(null);
   const [scale, setScale] = useState(0);
