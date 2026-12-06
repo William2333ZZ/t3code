@@ -236,19 +236,23 @@ function OpsProjectCard(props: {
   const { status, task } = projectStatus(props.overview, project);
   const recent = lastFinished(props.overview, project);
   const address = project.environment?.serving ? project.environment.address : null;
-  return (
-    <div className="flex min-w-0 flex-col" data-testid="ops-project-card" data-status={status}>
-      <ProjectCover
-        title={project.name}
-        page={
-          address
-            ? { kind: "live", src: address, version: project.environment?.published_at ?? "" }
-            : null
-        }
-        task={task}
-        employees={props.overview.employees}
-        base={props.base}
-      />
+  const local = useLocalProject(project.name);
+  const head = (
+    <>
+      {/* The cover would hide a ring drawn on the link, so the ring lies over the cover. */}
+      <div className="relative transition-opacity duration-150 group-hover:opacity-90 after:pointer-events-none after:absolute after:inset-0 after:rounded-lg group-focus-visible:after:ring-2 group-focus-visible:after:ring-ring group-focus-visible:after:ring-inset">
+        <ProjectCover
+          title={project.name}
+          page={
+            address
+              ? { kind: "live", src: address, version: project.environment?.published_at ?? "" }
+              : null
+          }
+          task={task}
+          employees={props.overview.employees}
+          base={props.base}
+        />
+      </div>
       <div className="mt-2.75 flex items-baseline gap-2 px-0.5">
         <span className="min-w-0 flex-1 truncate text-sm/5 font-semibold">{project.name}</span>
         <span className="max-w-2/5 shrink-0 truncate text-xs text-muted-foreground">
@@ -275,6 +279,29 @@ function OpsProjectCard(props: {
           {gt("Last: {title}, {summary}", { title: recent.title, summary: recent.summary ?? "" })}
         </div>
       ) : null}
+    </>
+  );
+  // The card opens the project's conversations where it is open in this app; else its site, if it has one.
+  const opening = "group flex min-w-0 flex-col outline-none";
+  return (
+    <div className="flex min-w-0 flex-col" data-testid="ops-project-card" data-status={status}>
+      {local !== null ? (
+        <Link
+          to="/c/$environmentId/$projectId"
+          params={local.projectRef}
+          search={{ view: "backstage" }}
+          className={opening}
+          data-testid="ops-project-open"
+        >
+          {head}
+        </Link>
+      ) : address ? (
+        <a href={address} target="_blank" rel="noreferrer" className={opening}>
+          {head}
+        </a>
+      ) : (
+        head
+      )}
       {address ? (
         <Tooltip>
           <TooltipTrigger
