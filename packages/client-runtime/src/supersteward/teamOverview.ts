@@ -17,6 +17,26 @@ export interface OpsOverview {
   readonly attention: ReadonlyArray<OpsAttention>;
   /** What happened lately, newest first; a customer's overview has none. */
   readonly events?: ReadonlyArray<OpsEvent>;
+  /** What the team put out for everyone on it, picked ones first. Older services leave it out. */
+  readonly showcase?: ReadonlyArray<OpsShared>;
+}
+
+/** A project its owner, or a manager, put out for the whole team to open. */
+export interface OpsShared {
+  /** The project's id; its repository is never named here, since the whole team reads this. */
+  readonly id: string;
+  readonly title: string;
+  readonly note: string;
+  readonly by: string;
+  readonly by_name: string;
+  readonly shared_at: string;
+  /** A manager chose it to be shown first. */
+  readonly picked: boolean;
+  /** Null while the page is not being served. */
+  readonly address: string | null;
+  readonly published_at: string | null;
+  /** The person looking may take it down; only a front desk's answer says. */
+  readonly mine?: boolean;
 }
 
 export interface OpsEvent {

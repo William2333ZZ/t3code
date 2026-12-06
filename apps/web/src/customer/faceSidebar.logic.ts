@@ -1,12 +1,12 @@
 export type UiFace = "customer" | "operator";
 
-export type SidebarItemId = "home" | "attention" | "projects" | "team";
+export type SidebarItemId = "home" | "attention" | "projects" | "team" | "shelf";
 
 /**
  * The sidebar's navigation, the same in both faces: nothing in either waits on a person's
  * decision. A project's documents are a tab of the project itself, not a place of their own.
  */
-export const SIDEBAR_ITEMS: ReadonlyArray<SidebarItemId> = ["home", "projects", "team"];
+export const SIDEBAR_ITEMS: ReadonlyArray<SidebarItemId> = ["home", "projects", "team", "shelf"];
 
 function segmentsOf(pathname: string): ReadonlyArray<string> {
   return pathname.split("/").filter((segment) => segment.length > 0);
@@ -39,6 +39,8 @@ export function activeSidebarItem(pathname: string): SidebarItemId | null {
       return "projects";
     case "team":
       return "team";
+    case "shelf":
+      return "shelf";
     default:
       return null;
   }

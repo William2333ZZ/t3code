@@ -21,6 +21,7 @@ import { Route as CIndexRouteImport } from './routes/c.index'
 import { Route as ChatIndexRouteImport } from './routes/_chat.index'
 import { Route as ProjectsProjectKeyRouteImport } from './routes/projects.$projectKey'
 import { Route as CTeamRouteImport } from './routes/c.team'
+import { Route as CShelfRouteImport } from './routes/c.shelf'
 import { Route as CProjectsRouteImport } from './routes/c.projects'
 import { Route as CAttentionRouteImport } from './routes/c.attention'
 import { Route as ChatWorkflowsRouteImport } from './routes/_chat.workflows'
@@ -121,6 +122,11 @@ const ProjectsProjectKeyRoute = ProjectsProjectKeyRouteImport.update({
 const CTeamRoute = CTeamRouteImport.update({
   id: '/team',
   path: '/team',
+  getParentRoute: () => CRoute,
+} as any)
+const CShelfRoute = CShelfRouteImport.update({
+  id: '/shelf',
+  path: '/shelf',
   getParentRoute: () => CRoute,
 } as any)
 const CProjectsRoute = CProjectsRouteImport.update({
@@ -361,6 +367,7 @@ export interface FileRoutesByFullPath {
   '/workflows': typeof ChatWorkflowsRoute
   '/c/attention': typeof CAttentionRoute
   '/c/projects': typeof CProjectsRoute
+  '/c/shelf': typeof CShelfRoute
   '/c/team': typeof CTeamRoute
   '/projects/$projectKey': typeof ProjectsProjectKeyRoute
   '/c/': typeof CIndexRoute
@@ -414,6 +421,7 @@ export interface FileRoutesByTo {
   '/workflows': typeof ChatWorkflowsRoute
   '/c/attention': typeof CAttentionRoute
   '/c/projects': typeof CProjectsRoute
+  '/c/shelf': typeof CShelfRoute
   '/c/team': typeof CTeamRoute
   '/projects/$projectKey': typeof ProjectsProjectKeyRoute
   '/': typeof ChatIndexRoute
@@ -471,6 +479,7 @@ export interface FileRoutesById {
   '/_chat/workflows': typeof ChatWorkflowsRoute
   '/c/attention': typeof CAttentionRoute
   '/c/projects': typeof CProjectsRoute
+  '/c/shelf': typeof CShelfRoute
   '/c/team': typeof CTeamRoute
   '/projects/$projectKey': typeof ProjectsProjectKeyRoute
   '/_chat/': typeof ChatIndexRoute
@@ -529,6 +538,7 @@ export interface FileRouteTypes {
     | '/workflows'
     | '/c/attention'
     | '/c/projects'
+    | '/c/shelf'
     | '/c/team'
     | '/projects/$projectKey'
     | '/c/'
@@ -582,6 +592,7 @@ export interface FileRouteTypes {
     | '/workflows'
     | '/c/attention'
     | '/c/projects'
+    | '/c/shelf'
     | '/c/team'
     | '/projects/$projectKey'
     | '/'
@@ -638,6 +649,7 @@ export interface FileRouteTypes {
     | '/_chat/workflows'
     | '/c/attention'
     | '/c/projects'
+    | '/c/shelf'
     | '/c/team'
     | '/projects/$projectKey'
     | '/_chat/'
@@ -775,6 +787,13 @@ declare module '@tanstack/react-router' {
       path: '/team'
       fullPath: '/c/team'
       preLoaderRoute: typeof CTeamRouteImport
+      parentRoute: typeof CRoute
+    }
+    '/c/shelf': {
+      id: '/c/shelf'
+      path: '/shelf'
+      fullPath: '/c/shelf'
+      preLoaderRoute: typeof CShelfRouteImport
       parentRoute: typeof CRoute
     }
     '/c/projects': {
@@ -1170,6 +1189,7 @@ const ChatRouteWithChildren = ChatRoute._addFileChildren(ChatRouteChildren)
 interface CRouteChildren {
   CAttentionRoute: typeof CAttentionRoute
   CProjectsRoute: typeof CProjectsRoute
+  CShelfRoute: typeof CShelfRoute
   CTeamRoute: typeof CTeamRoute
   CIndexRoute: typeof CIndexRoute
   CEnvironmentIdProjectIdRoute: typeof CEnvironmentIdProjectIdRoute
@@ -1180,6 +1200,7 @@ interface CRouteChildren {
 const CRouteChildren: CRouteChildren = {
   CAttentionRoute: CAttentionRoute,
   CProjectsRoute: CProjectsRoute,
+  CShelfRoute: CShelfRoute,
   CTeamRoute: CTeamRoute,
   CIndexRoute: CIndexRoute,
   CEnvironmentIdProjectIdRoute: CEnvironmentIdProjectIdRoute,

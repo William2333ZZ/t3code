@@ -334,3 +334,15 @@ export async function removeOpsEmployee(employee: string): Promise<void> {
   await askManager("/ops/employees/remove", { employee });
   await refresh();
 }
+
+/** A manager's pick is shown first to everyone on the team; picking what nobody shared puts it out too. */
+export async function pickOpsShared(project: string, picked: boolean): Promise<void> {
+  await askManager(`/ops/showcase/${picked ? "pick" : "unpick"}`, { project });
+  await refresh();
+}
+
+/** Take a project off the team's shelf, whoever put it there. */
+export async function removeOpsShared(project: string): Promise<void> {
+  await askManager("/ops/showcase/remove", { project });
+  await refresh();
+}

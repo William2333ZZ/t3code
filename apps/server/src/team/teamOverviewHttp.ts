@@ -20,6 +20,8 @@ const TEAM_DOC_ROUTE = "/api/team/doc";
 const TEAM_REVIEW_ROUTE = "/api/team/review";
 const TEAM_SECRET_ROUTE = "/api/team/secret";
 const TEAM_DEVICE_ROUTE = "/api/team/device";
+const TEAM_SHARE_ROUTE = "/api/team/share";
+const TEAM_UNSHARE_ROUTE = "/api/team/unshare";
 const NO_STORE = { "cache-control": "no-store" };
 const STEWARD_TIMEOUT = Duration.seconds(15);
 
@@ -33,6 +35,7 @@ interface DeskTask {
 }
 interface DeskProject {
   readonly name: string;
+  readonly id?: string;
   readonly desk_threads?: ReadonlyArray<string>;
 }
 interface DeskEmployee {
@@ -43,6 +46,8 @@ interface DeskOverview {
   readonly projects: ReadonlyArray<DeskProject>;
   readonly employees: ReadonlyArray<DeskEmployee>;
   readonly queue: ReadonlyArray<{ readonly project?: string }>;
+  /** What the team put out for everyone on it: all of it is shown, whoever is asking. */
+  readonly showcase?: ReadonlyArray<{ readonly id?: string }>;
 }
 
 const isOverview = (value: unknown): value is DeskOverview =>
@@ -80,8 +85,14 @@ export const confineOverview = Effect.fn("team.confineOverview")(function* (
       desk_threads: (project.desk_threads ?? []).filter((thread) => own.has(thread)),
     }));
   const names = new Set(projects.map((project) => project.name));
+  const ids = new Set(projects.flatMap((project) => (project.id ? [project.id] : [])));
   return {
     ...overview,
+    // Everyone sees the whole shelf; which entries are this person's own to change is theirs alone.
+    showcase: (overview.showcase ?? []).map((entry) => ({
+      ...entry,
+      mine: entry.id !== undefined && ids.has(entry.id),
+    })),
     tasks,
     projects,
     queue: overview.queue.filter(
@@ -170,17 +181,20 @@ const askTeam = Effect.fn("team.ask")(function* (path: string, body: Record<stri
     if (made.value.status !== 200) return refused(404, "not_found");
     return { _tag: "answer", result: resultOf(made.value.answer) } as Asked;
   }
-  // Anything else is about one project, which must be one this person is shown.
-  if (!shown.projects.some((project) => project.name === body.project)) {
+  // Anything else is about one project, which must be one this person is shown. The shelf names a
+  // project by its id, since the whole team reads it.
+  const shares = path === "/desk/share" || path === "/desk/unshare";
+  if (!shown.projects.some((project) => (shares ? project.id : project.name) === body.project)) {
     return refused(404, "no_such_project");
   }
   // A review is of one request, which must be one this person is shown.
   if (path === "/desk/review" && !shown.tasks.some((task) => task.id === body.id)) {
     return refused(404, "no_such_task");
   }
-  // A key is whoever sends it: the service checks the project is that person's before it takes one.
+  // A key, or a project put out for the team, is whoever sends it: the service checks the project
+  // is that person's before it takes either.
   const payload =
-    path === "/desk/secret"
+    path === "/desk/secret" || shares
       ? session.value.scopes.includes(AuthOrchestrationOperateScope)
         ? { ...body, person: session.value.person ?? "" }
         : null
@@ -287,4 +301,53 @@ export const deviceLayer = HttpRouter.add(
   "POST",
   TEAM_DEVICE_ROUTE,
   askTeam("/desk/device", {}).pipe(Effect.map(respond)),
+);
+
+const PROJECT_ID = /^p-[0-9a-f]{6}$/;
+const SHARE_TITLE_LENGTH = 80;
+const SHARE_NOTE_LENGTH = 280;
+
+/** A project its owner puts out for the team, with what they say about it; null when the request is not one. */
+export const shareRequest = (
+  raw: unknown,
+): { readonly project: string; readonly title: string; readonly note: string } | null => {
+  if (typeof raw !== "object" || raw === null) return null;
+  const { project, title, note } = raw as Record<string, unknown>;
+  if (typeof project !== "string" || !PROJECT_ID.test(project)) return null;
+  if (
+    typeof title !== "string" ||
+    title.trim() === "" ||
+    title.trim().length > SHARE_TITLE_LENGTH
+  ) {
+    return null;
+  }
+  if (typeof note !== "string" || note.trim().length > SHARE_NOTE_LENGTH) return null;
+  return { project, title: title.trim(), note: note.trim() };
+};
+
+/** One of the person's own live projects, put on the team's shelf for everyone on the team to open. */
+export const shareLayer = HttpRouter.add(
+  "POST",
+  TEAM_SHARE_ROUTE,
+  Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const asked = shareRequest(yield* request.json.pipe(Effect.orElseSucceed(() => null)));
+    if (asked === null) return refusal(400, "bad_request");
+    return respond(yield* askTeam("/desk/share", asked));
+  }),
+);
+
+/** Taken back off the shelf by the person whose project it is. */
+export const unshareLayer = HttpRouter.add(
+  "POST",
+  TEAM_UNSHARE_ROUTE,
+  Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const raw = yield* request.json.pipe(Effect.orElseSucceed(() => null));
+    const project =
+      typeof raw === "object" && raw !== null ? (raw as { project?: unknown }).project : null;
+    if (typeof project !== "string" || !PROJECT_ID.test(project))
+      return refusal(400, "bad_request");
+    return respond(yield* askTeam("/desk/unshare", { project }));
+  }),
 );
