@@ -2832,6 +2832,27 @@ code {
 [data-customer-ui] .team-office .office-person[aria-pressed="true"] {
   z-index: 2000 !important;
 }
+/* The frame glides to who or what was picked; while the map is dragged it keeps up with the hand. */
+[data-customer-ui] .team-office .team-world {
+  transition: transform 0.35s ease-out;
+}
+[data-customer-ui] .team-office:active .team-world {
+  transition: none;
+}
+/* Up close the map keeps its hard pixel edges. */
+[data-customer-ui] .team-office .team-world:not([data-zoom="1"]) .town-art {
+  image-rendering: pixelated;
+}
+/* Names and what people say keep their size on the page however close the map is. */
+[data-customer-ui] .team-office .town-label {
+  scale: calc(1 / var(--town-zoom, 1));
+  transition: scale 0.35s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-customer-ui] .team-office .team-world {
+    transition: none;
+  }
+}
 [data-customer-ui] .team-office .office-flame {
   position: absolute;
   top: 88%;
