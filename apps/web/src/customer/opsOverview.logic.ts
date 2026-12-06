@@ -29,6 +29,8 @@ export type NeedsYou =
       readonly title: string | null;
       readonly reason: string | null;
       readonly since: string | null;
+      /** The failed request itself, when it is one; a check that gave up has none. */
+      readonly task: string | null;
       /** The front desk conversation the request came from, when the service knows it. */
       readonly thread: string | null;
     }
@@ -54,6 +56,7 @@ export function needsYou(overview: OpsOverview): ReadonlyArray<NeedsYou> {
     title: item.title,
     reason: item.reason,
     since: item.since,
+    task: item.task,
     thread: threadOf(item.task),
   }));
   const waiting = overview.queue

@@ -23,7 +23,7 @@ import {
   type OpsProject,
   type OpsProjectStatus,
 } from "./opsOverview.logic";
-import { connectOps, disconnectOps, type OpsState } from "./opsSource";
+import { connectOps, disconnectOps, dropOpsTask, type OpsState } from "./opsSource";
 import { ProjectCover } from "./ProjectCover";
 import { RemoveProject } from "./RemoveProject";
 import { TaskBar } from "./TeamProgress";
@@ -141,6 +141,7 @@ function NeedsYouRow(props: { item: NeedsYou }) {
   const { item } = props;
   const local = useLocalProject(item.project);
   const nowMs = useNowMs();
+  const [dismissing, setDismissing] = useState<"busy" | "failed" | null>(null);
   const since =
     item.kind === "stuck"
       ? item.since === null
@@ -180,20 +181,45 @@ function NeedsYouRow(props: { item: NeedsYou }) {
     </>
   );
   // The whole row opens the conversation the request came from; one not open in this app only reads.
-  return local === null ? (
-    <div className="flex items-center gap-3 py-3">{body}</div>
-  ) : (
-    <Link
-      to="/c/$environmentId/$projectId"
-      params={local.projectRef}
-      search={
-        item.thread === null ? { view: "backstage" } : { view: "backstage", thread: item.thread }
-      }
-      className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-3 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-      data-testid="needs-you-row"
-    >
-      {body}
-    </Link>
+  const row =
+    local === null ? (
+      <div className="flex min-w-0 flex-1 items-center gap-3 py-3">{body}</div>
+    ) : (
+      <Link
+        to="/c/$environmentId/$projectId"
+        params={local.projectRef}
+        search={
+          item.thread === null ? { view: "backstage" } : { view: "backstage", thread: item.thread }
+        }
+        className="-mx-2 flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-3 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        data-testid="needs-you-row"
+      >
+        {body}
+      </Link>
+    );
+  const task = item.kind === "stuck" ? item.task : null;
+  return (
+    <div className="flex items-center gap-3">
+      {row}
+      {task === null ? null : (
+        <button
+          type="button"
+          disabled={dismissing === "busy"}
+          onClick={() => {
+            setDismissing("busy");
+            dropOpsTask(task).catch(() => setDismissing("failed"));
+          }}
+          className="shrink-0 cursor-pointer rounded-sm text-(length:--customer-note) text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:opacity-50"
+          data-testid="needs-you-dismiss"
+        >
+          {dismissing === "failed"
+            ? gt("Did not work, try again")
+            : gt("Dismiss", {
+                $context: "button: stop showing a failed request as needing a look",
+              })}
+        </button>
+      )}
+    </div>
   );
 }
 

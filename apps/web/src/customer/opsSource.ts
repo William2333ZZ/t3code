@@ -347,6 +347,12 @@ export async function removeOpsProject(project: string): Promise<void> {
   await refresh();
 }
 
+/** Puts down a request that did not get done, so it no longer asks for a look. */
+export async function dropOpsTask(task: string): Promise<void> {
+  await askManager("/ops/tasks/drop", { task });
+  await refresh();
+}
+
 /** Take a project off the team's shelf, whoever put it there. */
 export async function removeOpsShared(project: string): Promise<void> {
   await askManager("/ops/showcase/remove", { project });
