@@ -109,7 +109,7 @@ function ShelfCard(props: {
               {entry.picked ? (
                 <T context="button: stop showing this project first">Unpick</T>
               ) : (
-                <T context="button: show this project first to the whole team">Pick</T>
+                <T context="button: show this project first to everyone">Pick</T>
               )}
             </button>
           )}
@@ -120,7 +120,7 @@ function ShelfCard(props: {
               disabled={props.busy}
               onClick={actions.remove}
             >
-              <T context="button: stop sharing this project with the team">Take down</T>
+              <T context="button: stop sharing this project">Take down</T>
             </button>
           )}
         </div>
@@ -180,12 +180,12 @@ function ShareDialog(props: {
         >
           <DialogHeader>
             <DialogTitle>
-              <T>Share a project with your team</T>
+              <T>Share a project</T>
             </DialogTitle>
             <DialogDescription>
               <T>
-                Everyone on your team can open its page from here. Your conversation about it stays
-                yours.
+                It joins the recommended projects, where everyone can open its page. Your
+                conversation about it stays yours.
               </T>
             </DialogDescription>
           </DialogHeader>
@@ -262,7 +262,7 @@ function ShareDialog(props: {
               className={button("ink")}
               disabled={busy || project === null || said.trim() === ""}
             >
-              <T context="button: put this project out for the whole team">Share</T>
+              <T context="button: put this project among the recommended ones">Share</T>
             </button>
           </DialogFooter>
         </form>
@@ -289,12 +289,11 @@ function PickDialog(props: {
       <DialogPopup className="sm:max-w-md" data-testid="pick-project">
         <DialogHeader>
           <DialogTitle>
-            <T>Pick projects for the team</T>
+            <T>Recommend projects</T>
           </DialogTitle>
           <DialogDescription>
             <T>
-              A pick is shown first to everyone on the team. Picking a project nobody shared puts it
-              out too.
+              A pick is shown first to everyone. Picking a project nobody shared puts it out too.
             </T>
           </DialogDescription>
         </DialogHeader>
@@ -314,7 +313,7 @@ function PickDialog(props: {
                     disabled={props.busy}
                     onClick={() => props.onPick(choice.id)}
                   >
-                    <T context="button: show this project first to the whole team">Pick</T>
+                    <T context="button: show this project first to everyone">Pick</T>
                   </button>
                 </li>
               ))}
@@ -401,7 +400,7 @@ export function FaceShelfPage() {
     <main className={PAGE}>
       <div className="flex items-center gap-3">
         <h1 className={cn(PAGE_TITLE, "flex-1")}>
-          <T>Team's work</T>
+          <T>Recommended projects</T>
         </h1>
         {canAdd ? (
           <button type="button" className={button("ink")} onClick={() => setAdding(true)}>
@@ -416,11 +415,11 @@ export function FaceShelfPage() {
       )}
       {overview === null ? (
         <div className={EMPTY}>
-          <T>Join a team to see what its people share with each other.</T>
+          <T>Join a team to see its recommended projects.</T>
         </div>
       ) : showcase.length === 0 ? (
         <div className={EMPTY}>
-          <T>Nothing here yet. Share a project whose page is live and your team will see it.</T>
+          <T>Nothing here yet. Share a project whose page is live and everyone will see it.</T>
         </div>
       ) : (
         <>
@@ -435,7 +434,7 @@ export function FaceShelfPage() {
           {rows.rest.length === 0 ? null : (
             <section className="flex flex-col gap-3.5">
               <h2 className="text-base font-semibold">
-                <T>Shared by the team</T>
+                <T>Shared by others</T>
               </h2>
               {grid(rows.rest)}
             </section>
