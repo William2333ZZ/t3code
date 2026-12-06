@@ -28,6 +28,7 @@ import {
   type OpsAddOptions,
   type OpsAddWay,
 } from "./opsSource";
+import { HostHere } from "./HostHere";
 
 const WAYS: ReadonlyArray<OpsAddWay> = ["cloud", "computer", "server"];
 const WATCH_MS = 5_000;
@@ -244,6 +245,7 @@ export function AddEmployee(props: {
                       {entry.note ? <div className="text-xs break-words">{entry.note}</div> : null}
                       {code?.employee === entry.employee ? (
                         <div className="flex flex-col gap-1.5 text-xs">
+                          <HostHere code={code.code} onHosted={props.onChanged} />
                           <T>
                             On that computer, open SuperSteward, go to Settings, Connections, Host a
                             team employee on this computer, and paste this code. It is shown this
