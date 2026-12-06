@@ -558,6 +558,9 @@ export const make = Effect.gen(function* () {
         // Guest fullscreen propagates to the embedder; both must opt out to keep it inside the webview.
         // The app's own fullscreen elements reach OS fullscreen through syncHtmlFullscreen.
         disableHtmlFullscreenWindowResize: true,
+        // Electron lets any frame play sound at once. A site framed in the app, or its cover, stays
+        // silent until the person clicks into it, as it would in a browser.
+        autoplayPolicy: "document-user-activation-required",
       },
     });
     if (yield* Ref.get(desktopState.quitting)) {
