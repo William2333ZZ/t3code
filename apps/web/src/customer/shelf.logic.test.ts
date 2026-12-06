@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { OpsProject, OpsShared } from "@t3tools/client-runtime/supersteward/teamOverview";
-import { ownShareable, pickable, shelfRows } from "./shelf.logic";
+import { ownShareable, pickable, shelfMatches, shelfRows } from "./shelf.logic";
 
 const shared = (id: string, picked: boolean): OpsShared => ({
   id,
@@ -38,6 +38,18 @@ describe("the team's shelf", () => {
     const rows = shelfRows([shared("p-1", true), shared("p-2", false), shared("p-3", true)]);
     expect(rows.picked.map((entry) => entry.id)).toEqual(["p-1", "p-3"]);
     expect(rows.rest.map((entry) => entry.id)).toEqual(["p-2"]);
+  });
+
+  it("finds a shared project by its title, its introduction or who made it", () => {
+    const shown = [
+      { ...shared("p-1", true), title: "Sign-up form", note: "for the spring event" },
+      { ...shared("p-2", false), by_name: "Li Na" },
+    ];
+    const found = (query: string) => shelfMatches(shown, query).map((entry) => entry.id);
+    expect(found("  ")).toEqual(["p-1", "p-2"]);
+    expect(found("SPRING form")).toEqual(["p-1"]);
+    expect(found("li na")).toEqual(["p-2"]);
+    expect(found("form li")).toEqual([]);
   });
 
   it("offers a person only their own live projects that are not shared yet, each once", () => {

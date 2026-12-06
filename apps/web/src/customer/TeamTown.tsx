@@ -625,9 +625,9 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
             />
           ) : person !== null ? (
             <>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <OpsCompanion base={props.base} employee={person} size={52} tile="fill" />
-                <div className="min-w-0">
+                <div className="min-w-40 flex-1">
                   <div className="flex items-baseline gap-2">
                     <span className="text-(length:--customer-body) font-semibold">
                       {person.name}
@@ -642,7 +642,7 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
                   </div>
                 </div>
                 {props.operator ? (
-                  <div className="ml-auto flex shrink-0 gap-1.5">
+                  <div className="flex flex-wrap gap-1.5">
                     {/* The front desk is talked to from the home; anyone else, here. */}
                     {person.role === "desk" ? null : (
                       <button

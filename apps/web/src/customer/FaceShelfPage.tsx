@@ -1,7 +1,7 @@
 import type { OpsShared } from "@t3tools/client-runtime/supersteward/teamOverview";
 import * as Schema from "effect/Schema";
 import { T, useGT, useMessages } from "gt-react";
-import { StarIcon } from "lucide-react";
+import { EllipsisIcon, StarIcon } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -13,6 +13,7 @@ import {
   DialogPopup,
   DialogTitle,
 } from "../components/ui/dialog";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../components/ui/menu";
 import { cn } from "../lib/utils";
 import { formatRelativeTimeLabel } from "../timestampFormat";
 import { useCustomerFace } from "./customerFace";
@@ -25,6 +26,7 @@ import {
   pickable,
   SHARE_NOTE_LENGTH,
   SHARE_TITLE_LENGTH,
+  shelfMatches,
   shelfRows,
   type Shareable,
 } from "./shelf.logic";
@@ -72,18 +74,54 @@ function ShelfCard(props: {
       </a>
     );
   return (
-    <article className="flex min-w-0 flex-col gap-2.5" data-testid="shelf-card">
+    <article className="group flex min-w-0 flex-col gap-2.5" data-testid="shelf-card">
       {cover}
       <div className="flex min-w-0 flex-col gap-1">
-        <h3 className="flex min-w-0 items-center gap-1.5 font-medium">
-          {entry.picked ? (
-            <StarIcon
-              aria-label={gt("Picked by a manager")}
-              className="size-3.5 shrink-0 fill-current"
-            />
-          ) : null}
-          <span className="truncate">{entry.title}</span>
-        </h3>
+        <div className="flex min-w-0 items-center gap-1.5">
+          <h3 className="flex min-w-0 flex-1 items-center gap-1.5 font-medium">
+            {entry.picked ? (
+              <StarIcon
+                aria-label={gt("Picked by a manager")}
+                className="size-3.5 shrink-0 fill-current"
+              />
+            ) : null}
+            <span className="truncate">{entry.title}</span>
+          </h3>
+          {actions.pick === null && actions.remove === null ? null : (
+            <Menu>
+              <MenuTrigger
+                render={
+                  <button
+                    type="button"
+                    aria-label={gt("More for {title}", { title: entry.title })}
+                    disabled={props.busy}
+                    className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-popup-open:bg-muted [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100 [@media(hover:hover)]:data-popup-open:opacity-100"
+                  />
+                }
+              >
+                <EllipsisIcon aria-hidden className="size-4" />
+              </MenuTrigger>
+              <MenuPopup align="end">
+                {actions.pick === null ? null : (
+                  <MenuItem onClick={() => actions.pick?.(!entry.picked)}>
+                    {entry.picked ? (
+                      <T context="menu: stop showing this project first">Unpick</T>
+                    ) : (
+                      <T context="menu: show this project first to everyone">Pick</T>
+                    )}
+                  </MenuItem>
+                )}
+                {actions.remove === null ? null : (
+                  <MenuItem variant="destructive" onClick={actions.remove}>
+                    <T context="menu: take this project out of the recommended projects; its page stays online">
+                      Stop sharing
+                    </T>
+                  </MenuItem>
+                )}
+              </MenuPopup>
+            </Menu>
+          )}
+        </div>
         {entry.note === "" ? null : (
           <p className="line-clamp-2 text-(length:--customer-note)/4.5 text-muted-foreground">
             {entry.note}
@@ -97,35 +135,48 @@ function ShelfCard(props: {
           })}
         </p>
       </div>
-      {actions.pick === null && actions.remove === null ? null : (
-        <div className="-ml-3 flex flex-wrap gap-1">
-          {actions.pick === null ? null : (
-            <button
-              type="button"
-              className={button("bare", "small")}
-              disabled={props.busy}
-              onClick={() => actions.pick?.(!entry.picked)}
-            >
-              {entry.picked ? (
-                <T context="button: stop showing this project first">Unpick</T>
-              ) : (
-                <T context="button: show this project first to everyone">Pick</T>
-              )}
-            </button>
-          )}
-          {actions.remove === null ? null : (
-            <button
-              type="button"
-              className={button("bare", "small")}
-              disabled={props.busy}
-              onClick={actions.remove}
-            >
-              <T context="button: stop sharing this project">Take down</T>
-            </button>
-          )}
-        </div>
-      )}
     </article>
+  );
+}
+
+/** Asks before a project leaves the recommended projects; null shows nothing. */
+function StopSharingDialog(props: {
+  entry: OpsShared | null;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
+  const gt = useGT();
+  return (
+    <Dialog
+      open={props.entry !== null}
+      onOpenChange={(open) => {
+        if (!open) props.onClose();
+      }}
+    >
+      <DialogPopup className="sm:max-w-md" data-testid="stop-sharing">
+        <DialogHeader>
+          <DialogTitle>
+            {gt("Stop sharing {title}?", { title: props.entry?.title ?? "" })}
+          </DialogTitle>
+          <DialogDescription>
+            <T>
+              It leaves the recommended projects. Its page stays online, and it can be shared again
+              later.
+            </T>
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <button type="button" className={button("lined")} onClick={props.onClose}>
+            <T>Cancel</T>
+          </button>
+          <button type="button" className={button("ink")} onClick={props.onConfirm}>
+            <T context="button: confirm taking this project out of the recommended projects">
+              Stop sharing
+            </T>
+          </button>
+        </DialogFooter>
+      </DialogPopup>
+    </Dialog>
   );
 }
 
@@ -342,12 +393,14 @@ export function FaceShelfPage() {
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState<OpsShared | null>(null);
+  const [query, setQuery] = useState("");
   // A manager changes the shelf through the console, so what they see is the console's own answer.
   const managed = operator && ops.status === "ready" ? ops.overview : null;
   const overview =
     managed ?? (team.status === "ready" || team.status === "lost" ? team.overview : null);
   const showcase = overview?.showcase ?? [];
-  const rows = shelfRows(showcase);
+  const rows = shelfRows(shelfMatches(showcase, query));
   const isRefusal = Schema.is(OpsPeopleError);
   const asManager = (change: Promise<void>) => {
     setBusy(true);
@@ -379,9 +432,15 @@ export function FaceShelfPage() {
     managed !== null
       ? {
           pick: (picked) => asManager(pickOpsShared(entry.id, picked)),
-          remove: () => asManager(removeOpsShared(entry.id)),
+          remove: () => setLeaving(entry),
         }
-      : { pick: null, remove: entry.mine && desk !== null ? () => asOwner(entry.id) : null };
+      : { pick: null, remove: entry.mine && desk !== null ? () => setLeaving(entry) : null };
+  const stopSharing = () => {
+    if (leaving === null) return;
+    if (managed !== null) asManager(removeOpsShared(leaving.id));
+    else asOwner(leaving.id);
+    setLeaving(null);
+  };
   const grid = (entries: ReadonlyArray<OpsShared>) => (
     <div className={PROJECT_SHELF}>
       {entries.map((entry) => (
@@ -423,6 +482,19 @@ export function FaceShelfPage() {
         </div>
       ) : (
         <>
+          <input
+            type="search"
+            className={cn(FIELD, "max-w-sm")}
+            value={query}
+            aria-label={gt("Search recommended projects")}
+            placeholder={gt("Search by title, introduction or maker")}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          {rows.picked.length + rows.rest.length === 0 ? (
+            <div className={EMPTY}>
+              <T>No project matches that search.</T>
+            </div>
+          ) : null}
           {rows.picked.length === 0 ? null : (
             <section className="flex flex-col gap-3.5">
               <h2 className="text-base font-semibold">
@@ -441,6 +513,7 @@ export function FaceShelfPage() {
           )}
         </>
       )}
+      <StopSharingDialog entry={leaving} onConfirm={stopSharing} onClose={() => setLeaving(null)} />
       {managed !== null ? (
         <PickDialog
           open={adding}
