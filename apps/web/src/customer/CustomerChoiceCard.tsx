@@ -17,6 +17,8 @@ const NOTHING: DeskChoiceAnswer = { picked: [], typed: "" };
 export function CustomerChoiceCard(props: {
   questions: ReadonlyArray<DeskChoiceQuestion>;
   busy: boolean;
+  /** True when a manager reading along answers in the customer's place. */
+  onBehalf?: boolean;
   onSend: (text: string) => Promise<boolean>;
   onSkip: () => void;
   /** Leaves this and every later question of the work to the front desk's own advice. */
@@ -55,7 +57,13 @@ export function CustomerChoiceCard(props: {
       {/* Orange is the reader's turn, and nothing else: here it is. */}
       <div className="flex items-center gap-2 text-(length:--customer-note) font-medium text-warning-foreground">
         <span aria-hidden="true" className="size-1.75 rounded-full bg-warning" />
-        <T>The team needs your answer</T>
+        {props.onBehalf ? (
+          <T context="heading: a manager can answer this question in the customer's place">
+            Waiting for the customer; you can answer for them
+          </T>
+        ) : (
+          <T>The team needs your answer</T>
+        )}
       </div>
       {props.questions.map((question, index) => {
         const answer = answers[index]!;

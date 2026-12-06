@@ -22,6 +22,19 @@ export function shelfRows(showcase: ReadonlyArray<OpsShared>): {
   };
 }
 
+/** The shared projects a search finds: every word typed is in the title, the introduction or the maker's name. */
+export function shelfMatches(
+  showcase: ReadonlyArray<OpsShared>,
+  query: string,
+): ReadonlyArray<OpsShared> {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return showcase;
+  return showcase.filter((entry) => {
+    const text = `${entry.title}\n${entry.note}\n${entry.by_name}`.toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
+}
+
 /** The person's own projects that are live and not on the shelf yet, each once. */
 export function ownShareable(
   projects: ReadonlyArray<{ readonly title: string; readonly team: TeamProject | null }>,

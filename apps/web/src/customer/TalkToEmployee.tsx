@@ -1,11 +1,14 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
+import { connectPairing } from "../connection/onboarding";
 import { useConnectedEnvironmentIds, useEnvironments } from "../state/environments";
+import { useAtomCommand } from "../state/use-atom-command";
 import { button, FIELD } from "./looks";
 import type { OpsEmployee } from "./opsOverview.logic";
+import { requestWorkstationLink, useDeskEnvironmentId } from "./teamSource";
 import { useCustomerStart } from "./useCustomerStart";
 
 /** The workstation of one employee, when this app is connected to it. */
@@ -68,16 +71,42 @@ function TalkBox(props: { employee: OpsEmployee; environmentId: EnvironmentId })
   );
 }
 
+/**
+ * Joins this app to an employee's workstation by itself: the front desk vouches for the manager, so
+ * there is nothing for them to paste. Shown while that happens, and when the team would not allow it.
+ */
+function JoinWorkstation(props: { employee: OpsEmployee }) {
+  const desk = useDeskEnvironmentId();
+  const connect = useAtomCommand(connectPairing, { reportFailure: false });
+  const gt = useGT();
+  const [failed, setFailed] = useState(false);
+  const join = useEffectEvent(async (deskId: EnvironmentId) => {
+    const pairingUrl = await requestWorkstationLink(deskId, props.employee.id);
+    return pairingUrl !== null && (await connect({ pairingUrl }))._tag === "Success";
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opening the talk box is what joins the workstation: a one-time link is asked of the desk and used once
+  useEffect(() => {
+    if (desk === null) return;
+    void join(desk).then((joined) => {
+      if (!joined) setFailed(true);
+    });
+  }, [desk]);
+  return (
+    <div className="text-(length:--customer-note) text-muted-foreground" role="status">
+      {desk === null || failed ? (
+        <T>Couldn't reach this employee's workstation from here. Try again in a moment.</T>
+      ) : (
+        gt("Connecting to {name}…", { name: props.employee.name })
+      )}
+    </div>
+  );
+}
+
 /** A manager's own conversation with one employee, on that employee's workstation. */
 export function TalkToEmployee(props: { employee: OpsEmployee }) {
   const environmentId = useEmployeeEnvironmentId(props.employee.id);
   return environmentId === null ? (
-    <div className="text-(length:--customer-note) text-muted-foreground">
-      <T>
-        This app is not connected to this employee's workstation, so a direct talk can't start from
-        here yet.
-      </T>
-    </div>
+    <JoinWorkstation employee={props.employee} />
   ) : (
     <TalkBox employee={props.employee} environmentId={environmentId} />
   );

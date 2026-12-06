@@ -20,6 +20,7 @@ const TEAM_DOC_ROUTE = "/api/team/doc";
 const TEAM_REVIEW_ROUTE = "/api/team/review";
 const TEAM_SECRET_ROUTE = "/api/team/secret";
 const TEAM_DEVICE_ROUTE = "/api/team/device";
+const TEAM_WORKSTATION_ROUTE = "/api/team/workstation";
 const TEAM_SHARE_ROUTE = "/api/team/share";
 const TEAM_UNSHARE_ROUTE = "/api/team/unshare";
 const NO_STORE = { "cache-control": "no-store" };
@@ -173,10 +174,11 @@ const askTeam = Effect.fn("team.ask")(function* (path: string, body: Record<stri
     shown = yield* confineOverview(overview, confinement.mayOpen);
   }
   if (path === "/desk/overview") return { _tag: "answer", result: shown } as Asked;
-  if (path === "/desk/device") {
-    const payload = devicePayload(session.value);
-    if (payload === null) return refused(403, "scope_required");
-    const made = yield* call(path, payload);
+  if (path === "/desk/device" || path === "/desk/workstation") {
+    const who = devicePayload(session.value);
+    if (who === null) return refused(403, "scope_required");
+    // Whose link it is comes from the session alone; the request only names the workstation.
+    const made = yield* call(path, { ...body, ...who });
     if (Option.isNone(made)) return refused(502, "team_unreachable");
     if (made.value.status !== 200) return refused(404, "not_found");
     return { _tag: "answer", result: resultOf(made.value.answer) } as Asked;
@@ -301,6 +303,27 @@ export const deviceLayer = HttpRouter.add(
   "POST",
   TEAM_DEVICE_ROUTE,
   askTeam("/desk/device", {}).pipe(Effect.map(respond)),
+);
+
+const EMPLOYEE_ID = /^[a-z][a-z0-9-]{0,40}$/;
+
+/**
+ * A one-time link that joins this app to one employee's own workstation, for a manager who talks to
+ * that employee past the desk. The team's service decides whether the person signed in is a manager.
+ */
+export const workstationLayer = HttpRouter.add(
+  "POST",
+  TEAM_WORKSTATION_ROUTE,
+  Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const raw = yield* request.json.pipe(Effect.orElseSucceed(() => null));
+    const employee =
+      typeof raw === "object" && raw !== null ? (raw as { employee?: unknown }).employee : null;
+    if (typeof employee !== "string" || !EMPLOYEE_ID.test(employee)) {
+      return refusal(400, "bad_request");
+    }
+    return respond(yield* askTeam("/desk/workstation", { employee }));
+  }),
 );
 
 const PROJECT_ID = /^p-[0-9a-f]{6}$/;

@@ -180,8 +180,7 @@ function ThreadWorkspace(props: {
   const direct = operator && member !== undefined && role !== undefined && role !== "desk";
   const work = `${props.projectRef.environmentId}:${props.projectRef.projectId}`;
   const follows = useFollowsRecommended(work) && !direct;
-  const choices =
-    asked !== null && asked.id !== skippedChoices && !operator && !follows ? asked : null;
+  const choices = asked !== null && asked.id !== skippedChoices && !follows ? asked : null;
   const answered = useRef<string | null>(null);
   // Told once in words, so the front desk stops asking; the open question is answered with it.
   const follow = (next: boolean) => {
@@ -241,7 +240,7 @@ function ThreadWorkspace(props: {
           threadRef={threadRef}
           rows={thread.rows}
           openChoicesId={choices?.id ?? null}
-          waitingChoicesId={operator && !follows ? (asked?.id ?? null) : null}
+          waitingChoicesId={operator && !follows && choices === null ? (asked?.id ?? null) : null}
           showWorkingLine={teamWorking && thread.steps.length === 0}
           workStartedAt={thread.workStartedAt}
         >
@@ -266,6 +265,7 @@ function ThreadWorkspace(props: {
             <CustomerChoiceCard
               key={choices.id}
               questions={choices.questions}
+              onBehalf={operator}
               busy={thread.isWorking}
               onSend={send}
               onSkip={() => setSkippedChoices(choices.id)}

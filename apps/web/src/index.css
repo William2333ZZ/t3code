@@ -1868,7 +1868,7 @@ code {
 
 .drag-region button,
 /* SuperSteward's drag strip lies over the top of its pages: their controls stay clickable. */
-[data-customer-ui] :is(button, input, textarea, select, a, [role="button"]),
+[data-customer-ui] :is(button, input, textarea, select, a, label, [role="button"], [role="switch"]),
 .drag-region input,
 .drag-region textarea,
 .drag-region select,

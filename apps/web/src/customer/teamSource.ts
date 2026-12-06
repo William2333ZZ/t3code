@@ -1,4 +1,5 @@
 import type { EnvironmentId } from "@t3tools/contracts";
+import { readPairingAppLink } from "@t3tools/shared/remote";
 import { msg } from "gt-react";
 import { useSyncExternalStore } from "react";
 
@@ -323,6 +324,34 @@ export function useTeamOverview(): OpsState {
     (fromDesk.status === "lost" && fromDesk.overview === null && ops.status === "ready")
     ? ops
     : fromDesk;
+}
+
+/**
+ * A one-time pairing address for one employee's own workstation, asked of the front desk for the
+ * manager signed in there; null when the team does not give one, as it never does to a customer.
+ */
+export async function requestWorkstationLink(
+  environmentId: EnvironmentId,
+  employee: string,
+): Promise<string | null> {
+  const access = await readAccess(environmentId);
+  if (access === null) return null;
+  const query =
+    access.ticket === null ? "" : `?${new URLSearchParams({ wsTicket: access.ticket })}`;
+  try {
+    const response = await fetch(`${access.base}/api/team/workstation${query}`, {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify({ employee }),
+      ...(access.ticket === null ? { credentials: "include" as const } : {}),
+      cache: "no-store",
+    });
+    if (!response.ok) return null;
+    const made = (await response.json()) as { app_link?: unknown };
+    return typeof made.app_link === "string" ? readPairingAppLink(made.app_link) : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
