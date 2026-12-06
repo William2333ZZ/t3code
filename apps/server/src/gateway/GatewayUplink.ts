@@ -4,16 +4,19 @@
  * _NAME, _TOKEN, and _CA (the gateway's authority, DER in base64url) when its certificate is private.
  */
 // @effect-diagnostics nodeBuiltinImport:off -- an HTTP upgrade to a raw socket and a TCP connection to this server's own port; Effect's HTTP client exposes neither.
+import * as NodeCrypto from "node:crypto";
 import * as NodeHttp from "node:http";
 import * as NodeHttps from "node:https";
 import * as NodeNet from "node:net";
 import type * as NodeStream from "node:stream";
+import * as NodeTls from "node:tls";
 
 import {
   GatewayUplinkConfigureError,
   type GatewayUplinkConfigureInput,
   type GatewayUplinkStatus,
 } from "@t3tools/contracts";
+import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -31,6 +34,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import { loopbackBindAddress } from "../auth/utils.ts";
 import * as ServerConfig from "../config.ts";
+import { gatewayDistrust } from "./gatewayTrust.ts";
 import { serveUplink, type Uplink } from "./uplinkMux.ts";
 
 const UPLINK_PROTOCOL = "steward-uplink";
@@ -155,6 +159,13 @@ export interface UplinkSession {
  * `session` runs once per attempt, so what it returns belongs to that connection alone.
  */
 export const connect = (settings: GatewayUplinkSettings, session: () => UplinkSession) =>
+  Effect.flatMap(Clock.currentTimeMillis, (startedMs) => connectAt(settings, session, startedMs));
+
+const connectAt = (
+  settings: GatewayUplinkSettings,
+  session: () => UplinkSession,
+  startedMs: number,
+) =>
   Effect.callback<never, GatewayUplinkError>((resume) => {
     const { headers, connectLocal, onConnected, onEnded } = session();
     let uplink: Uplink | undefined;
@@ -178,33 +189,74 @@ export const connect = (settings: GatewayUplinkSettings, session: () => UplinkSe
         Upgrade: UPLINK_PROTOCOL,
       },
     };
-    const request =
-      settings.url.protocol === "https:"
-        ? NodeHttps.request(settings.url, {
-            ...options,
-            ...(settings.authority ? { ca: authorityPem(settings.authority) } : {}),
-          })
-        : NodeHttp.request(settings.url, options);
-    request.on("upgrade", (response, socket, head) => {
-      if (response.headers.upgrade?.toLowerCase() !== UPLINK_PROTOCOL) {
-        socket.destroy();
-        return fail("the gateway answered with another protocol");
-      }
-      socket.setNoDelay(true);
-      socket.setKeepAlive(true, 30_000);
-      uplink = serveUplink({ uplink: socket, connectLocal, onClosed: fail });
-      onConnected?.(uplink, response);
-      if (head.length > 0) socket.unshift(head);
-    });
-    request.on("response", (response) => {
-      response.resume();
-      fail(`the gateway refused the connection (${response.statusCode})`);
-    });
-    request.on("error", (cause) => fail(cause.message));
-    request.end();
+    let request: NodeHttp.ClientRequest | undefined;
+    const send = (trusted?: NodeTls.TLSSocket) => {
+      const made =
+        settings.url.protocol === "https:"
+          ? NodeHttps.request(settings.url, {
+              ...options,
+              ...(trusted ? { createConnection: () => trusted } : {}),
+            })
+          : NodeHttp.request(settings.url, options);
+      request = made;
+      listen(made);
+      made.end();
+    };
+    const listen = (request: NodeHttp.ClientRequest) => {
+      request.on("upgrade", (response, socket, head) => {
+        if (response.headers.upgrade?.toLowerCase() !== UPLINK_PROTOCOL) {
+          socket.destroy();
+          return fail("the gateway answered with another protocol");
+        }
+        socket.setNoDelay(true);
+        socket.setKeepAlive(true, 30_000);
+        uplink = serveUplink({ uplink: socket, connectLocal, onClosed: fail });
+        onConnected?.(uplink, response);
+        if (head.length > 0) socket.unshift(head);
+      });
+      request.on("response", (response) => {
+        response.resume();
+        fail(`the gateway refused the connection (${response.statusCode})`);
+      });
+      request.on("error", (cause) => fail(cause.message));
+    };
+    // A private authority is checked here, before the token is sent, not by the TLS library.
+    const authority = settings.url.protocol === "https:" ? settings.authority : undefined;
+    let socket: NodeTls.TLSSocket | undefined;
+    if (authority === undefined) {
+      send();
+    } else {
+      const host = settings.url.hostname.replace(/^\[|\]$/g, "");
+      const opened = NodeTls.connect({
+        host,
+        port: Number(settings.url.port || 443),
+        rejectUnauthorized: false,
+        ...(NodeNet.isIP(host) === 0 ? { servername: host } : {}),
+      });
+      socket = opened;
+      opened.once("error", (cause) => fail(cause.message));
+      opened.once("secureConnect", () => {
+        const peer = opened.getPeerX509Certificate();
+        const distrust =
+          peer === undefined
+            ? "the gateway showed no certificate"
+            : gatewayDistrust({
+                peer,
+                authority: new NodeCrypto.X509Certificate(authorityPem(authority)),
+                host,
+                nowMs: startedMs,
+              });
+        if (distrust !== null) {
+          opened.destroy();
+          return fail(distrust);
+        }
+        send(opened);
+      });
+    }
     return Effect.sync(() => {
       uplink?.stop();
-      request.destroy();
+      request?.destroy();
+      socket?.destroy();
       end();
     });
   });
