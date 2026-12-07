@@ -197,17 +197,24 @@ function NeedsYouRow(props: { item: NeedsYou }) {
         {body}
       </Link>
     );
-  const task = item.kind === "stuck" ? item.task : null;
+  const putDown =
+    item.kind !== "stuck"
+      ? null
+      : item.task !== null
+        ? { task: item.task }
+        : item.pull !== null
+          ? { pull: item.pull }
+          : null;
   return (
     <div className="flex items-center gap-3">
       {row}
-      {task === null ? null : (
+      {putDown === null ? null : (
         <button
           type="button"
           disabled={dismissing === "busy"}
           onClick={() => {
             setDismissing("busy");
-            dropOpsTask(task).catch(() => setDismissing("failed"));
+            dropOpsTask(putDown).catch(() => setDismissing("failed"));
           }}
           className="shrink-0 cursor-pointer rounded-sm text-(length:--customer-note) text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:opacity-50"
           data-testid="needs-you-dismiss"

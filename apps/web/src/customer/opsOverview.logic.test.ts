@@ -72,6 +72,14 @@ describe("needsYou", () => {
       overview({
         attention: [
           { title: "排班", project: "shifts", reason: "验了 3 轮没过", since: null, task: "t1" },
+          {
+            title: "文档",
+            project: "p",
+            reason: "验了 4 轮没过",
+            since: null,
+            task: null,
+            pull: "p#7",
+          },
         ],
         queue: [
           { id: "q1", title: "a", project: "p", customer: "王老师", waiting_minutes: 40, place: 2 },
@@ -80,7 +88,12 @@ describe("needsYou", () => {
         ],
       }),
     );
-    expect(items.map((item) => item.key)).toEqual(["stuck:t1", "waiting:q2", "waiting:q1"]);
+    expect(items.map((item) => item.key)).toEqual([
+      "stuck:t1",
+      "stuck:p#7",
+      "waiting:q2",
+      "waiting:q1",
+    ]);
   });
 });
 
