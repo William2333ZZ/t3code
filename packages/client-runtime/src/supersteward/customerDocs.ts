@@ -22,7 +22,14 @@ export function isDocImage(path: string): boolean {
   return DOC_IMAGE.test(path);
 }
 
-/** The Markdown files and pictures of a listed folder of docs/, a README first, then by path. */
+const DOC_PAGE = /\.html?$/i;
+
+/** Whether a document is a web page, shown as the page rather than as its source. */
+export function isDocPage(path: string): boolean {
+  return DOC_PAGE.test(path);
+}
+
+/** The Markdown files, web pages and pictures of a listed folder of docs/, a README first, then by path. */
 export function projectDocFiles(entries: ReadonlyArray<ProjectEntry>): ReadonlyArray<string> {
   return readmeFirst(
     entries
@@ -30,7 +37,7 @@ export function projectDocFiles(entries: ReadonlyArray<ProjectEntry>): ReadonlyA
         (entry) =>
           entry.kind === "file" &&
           entry.path.startsWith(`${DOCS_DIRECTORY}/`) &&
-          (/\.(md|markdown)$/i.test(entry.path) || isDocImage(entry.path)),
+          (/\.(md|markdown)$/i.test(entry.path) || isDocPage(entry.path) || isDocImage(entry.path)),
       )
       .map((entry) => entry.path),
   );
@@ -82,13 +89,14 @@ export function docTree(paths: ReadonlyArray<string>): ReadonlyArray<DocNode> {
   return build(root, DOCS_DIRECTORY);
 }
 
-/** A file's or folder's name for a list: its last path segment, without a Markdown extension. */
+/** A file's or folder's name for a list: its last path segment, without a Markdown or page extension. */
 export function docTitle(path: string): string {
-  return (path.split("/").at(-1) ?? path).replace(/\.(md|markdown)$/i, "");
+  return (path.split("/").at(-1) ?? path).replace(/\.(md|markdown|html?)$/i, "");
 }
 
 /**
- * The documents a team project shows a customer: what was asked for and how the product stands.
+ * The documents a team project shows a customer: what was asked for, how the product stands, and
+ * the references looked up before building.
  * The engineers' guides and decisions (where the code is, how it goes online, the stack, templates)
  * are theirs; an operator sees every one.
  */
@@ -96,8 +104,9 @@ export function customerDocPaths(paths: ReadonlyArray<string>): ReadonlyArray<st
   return paths.filter((path) => {
     const inside = path.slice(DOCS_DIRECTORY.length + 1);
     if (inside === "设计/产品现状.md") return true;
-    if (!inside.startsWith("需求/")) return false;
-    const name = inside.slice("需求/".length);
+    const folder = ["需求/", "参考/"].find((shown) => inside.startsWith(shown));
+    if (folder === undefined) return false;
+    const name = inside.slice(folder.length);
     return name !== "README.md" && !name.startsWith("_");
   });
 }

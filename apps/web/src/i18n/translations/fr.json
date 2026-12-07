@@ -2991,6 +2991,14 @@
   "ed22ce85688bc6ab": "Clé fournie, non confirmée",
   "8ff1589ea0f2bb3b": "Clé fournie, pas encore testée",
   "f13ce53d38c2092a": "En attente de sa clé",
+  "1858baeff43061ec": [
+    "Mis à jour ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
   "68f68cae9fc0ad04": "The documents can't be read right now.",
   "f1bc2e3f6edef494": "Ouverture du document…",
   "ef7ced638282f996": "This project has no documents in its docs folder yet.",
@@ -3262,6 +3270,16 @@
   "8fa6b13b521e9964": "Parler",
   "d0f20a7e2a33e077": "Uniquement entre vous et cet employé : l'équipe ne le rédige pas, ne le vérifie pas et ne le publie pas.",
   "ddc8ed0aefe63316": "Impossible de joindre le poste de travail de cet employé d'ici. Réessayez dans un instant.",
+  "dcac06c62d0e509f": "Pas encore de projet en commun",
+  "4b537c2f6b40a4d9": "Ensemble sur {projects}",
+  "19c6ea7256d5ef60": "Permets à {name} de voir ce projet aussi.",
+  "85cc5c1a0d828f0f": "Laisser un mot à {name} : ",
+  "94e21e64e45b9969": "Personnes",
+  "e424ee66950199f7": "Demande à l’équipe qui est là…",
+  "2554cdfb8adef394": "La liste des personnes ne peut pas être lue pour le moment.",
+  "ddddbea82d867605": "Personne d’autre dans l’équipe pour l’instant.",
+  "48fd24f672ce676d": "Inviter à un projet",
+  "de81ad9ce6040cfd": "Laisser un mot",
   "922289d8d4836619": "Send this link to {person}",
   "157042867817f7c1": "Cette personne est maintenant responsable. Voici son lien de console : elle le colle dans l'application pour ouvrir la vue responsable. Il fonctionne une fois et expire dans {minutes, plural, =1 {1 minute} other {{minutes} minutes}}.",
   "aa772f8d444d5116": "Cette personne est maintenant responsable. Dès qu'elle ouvre ce lien une fois, la vue responsable apparaît dans son application. Il fonctionne une fois et expire dans {days, plural, =1 {1 jour} other {{days} jours}}.",

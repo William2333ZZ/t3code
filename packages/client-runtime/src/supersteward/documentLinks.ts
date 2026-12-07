@@ -1,5 +1,5 @@
 /** Documents an assistant links to that the customer view opens itself, rather than a developer view. */
-const DOCUMENT = /\.(md|markdown|txt)$/i;
+const DOCUMENT = /\.(md|markdown|txt|html?)$/i;
 
 /**
  * The workspace path a link in an assistant's reply points to, when it is a document: an absolute

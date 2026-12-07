@@ -11,6 +11,7 @@ describe("documentLinkPath", () => {
       "/home/agent/repos/x/README.md",
     );
     expect(documentLinkPath("file:///home/agent/notes.txt")).toBe("/home/agent/notes.txt");
+    expect(documentLinkPath("docs/参考/界面.html#top")).toBe("docs/参考/界面.html");
     expect(documentLinkPath("/home/agent/AIBOX官网设计需求.md:12:3")).toBe(
       "/home/agent/AIBOX官网设计需求.md",
     );

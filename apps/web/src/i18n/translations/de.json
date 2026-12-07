@@ -2992,6 +2992,14 @@
   "ed22ce85688bc6ab": "Schlüssel angegeben, nicht bestätigt",
   "8ff1589ea0f2bb3b": "Schlüssel angegeben, noch nicht getestet",
   "f13ce53d38c2092a": "Wartet auf den Schlüssel",
+  "1858baeff43061ec": [
+    "Aktualisiert ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
   "68f68cae9fc0ad04": "The documents can't be read right now.",
   "f1bc2e3f6edef494": "Dokument wird geöffnet…",
   "ef7ced638282f996": "This project has no documents in its docs folder yet.",
@@ -3263,6 +3271,16 @@
   "8fa6b13b521e9964": "Sprechen",
   "d0f20a7e2a33e077": "Nur zwischen dir und diesem Teammitglied: Das Team schreibt es nicht auf, prüft es nicht und veröffentlicht es nicht.",
   "ddc8ed0aefe63316": "Die Workstation dieses Mitarbeiters ist von hier aus nicht erreichbar. Versuche es gleich noch einmal.",
+  "dcac06c62d0e509f": "Noch kein gemeinsames Projekt",
+  "4b537c2f6b40a4d9": "Gemeinsam an {projects}",
+  "19c6ea7256d5ef60": "Lass {name} dieses Projekt auch ansehen.",
+  "85cc5c1a0d828f0f": "Nachricht für {name}: ",
+  "94e21e64e45b9969": "Personen",
+  "e424ee66950199f7": "Das Team wird gefragt, wer da ist…",
+  "2554cdfb8adef394": "Die Personenliste kann gerade nicht gelesen werden.",
+  "ddddbea82d867605": "Noch niemand sonst im Team.",
+  "48fd24f672ce676d": "Zu einem Projekt einladen",
+  "de81ad9ce6040cfd": "Nachricht hinterlassen",
   "922289d8d4836619": "Send this link to {person}",
   "157042867817f7c1": "Die Person ist jetzt Manager. Das ist ihr Konsolen-Link: In der App eingefügt öffnet er die Manager-Ansicht. Er funktioniert einmal und läuft in {minutes, plural, =1 {1 Minute} other {{minutes} Minuten}} ab.",
   "aa772f8d444d5116": "Die Person ist jetzt Manager. Sobald sie diesen Link einmal öffnet, erscheint die Manager-Ansicht in ihrer App. Er funktioniert einmal und läuft in {days, plural, =1 {1 Tag} other {{days} Tagen}} ab.",

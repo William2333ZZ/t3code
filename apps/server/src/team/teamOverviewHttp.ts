@@ -21,6 +21,7 @@ const TEAM_REVIEW_ROUTE = "/api/team/review";
 const TEAM_SECRET_ROUTE = "/api/team/secret";
 const TEAM_DEVICE_ROUTE = "/api/team/device";
 const TEAM_WORKSTATION_ROUTE = "/api/team/workstation";
+const TEAM_PEOPLE_ROUTE = "/api/team/people";
 const TEAM_SHARE_ROUTE = "/api/team/share";
 const TEAM_UNSHARE_ROUTE = "/api/team/unshare";
 const NO_STORE = { "cache-control": "no-store" };
@@ -190,6 +191,14 @@ const askTeam = Effect.fn("team.ask")(function* (path: string, body: Record<stri
     shown = yield* confineOverview(overview, confinement.mayOpen);
   }
   if (path === "/desk/overview") return { _tag: "answer", result: shown } as Asked;
+  if (path === "/desk/contacts") {
+    // Whose list it is comes from the session alone: the service answers for that person.
+    if (!session.value.person) return refused(404, "no_person");
+    const listed = yield* call(path, { person: session.value.person });
+    if (Option.isNone(listed)) return refused(502, "team_unreachable");
+    if (listed.value.status !== 200) return refused(404, "not_found");
+    return { _tag: "answer", result: resultOf(listed.value.answer) } as Asked;
+  }
   if (path === "/desk/device" || path === "/desk/workstation") {
     const who = devicePayload(session.value);
     if (who === null) return refused(403, "scope_required");
@@ -319,6 +328,16 @@ export const deviceLayer = HttpRouter.add(
   "POST",
   TEAM_DEVICE_ROUTE,
   askTeam("/desk/device", {}).pipe(Effect.map(respond)),
+);
+
+/**
+ * Everyone who works with this front desk, as the person signed in here is shown them: the projects
+ * the two share and the projects that person may invite someone to look at.
+ */
+export const peopleLayer = HttpRouter.add(
+  "GET",
+  TEAM_PEOPLE_ROUTE,
+  askTeam("/desk/contacts", {}).pipe(Effect.map(respond)),
 );
 
 const EMPLOYEE_ID = /^[a-z][a-z0-9-]{0,40}$/;

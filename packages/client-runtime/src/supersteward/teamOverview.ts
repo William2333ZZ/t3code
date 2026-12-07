@@ -194,6 +194,8 @@ export interface OpsProject {
       readonly path: string;
       readonly verified_at: string | null;
       readonly stale: boolean;
+      /** When the page last changed on the main branch. */
+      readonly updated_at?: string | null;
     }>;
   } | null;
 }

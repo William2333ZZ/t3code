@@ -2991,6 +2991,14 @@
   "ed22ce85688bc6ab": "Key given, not confirmed",
   "8ff1589ea0f2bb3b": "Key given, not tried yet",
   "f13ce53d38c2092a": "Waiting for its key",
+  "1858baeff43061ec": [
+    "Updated ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
   "68f68cae9fc0ad04": "The documents can't be read right now.",
   "f1bc2e3f6edef494": "Opening the document…",
   "ef7ced638282f996": "This project has no documents in its docs folder yet.",
@@ -3262,6 +3270,16 @@
   "8fa6b13b521e9964": "Talk",
   "d0f20a7e2a33e077": "Between you and this employee only: the team does not write it up, check it or publish it.",
   "ddc8ed0aefe63316": "Couldn't reach this employee's workstation from here. Try again in a moment.",
+  "dcac06c62d0e509f": "No project together yet",
+  "4b537c2f6b40a4d9": "Together on {projects}",
+  "19c6ea7256d5ef60": "Let {name} look at this project too.",
+  "85cc5c1a0d828f0f": "Leave a note for {name}: ",
+  "94e21e64e45b9969": "People",
+  "e424ee66950199f7": "Asking the team who is here…",
+  "2554cdfb8adef394": "The list of people can't be read right now.",
+  "ddddbea82d867605": "Nobody else is on the team yet.",
+  "48fd24f672ce676d": "Invite to a project",
+  "de81ad9ce6040cfd": "Leave a note",
   "922289d8d4836619": "Send this link to {person}",
   "157042867817f7c1": "They are a manager now. This is their console link: they paste it in the app to open the manager's view. It works once and runs out in {minutes, plural, =1 {1 minute} other {{minutes} minutes}}.",
   "aa772f8d444d5116": "They are a manager now. When they open this link once, the manager's view appears in their app. It works once and runs out in {days, plural, =1 {1 day} other {{days} days}}.",

@@ -7,8 +7,10 @@ import { useProject } from "../state/entities";
 import { projectEnvironment } from "../state/projects";
 import { useEnvironmentQuery } from "../state/query";
 import { documentName } from "@t3tools/client-runtime/supersteward/documentLinks";
+import { isDocPage } from "@t3tools/client-runtime/supersteward/customerDocs";
 import { blockNonWebLinks } from "./customerLinks";
 import { FrameBar } from "./CustomerPreviewPane";
+import { DocHtmlPage } from "./DocHtmlPage";
 import { button } from "./looks";
 
 /**
@@ -24,7 +26,6 @@ export function CustomerDocumentView(props: {
   onClose: () => void;
   onDocument: (path: string) => void;
 }) {
-  const gt = useGT();
   const messages = useMessages();
   const cwd = useProject(props.projectRef)?.workspaceRoot ?? null;
   const read = useEnvironmentQuery(
@@ -48,22 +49,39 @@ export function CustomerDocumentView(props: {
           <T context="button: close the document and show the page again">Back to the page</T>
         </button>
       </FrameBar>
-      <div
-        className="min-h-0 flex-1 overflow-y-auto px-7 py-6"
-        onClickCapture={(event) => blockNonWebLinks(event, props.onDocument)}
-      >
-        {read.error !== null || file?.exists === false ? (
-          <div className="text-error-foreground" role="alert">
-            {gt("This document couldn't be opened. It may have been moved.")}
-          </div>
-        ) : file === null ? (
-          <div className="text-muted-foreground">
-            <T>Opening the document…</T>
-          </div>
-        ) : (
-          <ChatMarkdown appearance="light" text={file.contents} cwd={cwd ?? undefined} />
-        )}
-      </div>
+      {file !== null && file.exists !== false && isDocPage(props.path) ? (
+        <DocHtmlPage html={file.contents} title={documentName(props.path)} />
+      ) : (
+        <DocumentText {...props} cwd={cwd} failed={read.error !== null} file={file} />
+      )}
     </>
+  );
+}
+
+function DocumentText(props: {
+  onDocument: (path: string) => void;
+  cwd: string | null;
+  failed: boolean;
+  file: { readonly exists?: boolean | undefined; readonly contents: string } | null;
+}) {
+  const gt = useGT();
+  const { file, cwd } = props;
+  return (
+    <div
+      className="min-h-0 flex-1 overflow-y-auto px-7 py-6"
+      onClickCapture={(event) => blockNonWebLinks(event, props.onDocument)}
+    >
+      {props.failed || file?.exists === false ? (
+        <div className="text-error-foreground" role="alert">
+          {gt("This document couldn't be opened. It may have been moved.")}
+        </div>
+      ) : file === null ? (
+        <div className="text-muted-foreground">
+          <T>Opening the document…</T>
+        </div>
+      ) : (
+        <ChatMarkdown appearance="light" text={file.contents} cwd={cwd ?? undefined} />
+      )}
+    </div>
   );
 }

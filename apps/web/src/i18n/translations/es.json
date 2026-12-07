@@ -2991,6 +2991,14 @@
   "ed22ce85688bc6ab": "Clave dada, sin confirmar",
   "8ff1589ea0f2bb3b": "Clave dada, aún sin probar",
   "f13ce53d38c2092a": "Esperando su clave",
+  "1858baeff43061ec": [
+    "Actualizado ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
   "68f68cae9fc0ad04": "The documents can't be read right now.",
   "f1bc2e3f6edef494": "Abriendo el documento…",
   "ef7ced638282f996": "This project has no documents in its docs folder yet.",
@@ -3262,6 +3270,16 @@
   "8fa6b13b521e9964": "Hablar",
   "d0f20a7e2a33e077": "Solo entre tú y este empleado: el equipo no lo redacta, no lo revisa ni lo publica.",
   "ddc8ed0aefe63316": "No se pudo llegar a la estación de trabajo de este empleado desde aquí. Inténtalo de nuevo en un momento.",
+  "dcac06c62d0e509f": "Aún sin proyecto en común",
+  "4b537c2f6b40a4d9": "Juntos en {projects}",
+  "19c6ea7256d5ef60": "Deja que {name} también vea este proyecto.",
+  "85cc5c1a0d828f0f": "Deja una nota para {name}: ",
+  "94e21e64e45b9969": "Personas",
+  "e424ee66950199f7": "Preguntando al equipo quién está…",
+  "2554cdfb8adef394": "Ahora no se puede leer la lista de personas.",
+  "ddddbea82d867605": "Aún no hay nadie más en el equipo.",
+  "48fd24f672ce676d": "Invitar a un proyecto",
+  "de81ad9ce6040cfd": "Dejar una nota",
   "922289d8d4836619": "Send this link to {person}",
   "157042867817f7c1": "Ahora es administrador. Este es su enlace de consola: lo pega en la aplicación para abrir la vista de administrador. Funciona una vez y caduca en {minutes, plural, =1 {1 minuto} other {{minutes} minutos}}.",
   "aa772f8d444d5116": "Ahora es gerente. Cuando abra este enlace una vez, la vista de gerente aparecerá en su app. Funciona una vez y caduca en {days, plural, =1 {1 día} other {{days} días}}.",

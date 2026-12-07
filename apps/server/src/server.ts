@@ -920,6 +920,7 @@ const layerMakeRoutes = Layer.mergeAll(
     TeamOverviewHttp.unshareLayer,
     TeamOverviewHttp.deviceLayer,
     TeamOverviewHttp.workstationLayer,
+    TeamOverviewHttp.peopleLayer,
     DeviceHubProxy.layer,
     ServerBrowserStream.routeLayer,
     PreviewTunnel.routeLayer,
