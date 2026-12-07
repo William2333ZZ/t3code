@@ -3,7 +3,6 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "rea
 
 import { observeResize } from "../lib/observeResize";
 import { cn } from "../lib/utils";
-import { AddEmployee, useOpsAdding } from "./AddEmployee";
 import { CharacterPicker } from "./CharacterPicker";
 import { RemoveEmployee } from "./RemoveEmployee";
 import { TalkToEmployee } from "./TalkToEmployee";
@@ -500,7 +499,13 @@ function PersonChip(props: { onClick: () => void; children: ReactNode }) {
  * the workshop's desks, work is checked in the review room, whoever is free waits in the park, and
  * the rocket lifts off when a request goes live. Click a person or a place to see what is there.
  */
-export function TeamTown(props: { base: string; overview: OpsOverview; operator: boolean }) {
+export function TeamTown(props: {
+  base: string;
+  overview: OpsOverview;
+  operator: boolean;
+  /** Sits in the drawing's top right corner, above everything in it. */
+  corner?: ReactNode;
+}) {
   const gt = useGT();
   const stateLine = useStateLine();
   const doingLine = useDoingLine();
@@ -515,8 +520,6 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
   const [pickingFor, setPickingFor] = useState<string | null>(null);
   const [talkingTo, setTalkingTo] = useState<string | null>(null);
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
-  const [addingOpen, setAddingOpen] = useState(false);
-  const { adding, reload: reloadAdding } = useOpsAdding(props.operator);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the companions are sized to the width the page gives the drawing
   useEffect(() => {
     const frame = frameRef.current;
@@ -799,22 +802,11 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
             </span>
           ) : null}
         </div>
-        {props.operator ? (
-          <button
-            type="button"
-            onClick={() => setAddingOpen(true)}
-            className={cn(
-              CHIP,
-              "absolute top-3 right-3 cursor-pointer px-3 font-semibold outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-            )}
-            style={{ zIndex: FRONT_LAYER + 1 }}
-            data-testid="add-employee-open"
-          >
-            {adding.length > 0
-              ? gt("Add employee · {count} under way", { count: adding.length })
-              : gt("Add employee")}
-          </button>
-        ) : null}
+        {props.corner === undefined ? null : (
+          <div className="absolute top-3 right-3" style={{ zIndex: FRONT_LAYER + 1 }}>
+            {props.corner}
+          </div>
+        )}
       </div>
 
       <div
@@ -1028,14 +1020,6 @@ export function TeamTown(props: { base: string; overview: OpsOverview; operator:
             setRemoving(null);
             if (removed) setSelection(null);
           }}
-        />
-      ) : null}
-      {props.operator ? (
-        <AddEmployee
-          open={addingOpen}
-          adding={adding}
-          onChanged={reloadAdding}
-          onDone={() => setAddingOpen(false)}
         />
       ) : null}
     </section>

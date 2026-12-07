@@ -1,8 +1,9 @@
 import { useLocation } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
 import { cn } from "../lib/utils";
+import { AddEmployee, useOpsAdding } from "./AddEmployee";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { useEnvironmentIdentities } from "../state/session";
 import { Companion } from "./Companion";
@@ -20,9 +21,15 @@ import { OpsConnectCard } from "./OpsPanels";
 import { cardOwner } from "./projectsByPerson.logic";
 import { TeamPeople } from "./TeamPeople";
 import { TeamTown } from "./TeamTown";
+import { setTownLook, useTownLook } from "./townLook";
 import { useOpsOverview } from "./opsSource";
 import { useTeamOverview } from "./teamSource";
 import { useFaceProjects } from "./useFaceData";
+
+// The first drawing is asked for by few: its code and art load only when it is.
+const TeamTownFirst = lazy(() =>
+  import("./TeamTownFirst").then((module) => ({ default: module.TeamTownFirst })),
+);
 
 const SHOWN_STATES: ReadonlyArray<EmployeeWorkState> = [
   "idle",
@@ -62,6 +69,10 @@ export function FaceTeamPage() {
   // The projects page sends a manager here to add someone: `#people` opens the form and shows it.
   const wantsPeople = useLocation({ select: (location) => location.hash === "people" });
   const [adding, setAdding] = useState(wantsPeople);
+  const [hiring, setHiring] = useState(false);
+  const { adding: joining, reload: reloadJoining } = useOpsAdding(operator);
+  const look = useTownLook();
+  const gt = useGT();
   const peopleRef = useRef<HTMLDivElement | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolling the page to the people section is the browser's to do
   useEffect(() => {
@@ -75,6 +86,18 @@ export function FaceTeamPage() {
           {operator ? (
             <button
               type="button"
+              onClick={() => setHiring(true)}
+              className={button("lined")}
+              data-testid="add-employee-open"
+            >
+              {joining.length > 0
+                ? gt("Add employee · {count} under way", { count: joining.length })
+                : gt("Add employee")}
+            </button>
+          ) : null}
+          {operator ? (
+            <button
+              type="button"
               onClick={() => {
                 setAdding(true);
                 peopleRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -85,7 +108,31 @@ export function FaceTeamPage() {
             </button>
           ) : null}
         </div>
-        <TeamTown base={ops.base} overview={ops.overview} operator={operator} />
+        {look === "first" ? (
+          <Suspense fallback={null}>
+            <TeamTownFirst
+              base={ops.base}
+              overview={ops.overview}
+              operator={operator}
+              corner={<TownLookSwitch />}
+            />
+          </Suspense>
+        ) : (
+          <TeamTown
+            base={ops.base}
+            overview={ops.overview}
+            operator={operator}
+            corner={<TownLookSwitch />}
+          />
+        )}
+        {operator ? (
+          <AddEmployee
+            open={hiring}
+            adding={joining}
+            onChanged={reloadJoining}
+            onDone={() => setHiring(false)}
+          />
+        ) : null}
         {operator ? (
           <div ref={peopleRef} className="scroll-mt-6">
             <TeamPeople projectsByPerson={projectsByPerson} adding={adding} onAdding={setAdding} />
@@ -95,6 +142,29 @@ export function FaceTeamPage() {
     );
   }
   return <LocalTeamPage />;
+}
+
+/** Swaps the team's drawing between the town map and the older isometric office; the browser remembers which. */
+function TownLookSwitch() {
+  const look = useTownLook();
+  return (
+    <button
+      type="button"
+      onClick={() => setTownLook(look === "first" ? "tiles" : "first")}
+      className="cursor-pointer rounded-full bg-card px-3 py-1 text-xs font-semibold shadow-(--customer-shadow-card) outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+      data-testid="town-look-switch"
+    >
+      {look === "first" ? (
+        <T context="button on the team's office drawing: switch back to the pixel-art town map">
+          Town map
+        </T>
+      ) : (
+        <T context="button on the team's town map: switch to the older isometric drawing of the team's office">
+          3D office
+        </T>
+      )}
+    </button>
+  );
 }
 
 function LocalTeamPage() {
