@@ -38,6 +38,8 @@ interface DeskProject {
   readonly name: string;
   readonly id?: string;
   readonly desk_threads?: ReadonlyArray<string>;
+  /** The conversations of people invited to look at the project: they ask for nothing in it. */
+  readonly viewer_threads?: ReadonlyArray<string>;
 }
 interface DeskEmployee {
   readonly projects?: ReadonlyArray<string>;
@@ -61,6 +63,8 @@ const isOverview = (value: unknown): value is DeskOverview =>
 /**
  * One person's share of a desk's overview, when several people talk to the same front desk: the
  * requests asked in their own conversations, and only the projects those conversations are about.
+ * In a project they were invited to look at they see every request, shown in their own
+ * conversation and marked as not theirs to answer.
  */
 export const confineOverview = Effect.fn("team.confineOverview")(function* (
   overview: DeskOverview,
@@ -74,7 +78,16 @@ export const confineOverview = Effect.fn("team.confineOverview")(function* (
   for (const thread of threads) {
     if (yield* mayOpen(thread)) own.add(thread);
   }
-  const tasks = overview.tasks.filter((task) => task.desk_thread && own.has(task.desk_thread));
+  const viewing = new Map<string, string>();
+  for (const project of overview.projects) {
+    const mine = (project.viewer_threads ?? []).findLast((thread) => own.has(thread));
+    if (mine !== undefined) viewing.set(project.name, mine);
+  }
+  const tasks = overview.tasks.flatMap((task) => {
+    if (task.desk_thread && own.has(task.desk_thread)) return [task];
+    const shownIn = task.project === undefined ? undefined : viewing.get(task.project);
+    return shownIn === undefined ? [] : [{ ...task, desk_thread: shownIn, view_only: true }];
+  });
   const projects = overview.projects
     .filter(
       (project) =>
@@ -84,6 +97,9 @@ export const confineOverview = Effect.fn("team.confineOverview")(function* (
     .map((project) => ({
       ...project,
       desk_threads: (project.desk_threads ?? []).filter((thread) => own.has(thread)),
+      ...(project.viewer_threads === undefined
+        ? {}
+        : { viewer_threads: project.viewer_threads.filter((thread) => own.has(thread)) }),
     }));
   const names = new Set(projects.map((project) => project.name));
   const ids = new Set(projects.flatMap((project) => (project.id ? [project.id] : [])));

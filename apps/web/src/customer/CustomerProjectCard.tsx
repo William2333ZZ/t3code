@@ -4,6 +4,7 @@ import { T, useMessages } from "gt-react";
 import { cn } from "../lib/utils";
 import { useThreadDiscoveredPorts } from "../portDiscoveryState";
 import { useEnvironment } from "../state/environments";
+import { VIEW_ONLY_LABEL } from "./looks";
 import { cardLine, projectTask } from "./projectBackstage.logic";
 import { ProjectCover, useCoverPage } from "./ProjectCover";
 import { TaskBar } from "./TeamProgress";
@@ -89,6 +90,13 @@ export function CustomerProjectCard({
       </div>
       <div className="mt-2.75 flex items-baseline gap-2 px-0.5">
         <span className="min-w-0 flex-1 truncate text-sm/5 font-semibold">{project.title}</span>
+        {project.viewOnly ? (
+          <span className={VIEW_ONLY_LABEL}>
+            <T context="label on a project someone was invited to look at: they can read it and cannot ask for changes">
+              View only
+            </T>
+          </span>
+        ) : null}
         {showOwner ? (
           <span className="max-w-2/5 shrink-0 truncate text-xs text-muted-foreground">
             {project.latestThread.owner ?? <T>No owner</T>}
@@ -112,6 +120,15 @@ export function CustomerProjectCard({
           <span aria-hidden="true" className={cn(DOT, "bg-success")} />
         ) : null}
         <span className="min-w-0 truncate">
+          {/* Ink, not orange: a note to read is not a question waiting on them. */}
+          {project.fresh && !turn ? (
+            <span className="font-medium text-foreground" data-testid="customer-project-fresh">
+              <T context="mark on a project card: its conversation has a message the person has not opened">
+                New message
+              </T>
+              {" · "}
+            </span>
+          ) : null}
           {settled && word !== null ? (
             <>
               {word}

@@ -10,6 +10,24 @@ export interface CustomerProject {
   readonly latestThread: EnvironmentThreadShell;
   readonly status: CustomerProjectStatus;
   readonly updatedAt: string;
+  /** Something was said in its conversation that its person has not opened yet. */
+  readonly fresh: boolean;
+}
+
+/**
+ * Whether a conversation holds a reply its person has not seen. One they never opened counts only
+ * when they never wrote in it either: the desk began it for them, with a note or an invitation.
+ */
+export function hasNewMessage(
+  thread: Pick<
+    EnvironmentThreadShell,
+    "latestRun" | "lastVisitedAt" | "latestUserAuthoredMessageAt"
+  >,
+): boolean {
+  const saidAt = thread.latestRun?.completedAt ?? null;
+  if (saidAt === null) return false;
+  if (thread.lastVisitedAt != null) return saidAt > thread.lastVisitedAt;
+  return thread.latestUserAuthoredMessageAt == null;
 }
 
 /**
@@ -42,6 +60,7 @@ export function deriveCustomerProjects(
           latestThread,
           status: statusOf(latestThread),
           updatedAt: latestThread.updatedAt,
+          fresh: hasNewMessage(latestThread),
         },
       ];
     })

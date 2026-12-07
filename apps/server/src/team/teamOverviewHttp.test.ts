@@ -37,6 +37,30 @@ it.effect(
     }),
 );
 
+it.effect("someone invited to look at a project sees its requests, marked as not theirs", () =>
+  Effect.gen(function* () {
+    const overview = {
+      tasks: [
+        { id: "a", project: "site", desk_thread: "owners" },
+        { id: "b", project: "shop", desk_thread: "owners-shop" },
+      ],
+      projects: [
+        { name: "site", desk_threads: ["owners", "mine"], viewer_threads: ["mine", "another"] },
+        { name: "shop", desk_threads: ["owners-shop"], viewer_threads: [] },
+      ],
+      employees: [],
+      queue: [],
+    };
+    const seen = yield* confineOverview(overview, (thread) => Effect.succeed(thread === "mine"));
+    expect(seen.tasks).toEqual([
+      { id: "a", project: "site", desk_thread: "mine", view_only: true },
+    ]);
+    expect(seen.projects).toEqual([
+      { name: "site", desk_threads: ["mine"], viewer_threads: ["mine"] },
+    ]);
+  }),
+);
+
 it("takes a key only as a project, a short system name and one value", () => {
   expect(secretRequest({ project: "todo-list", name: "crm", value: "sk-1" })).toEqual({
     project: "todo-list",

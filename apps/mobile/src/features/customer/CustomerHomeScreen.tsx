@@ -38,9 +38,18 @@ function ProjectRow(props: { readonly project: FaceProject; readonly onOpen: () 
         </Text>
       </View>
       <View className="min-w-0 flex-1 gap-1">
-        <Text className="font-t3-bold text-base text-foreground" numberOfLines={1}>
-          {project.title}
-        </Text>
+        <View className="flex-row items-center gap-2">
+          <Text className="min-w-0 shrink font-t3-bold text-base text-foreground" numberOfLines={1}>
+            {project.title}
+          </Text>
+          {project.viewOnly ? (
+            <Text className="rounded-full border border-border-subtle px-2 text-xs text-foreground-secondary">
+              <T context="label on a project someone was invited to look at: they can read it and cannot ask for changes">
+                View only
+              </T>
+            </Text>
+          ) : null}
+        </View>
         <View className="flex-row items-center gap-1.5">
           <StatusDot tone={tone} className="size-1.5" />
           <Text

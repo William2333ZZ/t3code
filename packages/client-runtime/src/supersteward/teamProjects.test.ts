@@ -2,7 +2,7 @@ import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { scopeProjectRef } from "../environment/index.ts";
 import { describe, expect, it } from "vite-plus/test";
 
-import type { CustomerProject } from "./customerProjects.ts";
+import { hasNewMessage, type CustomerProject } from "./customerProjects.ts";
 import type { OpsProject } from "./teamOverview.ts";
 import { joinTeamProjects, type EnvironmentPart } from "./teamProjects.ts";
 
@@ -23,6 +23,7 @@ const project = (
     latestThread: { id: ThreadId.make(`thread-${id}`), environmentId } as never,
     status,
     updatedAt,
+    fresh: false,
   }) as CustomerProject;
 
 const parts = new Map<EnvironmentId, EnvironmentPart>([
@@ -124,5 +125,53 @@ describe("joinTeamProjects", () => {
       "repo",
     ]);
     expect(cards[0]!.team?.name).toBe("fps-game");
+  });
+});
+
+describe("what a card says of a conversation someone else began or shares", () => {
+  it("marks a reply not opened yet, and a conversation the desk began for its person", () => {
+    const run = (completedAt: string | null) => ({ completedAt }) as never;
+    const thread = (
+      completedAt: string | null,
+      lastVisitedAt: string | null | undefined,
+      latestUserAuthoredMessageAt: string | null,
+    ) =>
+      ({ latestRun: run(completedAt), lastVisitedAt, latestUserAuthoredMessageAt }) as Parameters<
+        typeof hasNewMessage
+      >[0];
+    expect(hasNewMessage(thread("2026-12-06T10:00:00Z", "2026-12-06T09:00:00Z", null))).toBe(true);
+    expect(hasNewMessage(thread("2026-12-06T10:00:00Z", "2026-12-06T11:00:00Z", null))).toBe(false);
+    // Never opened: new only when its person never wrote there, so old conversations stay quiet.
+    expect(hasNewMessage(thread("2026-12-06T10:00:00Z", null, null))).toBe(true);
+    expect(hasNewMessage(thread("2026-12-06T10:00:00Z", undefined, "2026-12-06T09:59:00Z"))).toBe(
+      false,
+    );
+    expect(hasNewMessage(thread(null, null, null))).toBe(false);
+  });
+
+  it("shows a project as one to look at in the conversation of someone invited to", () => {
+    const shared = {
+      ...aibox,
+      desk_threads: ["thread-ask", "thread-look"],
+      viewer_threads: ["thread-look"],
+      members: [
+        { name: "林", role: "owner" },
+        { name: "陈", role: "viewer" },
+      ],
+    } as unknown as OpsProject;
+    const cards = joinTeamProjects({
+      projects: [
+        project(iris, "ask", "1.首页", "2026-11-27T13:00:00Z"),
+        project(iris, "look", "AI BOX 官网", "2026-11-27T14:00:00Z"),
+      ],
+      environments: parts,
+      teamProjects: [shared],
+      customer: true,
+    });
+    expect(cards.map((card) => [card.projectRef.projectId, card.viewOnly])).toEqual([
+      ["look", true],
+      ["ask", false],
+    ]);
+    expect(cards[0]?.team?.members.map((member) => member.name)).toEqual(["林", "陈"]);
   });
 });

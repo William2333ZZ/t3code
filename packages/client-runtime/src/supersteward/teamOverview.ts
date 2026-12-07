@@ -147,6 +147,8 @@ export interface OpsTask {
   readonly redone_by?: string | null;
   /** It did not get done and the customer went on without it. */
   readonly dropped?: boolean;
+  /** Asked by the project's owner and shown to someone invited to look: not theirs to answer. */
+  readonly view_only?: boolean;
   readonly events?: ReadonlyArray<OpsTaskEvent>;
   /** Absent or null when the service knows nothing of it yet. */
   readonly usage?: OpsTaskUsage | null;
@@ -179,6 +181,10 @@ export interface OpsProject {
   readonly title?: string | null;
   /** The front desk conversations it was asked for in. */
   readonly desk_threads?: ReadonlyArray<string>;
+  /** Those of them that belong to people invited to look, who ask for nothing in it. */
+  readonly viewer_threads?: ReadonlyArray<string>;
+  /** Whose project it is and who was invited to look, by the names people call them. */
+  readonly members?: ReadonlyArray<{ readonly name: string; readonly role: "owner" | "viewer" }>;
   /** Newest first. */
   readonly versions?: ReadonlyArray<OpsRelease>;
   /** Outside systems the project may call, as the customer's desk shows them; never their keys. */

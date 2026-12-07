@@ -947,6 +947,12 @@ const threadStartCommand = Command.make("start", {
     Flag.withDescription("Branch name for the new worktree."),
     Flag.optional,
   ),
+  owner: Flag.String("owner").pipe(
+    Flag.withDescription(
+      "The person the thread is for, on a machine several people share. It shows in their list, not in anyone else's.",
+    ),
+    Flag.optional,
+  ),
   outputSchema: outputSchemaFlag,
   wait: waitFlag,
   json: jsonFlag,
@@ -975,6 +981,7 @@ const threadStartCommand = Command.make("start", {
               ...output,
               ...(workspaceStrategy === undefined ? {} : { workspaceStrategy }),
               ...(modelSelection === undefined ? {} : { modelSelection }),
+              ...(Option.isNone(flags.owner) ? {} : { owner: flags.owner.value }),
             },
             ThreadLaunchResult,
           );

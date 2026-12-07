@@ -213,6 +213,7 @@ it.effect(
           readonly generateTitle?: boolean;
           readonly message?: string;
           readonly runtimeMode?: RuntimeMode;
+          readonly owner?: string;
           readonly targeted?: false;
           readonly overrideModel?: ModelSelection;
           readonly hostedAppUrl?: string;
@@ -273,6 +274,18 @@ it.effect(
         expect(idleTitled.result).toMatchObject({ code: "invalid_request" });
         expect(idleTitled.launched).toHaveLength(0);
       }
+
+      // The machine itself starts a thread for a named person; a client below full access may not.
+      const forSomeone = yield* launchWith("full-access", "full-access", {
+        title: "A note",
+        message: "Lin left you a note",
+        owner: "chen",
+      });
+      expect(forSomeone.launched[0]?.owner).toEqual({ person: "chen" });
+      expect(belowCeiling.launched[0]?.owner).toBeUndefined();
+      const forSomeoneElse = yield* launchWith("auto", "auto", { title: "A note", owner: "chen" });
+      expect(forSomeoneElse.result).toMatchObject({ code: "invalid_request" });
+      expect(forSomeoneElse.launched).toHaveLength(0);
 
       const aboveCeiling = yield* launchWith("auto-accept-edits", "full-access", {
         title: "Fix",

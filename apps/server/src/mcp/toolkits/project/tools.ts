@@ -19,6 +19,7 @@ import {
   OrchestratorMcpClientRequestId,
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
+  PersonName,
   SourceControlCloneRepositoryInput,
   SourceControlCloneRepositoryResult,
 } from "@t3tools/contracts";
@@ -168,6 +169,12 @@ const ThreadLaunchTool = Tool.make("t3_thread_launch", {
     delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
     /** Set by a linked environment whose workflow run this thread is a step of; ignored otherwise. */
     workflowRun: Schema.optional(OrchestrationV2WorkflowOrigin),
+    owner: Schema.optional(
+      PersonName.annotate({
+        description:
+          "The person this thread is for, who did not start it. Only this machine's own full-access session, outside any thread, may name one.",
+      }),
+    ),
   }),
   success: Schema.Struct({
     threadId: ThreadId,
