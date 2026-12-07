@@ -58,7 +58,12 @@ export function hostedEnvironment(input: {
   return {
     ...environment,
     HOME: input.home,
-    PATH: [NodePath.join(input.home, ".local", "bin"), input.base.PATH]
+    // The person's own ~/.local/bin too: coding agents they installed for themselves live there.
+    PATH: [
+      NodePath.join(input.home, ".local", "bin"),
+      input.base.HOME ? NodePath.join(input.base.HOME, ".local", "bin") : undefined,
+      input.base.PATH,
+    ]
       .filter((part) => part !== undefined && part !== "")
       .join(NodePath.delimiter),
     http_proxy: proxy,

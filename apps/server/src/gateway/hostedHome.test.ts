@@ -94,7 +94,7 @@ describe("hostedHome", () => {
     assert.deepStrictEqual(environment, {
       LANG: "en_US.UTF-8",
       HOME,
-      PATH: `${HOME}/.local/bin:/usr/bin:/bin`,
+      PATH: `${HOME}/.local/bin:/Users/pat/.local/bin:/usr/bin:/bin`,
       http_proxy: "http://127.0.0.1:40123",
       HTTP_PROXY: "http://127.0.0.1:40123",
       NODE_USE_ENV_PROXY: "1",

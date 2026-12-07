@@ -76,6 +76,7 @@ async function startHosting(input: {
   readonly home: string;
   readonly launch: { readonly command: string; readonly args: ReadonlyArray<string> };
   readonly base: NodeJS.ProcessEnv;
+  readonly platform: string;
   readonly onConnected: () => void;
   readonly onServerEvent: (event: "started" | "exited" | "failed") => void;
 }): Promise<Hosting> {
@@ -94,6 +95,17 @@ async function startHosting(input: {
     { mode: 0o755 },
   );
   await NodeFSP.chmod(NodePath.join(bin, "t3"), 0o755);
+  // macOS finds the keychain through the home folder; without this a coding agent the person
+  // signed in to (Claude Code keeps its sign-in there) is signed out for the employee.
+  if (input.platform === "darwin" && input.base.HOME) {
+    await NodeFSP.mkdir(NodePath.join(home, "Library"), { recursive: true });
+    await NodeFSP.symlink(
+      NodePath.join(input.base.HOME, "Library", "Keychains"),
+      NodePath.join(home, "Library", "Keychains"),
+    ).catch((cause: NodeJS.ErrnoException) => {
+      if (cause.code !== "EEXIST") throw cause;
+    });
+  }
 
   let link: UplinkDestinations | undefined;
   const proxy = await startHostProxy(() => link);
@@ -207,6 +219,7 @@ const make = Effect.gen(function* () {
         home: hostedHomeOf(config.stateDir, settings.name),
         launch,
         base,
+        platform,
         onConnected: () => runSync(Ref.set(connection, { state: "connected", ...about })),
         onServerEvent: (event) =>
           runSync(Effect.logInfo("The hosted employee's server changed", { event })),
