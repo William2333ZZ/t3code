@@ -94,19 +94,24 @@ export function docTitle(path: string): string {
   return (path.split("/").at(-1) ?? path).replace(/\.(md|markdown|html?)$/i, "");
 }
 
+/** What the team keeps under docs/ for itself: the proof a verifier collects, and the engineers' own pages. */
+const TEAM_FOLDERS = ["设计/", "验证/", "evidence", "screenshots/", "截图/", "videos/"];
+const TEAM_PAGES = new Set(["README.md", "上线.md", "决定.md", "验收记录.md"]);
+
 /**
- * The documents a team project shows a customer: what was asked for, how the product stands, and
- * the references looked up before building.
- * The engineers' guides and decisions (where the code is, how it goes online, the stack, templates)
- * are theirs; an operator sees every one.
+ * The documents a team project shows a customer: what was asked for, how the product stands, the
+ * references looked up before building, and any page the team delivered (a report, a guide).
+ * The proof a verifier collects and the engineers' own pages are theirs; an operator sees every one.
  */
 export function customerDocPaths(paths: ReadonlyArray<string>): ReadonlyArray<string> {
   return paths.filter((path) => {
     const inside = path.slice(DOCS_DIRECTORY.length + 1);
     if (inside === "设计/产品现状.md") return true;
-    const folder = ["需求/", "参考/"].find((shown) => inside.startsWith(shown));
-    if (folder === undefined) return false;
-    const name = inside.slice(folder.length);
-    return name !== "README.md" && !name.startsWith("_");
+    const name = inside.split("/").at(-1) ?? inside;
+    if (name === "README.md" || name.startsWith("_")) return false;
+    if (["需求/", "参考/"].some((shown) => inside.startsWith(shown))) return true;
+    if (TEAM_PAGES.has(inside) || TEAM_FOLDERS.some((kept) => inside.startsWith(kept)))
+      return false;
+    return /\.(md|markdown|html?)$/i.test(name);
   });
 }

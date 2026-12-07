@@ -64,7 +64,7 @@ describe("projectDocFiles", () => {
 });
 
 describe("customerDocPaths", () => {
-  it("keeps what was asked, how the product stands and the references", () => {
+  it("keeps what was asked, how the product stands, the references and what was delivered", () => {
     expect(
       customerDocPaths([
         "docs/README.md",
@@ -77,12 +77,23 @@ describe("customerDocPaths", () => {
         "docs/参考/001-倒计时.md",
         "docs/参考/002-界面.html",
         "docs/参考/README.md",
+        "docs/调研/睡眠App市场调研报告.md",
+        "docs/使用说明-现场验证单页.md",
+        "docs/调研/数据.json",
+        "docs/验证/001/结论.md",
+        "docs/evidence-slide/frame.png",
+        "docs/evidence/说明.md",
+        "docs/截图/2026-12-07/说明.md",
+        "docs/设计/技术选型.md",
+        "docs/验收记录.md",
       ]),
     ).toEqual([
       "docs/设计/产品现状.md",
       "docs/需求/001-新年倒计时.md",
       "docs/参考/001-倒计时.md",
       "docs/参考/002-界面.html",
+      "docs/调研/睡眠App市场调研报告.md",
+      "docs/使用说明-现场验证单页.md",
     ]);
   });
 });
