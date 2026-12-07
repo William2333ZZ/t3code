@@ -2991,6 +2991,14 @@
   "ed22ce85688bc6ab": "Chave informada, não confirmada",
   "8ff1589ea0f2bb3b": "Chave informada, ainda não testada",
   "f13ce53d38c2092a": "Aguardando a chave",
+  "1858baeff43061ec": [
+    "Atualizado ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
   "68f68cae9fc0ad04": "The documents can't be read right now.",
   "f1bc2e3f6edef494": "Abrindo o documento…",
   "ef7ced638282f996": "This project has no documents in its docs folder yet.",
@@ -3262,6 +3270,16 @@
   "8fa6b13b521e9964": "Conversar",
   "d0f20a7e2a33e077": "Só entre você e este funcionário: a equipe não redige, não revisa nem publica.",
   "ddc8ed0aefe63316": "Não foi possível alcançar a estação de trabalho deste funcionário daqui. Tente de novo em instantes.",
+  "dcac06c62d0e509f": "Ainda sem projeto em comum",
+  "4b537c2f6b40a4d9": "Juntos em {projects}",
+  "19c6ea7256d5ef60": "Deixe {name} ver este projeto também.",
+  "85cc5c1a0d828f0f": "Deixe um recado para {name}: ",
+  "94e21e64e45b9969": "Pessoas",
+  "e424ee66950199f7": "Perguntando à equipe quem está aqui…",
+  "2554cdfb8adef394": "A lista de pessoas não pode ser lida agora.",
+  "ddddbea82d867605": "Ainda não há mais ninguém na equipe.",
+  "48fd24f672ce676d": "Convidar para um projeto",
+  "de81ad9ce6040cfd": "Deixar um recado",
   "922289d8d4836619": "Send this link to {person}",
   "157042867817f7c1": "Agora é gestor. Este é o link do console: a pessoa cola no aplicativo para abrir a visão de gestor. Funciona uma vez e expira em {minutes, plural, =1 {1 minuto} other {{minutes} minutos}}.",
   "aa772f8d444d5116": "Agora é gerente. Quando abrir este link uma vez, a visão de gerente aparece no app. Funciona uma vez e expira em {days, plural, =1 {1 dia} other {{days} dias}}.",

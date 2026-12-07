@@ -20,6 +20,7 @@ import { button, CARD, LIST, PAGE, PAGE_TITLE } from "./looks";
 import { OpsConnectCard } from "./OpsPanels";
 import { cardOwner } from "./projectsByPerson.logic";
 import { TeamPeople } from "./TeamPeople";
+import { TeamContacts } from "./TeamContacts";
 import { TeamTown } from "./TeamTown";
 import { setTownLook, useTownLook } from "./townLook";
 import { useOpsOverview } from "./opsSource";
@@ -133,6 +134,7 @@ export function FaceTeamPage() {
             onDone={() => setHiring(false)}
           />
         ) : null}
+        {operator ? null : <TeamContacts />}
         {operator ? (
           <div ref={peopleRef} className="scroll-mt-6">
             <TeamPeople projectsByPerson={projectsByPerson} adding={adding} onAdding={setAdding} />

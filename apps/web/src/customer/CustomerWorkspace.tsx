@@ -17,6 +17,7 @@ import { useAllEnvironmentShellsBootstrapped, useVisibleThreadShells } from "../
 import { CustomerComposer, type ComposerHandle } from "./CustomerComposer";
 import { CustomerConversation, type ConversationHandle } from "./CustomerConversation";
 import { ProjectDocs } from "./CustomerDocs";
+import { takePendingDraft } from "./pendingDraft";
 import { CustomerDocumentView } from "./CustomerDocumentView";
 import { useTeamOverview } from "./teamSource";
 import { ProjectBackstage } from "./ProjectBackstage";
@@ -165,6 +166,11 @@ function ThreadWorkspace(props: {
     conversation.current?.toEnd();
     return thread.send(text, attachments);
   };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a message begun on another page is put in this conversation's box once it is on screen
+  useEffect(() => {
+    const begun = takePendingDraft();
+    if (begun !== null) composer.current?.draft(begun);
+  }, []);
   // A document the assistant linked to, shown in place of the page until it is closed.
   const [document, setDocument] = useState<string | null>(null);
   // Behind the scenes: the project's way through the team, or this conversation's own detail.

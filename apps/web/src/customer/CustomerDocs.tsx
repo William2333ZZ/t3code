@@ -1,6 +1,6 @@
 import { ThreadId, type ScopedProjectRef } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
-import { ChevronRightIcon, FileTextIcon, FolderIcon, ImageIcon } from "lucide-react";
+import { T, useGT, Var } from "gt-react";
+import { ChevronRightIcon, FileTextIcon, FolderIcon, GlobeIcon, ImageIcon } from "lucide-react";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 
 import { useAssetUrlState } from "../assets/assetUrls";
@@ -21,11 +21,13 @@ import {
   type DocNode,
   hasDocsFolder,
   isDocImage,
+  isDocPage,
   projectDocFiles,
   projectDocFolders,
 } from "@t3tools/client-runtime/supersteward/customerDocs";
 import { useCustomerFace } from "./customerFace";
 import { blockNonWebLinks } from "./customerLinks";
+import { DocHtmlPage } from "./DocHtmlPage";
 import { EMPTY } from "./looks";
 import { readTeamDoc, useDeskEnvironmentId, useTeamOverview, type TeamDoc } from "./teamSource";
 import type { OpsConnection } from "./opsOverview.logic";
@@ -49,7 +51,11 @@ function Notice({ children }: { children: ReactNode }) {
 const indent = (depth: number) => ({ paddingLeft: `${0.5 + depth * 1}rem` });
 
 function FileRow(props: { path: string; name: string; depth: number } & DocChoice) {
-  const Icon = isDocImage(props.path) ? ImageIcon : FileTextIcon;
+  const Icon = isDocImage(props.path)
+    ? ImageIcon
+    : isDocPage(props.path)
+      ? GlobeIcon
+      : FileTextIcon;
   return (
     <button
       type="button"
@@ -101,15 +107,38 @@ function TreePane({ children }: { children: ReactNode }) {
 }
 
 /** The open document, under the folders it sits in. */
-function DocPage(props: { path: string | null; children: ReactNode }) {
+function DocPage(props: {
+  path: string | null;
+  /** When the page last changed, where the team's record says. */
+  updatedAt?: string | null;
+  /** A web page fills the pane and scrolls itself. */
+  page?: boolean;
+  children: ReactNode;
+}) {
+  const changed = props.updatedAt ? new Date(props.updatedAt) : null;
   return (
     <article
-      className="min-h-0 min-w-0 flex-1 overflow-y-auto px-7 py-5"
+      className={cn(
+        "min-h-0 min-w-0 flex-1",
+        props.page ? "flex flex-col" : "overflow-y-auto px-7 py-5",
+      )}
       onClickCapture={blockNonWebLinks}
     >
       {props.path !== null ? (
-        <div className="mb-3 truncate text-xs text-muted-foreground">
-          {props.path.split("/").join(" / ")}
+        <div
+          className={cn(
+            "flex items-baseline gap-3 text-xs text-muted-foreground",
+            props.page ? "border-b border-border px-7 py-2" : "mb-3",
+          )}
+        >
+          <span className="min-w-0 flex-1 truncate">{props.path.split("/").join(" / ")}</span>
+          {changed !== null && !Number.isNaN(changed.getTime()) ? (
+            <span className="shrink-0" data-testid="doc-updated">
+              <T context="when a document last changed; the time follows">
+                Updated <Var>{changed.toLocaleString()}</Var>
+              </T>
+            </span>
+          ) : null}
         </div>
       ) : null}
       {props.children}
@@ -254,6 +283,7 @@ function DocsReader(
   const selected = props.selected ?? projectDocFiles(top.data?.entries ?? [])[0] ?? null;
   const text = selected !== null && !isDocImage(selected) ? selected : null;
   const file = useProjectFileQuery(environmentId, cwd, text, text !== null);
+  const page = text !== null && isDocPage(text) && file.data !== null ? file.data.contents : null;
   // The server's own words can carry paths and codes; members get a plain sentence.
   const failure = (error: string | null) =>
     face === "operator" && error ? error : <T>The documents can't be read right now.</T>;
@@ -287,8 +317,10 @@ function DocsReader(
           onSelect={props.onSelect}
         />
       </TreePane>
-      <DocPage path={selected}>
-        {selected === null ? (
+      <DocPage path={selected} page={page !== null}>
+        {page !== null && selected !== null ? (
+          <DocHtmlPage html={page} title={docTitle(selected)} />
+        ) : selected === null ? (
           <div className="text-muted-foreground">
             <T>Pick a document on the left.</T>
           </div>
@@ -329,6 +361,8 @@ function TeamDocsReader(
     deskEnvironmentId: ScopedProjectRef["environmentId"];
     project: string;
     paths: ReadonlyArray<string>;
+    /** When each page last changed on the main branch, by path. */
+    updated: ReadonlyMap<string, string>;
   } & DocChoice,
 ) {
   const tree = docTree(props.paths);
@@ -342,11 +376,18 @@ function TeamDocsReader(
     if (!next.delete(path)) next.add(path);
     setClosed(next);
   };
-  const [doc, setDoc] = useState<{ path: string | null; state: TeamDocState }>({
+  const [doc, setDoc] = useState<{
+    path: string | null;
+    /** The change of the page this reading is of. */
+    stamp: string | null;
+    state: TeamDocState;
+  }>({
     path: null,
+    stamp: null,
     state: { status: "loading" },
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the document is fetched from the team's service when another one is picked
+  const stamp = selected === null ? null : (props.updated.get(selected) ?? null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the document is fetched from the team's service when another one is picked, and again when the open one changes there
   useEffect(() => {
     if (selected === null) return;
     let live = true;
@@ -354,14 +395,22 @@ function TeamDocsReader(
       if (!live) return;
       setDoc({
         path: selected,
+        stamp,
         state: read === null ? { status: "failed" } : { status: "ready", doc: read },
       });
     });
     return () => {
       live = false;
     };
-  }, [props.deskEnvironmentId, props.project, selected]);
+  }, [props.deskEnvironmentId, props.project, selected, stamp]);
   const state: TeamDocState = doc.path === selected ? doc.state : { status: "loading" };
+  const page =
+    selected !== null &&
+    isDocPage(selected) &&
+    state.status === "ready" &&
+    state.doc.kind === "text"
+      ? state.doc.text
+      : null;
   return (
     <div className="flex min-h-0 flex-1">
       <TreePane>
@@ -374,8 +423,10 @@ function TeamDocsReader(
           onSelect={props.onSelect}
         />
       </TreePane>
-      <DocPage path={selected}>
-        {state.status === "ready" && selected !== null ? (
+      <DocPage path={selected} updatedAt={stamp} page={page !== null}>
+        {page !== null && selected !== null ? (
+          <DocHtmlPage html={page} title={docTitle(selected)} />
+        ) : state.status === "ready" && selected !== null ? (
           state.doc.kind === "image" ? (
             <Picture src={state.doc.src} path={selected} />
           ) : (
@@ -417,11 +468,15 @@ function useTeamDocs(projectRef: ScopedProjectRef) {
   const record =
     team === null ? undefined : overview?.projects.find((project) => project.name === team.name);
   const { face: shownFace } = useCustomerFace();
-  const all = (record?.documents?.docs ?? []).map((doc) => doc.path);
+  const docs = record?.documents?.docs ?? [];
+  const all = docs.map((doc) => doc.path);
   const paths = shownFace === "operator" ? all : customerDocPaths(all);
+  const updated = new Map(
+    docs.flatMap((doc) => (doc.updated_at ? [[doc.path, doc.updated_at] as const] : [])),
+  );
   return desk === null || team === null || paths.length === 0
     ? null
-    : { desk, project: team.name, paths };
+    : { desk, project: team.name, paths, updated };
 }
 
 /** The outside systems of the team project a listed project belongs to. */
@@ -513,6 +568,7 @@ export function ProjectDocs(props: { projectRef: ScopedProjectRef; threadId: str
         deskEnvironmentId={teamDocs.desk}
         project={teamDocs.project}
         paths={teamDocs.paths}
+        updated={teamDocs.updated}
         {...choice}
       />
     ) : project === null ? (

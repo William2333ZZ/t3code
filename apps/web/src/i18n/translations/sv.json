@@ -2991,6 +2991,14 @@
   "ed22ce85688bc6ab": "Nyckel angiven, inte bekräftad",
   "8ff1589ea0f2bb3b": "Nyckel angiven, inte testad än",
   "f13ce53d38c2092a": "Väntar på nyckeln",
+  "1858baeff43061ec": [
+    "Uppdaterad ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
   "68f68cae9fc0ad04": "The documents can't be read right now.",
   "f1bc2e3f6edef494": "Öppnar dokumentet…",
   "ef7ced638282f996": "This project has no documents in its docs folder yet.",
@@ -3262,6 +3270,16 @@
   "8fa6b13b521e9964": "Prata",
   "d0f20a7e2a33e077": "Bara mellan dig och den här medarbetaren: teamet skriver inte ner det, granskar det inte och publicerar det inte.",
   "ddc8ed0aefe63316": "Det gick inte att nå den här medarbetarens arbetsstation härifrån. Försök igen om en stund.",
+  "dcac06c62d0e509f": "Inget gemensamt projekt ännu",
+  "4b537c2f6b40a4d9": "Tillsammans i {projects}",
+  "19c6ea7256d5ef60": "Låt {name} också titta på det här projektet.",
+  "85cc5c1a0d828f0f": "Lämna ett meddelande till {name}: ",
+  "94e21e64e45b9969": "Personer",
+  "e424ee66950199f7": "Frågar teamet vilka som är här…",
+  "2554cdfb8adef394": "Listan över personer kan inte läsas just nu.",
+  "ddddbea82d867605": "Ingen annan i teamet ännu.",
+  "48fd24f672ce676d": "Bjud in till ett projekt",
+  "de81ad9ce6040cfd": "Lämna ett meddelande",
   "922289d8d4836619": "Send this link to {person}",
   "157042867817f7c1": "Personen är nu chef. Det här är konsollänken: den klistras in i appen för att öppna chefsvyn. Den fungerar en gång och går ut om {minutes, plural, =1 {1 minut} other {{minutes} minuter}}.",
   "aa772f8d444d5116": "Personen är nu chef. När hen öppnar länken en gång visas chefsvyn i appen. Den fungerar en gång och slutar gälla om {days, plural, =1 {1 dag} other {{days} dagar}}.",

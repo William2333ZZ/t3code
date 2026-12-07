@@ -3,6 +3,7 @@ import {
   docTitle,
   docTree,
   isDocImage,
+  isDocPage,
   type DocNode,
 } from "@t3tools/client-runtime/supersteward/customerDocs";
 import type { OpsConnection } from "@t3tools/client-runtime/supersteward/teamOverview";
@@ -11,6 +12,7 @@ import { Image } from "expo-image";
 import { T, useGT } from "gt-react-native";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
+import { WebView } from "react-native-webview";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -132,6 +134,21 @@ export function CustomerDocPage(props: {
       current = false;
     };
   }, [desk, project, path]);
+  if (doc !== "loading" && doc?.kind === "text" && isDocPage(path)) {
+    // A web page is drawn as the page, with no address of ours for its scripts to reach.
+    return (
+      <WebView
+        className="flex-1"
+        originWhitelist={["about:*"]}
+        source={{ html: doc.text, baseUrl: "about:blank" }}
+        onShouldStartLoadWithRequest={(request) => {
+          if (request.url.startsWith("about:")) return true;
+          props.onLink(request.url);
+          return false;
+        }}
+      />
+    );
+  }
   return (
     <ScrollView className="flex-1" contentContainerClassName="gap-3 px-5 pt-3 pb-10">
       <Text className="text-xs text-foreground-tertiary">{path.split("/").join(" / ")}</Text>

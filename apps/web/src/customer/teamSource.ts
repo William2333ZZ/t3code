@@ -1,4 +1,5 @@
 import type { EnvironmentId } from "@t3tools/contracts";
+import { readTeamContacts, type TeamContacts } from "./teamContacts.logic";
 import { readPairingAppLink } from "@t3tools/shared/remote";
 import { msg } from "gt-react";
 import { useSyncExternalStore } from "react";
@@ -225,6 +226,24 @@ export async function readTeamDoc(
       typeof doc.data === "string"
       ? { kind: "image", src: `data:${doc.media_type};base64,${doc.data}` }
       : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Everyone who works with the same front desk, as the person signed in is shown them. */
+export async function readTeamPeople(environmentId: EnvironmentId): Promise<TeamContacts | null> {
+  const access = await readAccess(environmentId);
+  if (access === null) return null;
+  const query =
+    access.ticket === null ? "" : `?${new URLSearchParams({ wsTicket: access.ticket })}`;
+  try {
+    const response = await fetch(`${access.base}/api/team/people${query}`, {
+      headers: { Accept: "application/json" },
+      ...(access.ticket === null ? { credentials: "include" as const } : {}),
+      cache: "no-store",
+    });
+    return response.ok ? readTeamContacts(await response.json()) : null;
   } catch {
     return null;
   }

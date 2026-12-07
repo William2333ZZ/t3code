@@ -64,7 +64,7 @@ describe("projectDocFiles", () => {
 });
 
 describe("customerDocPaths", () => {
-  it("keeps what was asked and how the product stands", () => {
+  it("keeps what was asked, how the product stands and the references", () => {
     expect(
       customerDocPaths([
         "docs/README.md",
@@ -74,7 +74,15 @@ describe("customerDocPaths", () => {
         "docs/需求/001-新年倒计时.md",
         "docs/需求/README.md",
         "docs/需求/_模板.md",
+        "docs/参考/001-倒计时.md",
+        "docs/参考/002-界面.html",
+        "docs/参考/README.md",
       ]),
-    ).toEqual(["docs/设计/产品现状.md", "docs/需求/001-新年倒计时.md"]);
+    ).toEqual([
+      "docs/设计/产品现状.md",
+      "docs/需求/001-新年倒计时.md",
+      "docs/参考/001-倒计时.md",
+      "docs/参考/002-界面.html",
+    ]);
   });
 });
