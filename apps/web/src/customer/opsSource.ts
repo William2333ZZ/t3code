@@ -348,8 +348,10 @@ export async function removeOpsProject(project: string): Promise<void> {
 }
 
 /** Puts down a request that did not get done, so it no longer asks for a look. */
-export async function dropOpsTask(task: string): Promise<void> {
-  await askManager("/ops/tasks/drop", { task });
+export async function dropOpsTask(
+  what: { readonly task: string } | { readonly pull: string },
+): Promise<void> {
+  await askManager("/ops/tasks/drop", what);
   await refresh();
 }
 

@@ -214,4 +214,6 @@ export interface OpsAttention {
   readonly reason: string | null;
   readonly since: string | null;
   readonly task: string | null;
+  /** A change the reviewers gave up on that no request stands behind. Older services leave it out. */
+  readonly pull?: string | null;
 }

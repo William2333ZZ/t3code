@@ -31,6 +31,8 @@ export type NeedsYou =
       readonly since: string | null;
       /** The failed request itself, when it is one; a check that gave up has none. */
       readonly task: string | null;
+      /** The change itself, when no request stands behind it; it can be put down like a request. */
+      readonly pull: string | null;
       /** The front desk conversation the request came from, when the service knows it. */
       readonly thread: string | null;
     }
@@ -51,12 +53,13 @@ export function needsYou(overview: OpsOverview): ReadonlyArray<NeedsYou> {
     overview.tasks.find((known) => known.id === task)?.desk_thread ?? null;
   const stuck = overview.attention.map((item, index): NeedsYou => ({
     kind: "stuck",
-    key: `stuck:${item.task ?? `${item.project}:${index}`}`,
+    key: `stuck:${item.task ?? item.pull ?? `${item.project}:${index}`}`,
     project: item.project,
     title: item.title,
     reason: item.reason,
     since: item.since,
     task: item.task,
+    pull: item.pull ?? null,
     thread: threadOf(item.task),
   }));
   const waiting = overview.queue
