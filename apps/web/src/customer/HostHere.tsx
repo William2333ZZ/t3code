@@ -90,7 +90,10 @@ function HostHereButton(props: {
           </T>
         </Button>
         <span className="text-muted-foreground">
-          <T>The team will run commands on this computer, in the employee's own folder.</T>
+          <T>
+            The team will run commands on this computer, in the employee's own folder, and the
+            employee can use the coding agents you are signed in to here.
+          </T>
         </span>
       </div>
       {failure === null ? null : <div className="text-warning-foreground">{failure}</div>}

@@ -3147,7 +3147,7 @@
   "dcec7bf90d6b9192": "Este equipo ya aloja a otro empleado, y una aplicación aloja solo a uno. Usa el código en otro equipo.",
   "5d0589d47deb3aee": "Este equipo lo aloja. Se unirá al equipo de trabajo en un momento.",
   "4a7060dd0ef9737d": "Usar este equipo",
-  "c39a15d02c58a229": "El equipo de trabajo ejecutará comandos en este equipo, en la carpeta propia del empleado.",
+  "dc1ce7cace6d0310": "El equipo de trabajo ejecutará comandos en este equipo, en la carpeta propia del empleado, y el empleado podrá usar los agentes de programación en los que hayas iniciado sesión aquí.",
   "b7702a68f3fc1416": "Opening the work…",
   "5087d981af3d2b3e": "Stuck",
   "b741d9d4adcd10b2": "Out of quota",
