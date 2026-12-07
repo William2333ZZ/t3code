@@ -13,11 +13,15 @@ export interface TeamProject {
   readonly address: string | null;
   /** When the version being served went up: a page showing the site loads it again when it changes. */
   readonly publishedAt: string | null;
+  /** Whose project it is and who was invited to look. */
+  readonly members: ReadonlyArray<{ readonly name: string; readonly role: "owner" | "viewer" }>;
 }
 
 /** A project as both faces list it: one card per piece of work, however many employees touch it. */
 export interface FaceProject extends CustomerProject {
   readonly team: TeamProject | null;
+  /** The card's conversation belongs to someone invited to look: nothing asked in it becomes work. */
+  readonly viewOnly: boolean;
   /** Every listed project behind this card, the card's own first. */
   readonly members: ReadonlyArray<CustomerProject>;
 }
@@ -35,6 +39,7 @@ function teamProjectOf(project: OpsProject): TeamProject {
     title: project.title ?? null,
     address: environment?.serving && environment.address ? environment.address : null,
     publishedAt: environment?.published_at ?? null,
+    members: project.members ?? [],
   };
 }
 
@@ -130,7 +135,9 @@ export function joinTeamProjects(input: {
       // Someone on the team at work on it means the work is under way, whatever the desk is doing.
       status: ordered.some((member) => member.status === "working") ? "working" : lead.status,
       updatedAt,
+      fresh: ordered.some((member) => member.fresh),
       team: team === null ? null : teamProjectOf(team),
+      viewOnly: team?.viewer_threads?.includes(lead.latestThread.id) ?? false,
       members: ordered,
     });
   }

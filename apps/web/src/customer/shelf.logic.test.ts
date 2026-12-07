@@ -21,6 +21,7 @@ const team = (id: string | null, address: string | null, title: string | null = 
   title,
   address,
   publishedAt: null,
+  members: [],
 });
 
 const project = (id: string, serving: boolean, title: string | null): OpsProject => ({

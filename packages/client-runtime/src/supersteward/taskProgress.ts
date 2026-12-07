@@ -69,7 +69,10 @@ export type Standing =
 /** How one request stands by itself, whatever was asked again in its place. */
 export function standingOf(task: OpsTask): Standing {
   if (task.live) return "done";
-  if (task.state === "failed") return task.dropped || task.redone_by ? "dropped" : "asking";
+  // Someone invited to look is never the one asked what to do about it.
+  if (task.state === "failed") {
+    return task.dropped || task.redone_by || task.view_only ? "dropped" : "asking";
+  }
   return task.state === "queued" ? "waiting" : "active";
 }
 

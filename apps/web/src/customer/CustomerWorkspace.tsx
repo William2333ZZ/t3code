@@ -11,6 +11,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Switch } from "../components/ui/switch";
 
+import { ThreadVisitWatermark } from "../components/chat/ThreadVisitWatermark";
 import { cn } from "../lib/utils";
 import { useAllEnvironmentShellsBootstrapped, useVisibleThreadShells } from "../state/entities";
 import { CustomerComposer, type ComposerHandle } from "./CustomerComposer";
@@ -24,6 +25,7 @@ import type { TeamProject } from "@t3tools/client-runtime/supersteward/teamProje
 import { useCustomerFace } from "./customerFace";
 import { CustomerPreviewPane, FrameBar } from "./CustomerPreviewPane";
 import { CustomerProgressCard } from "./CustomerProgressCard";
+import { VIEW_ONLY_LABEL } from "./looks";
 import { conversationTasks } from "./projectBackstage.logic";
 import { TeamProgress } from "./TeamProgress";
 import {
@@ -128,6 +130,8 @@ function ThreadWorkspace(props: {
   title: string;
   /** The team's record of this work, when it has one. */
   team: TeamProject | null;
+  /** This conversation's person was invited to look at the project and asks for nothing in it. */
+  viewOnly: boolean;
   /** Every conversation about the same work, on any workstation. */
   members: ReadonlyArray<CustomerProject>;
   projectRef: ScopedProjectRef;
@@ -142,6 +146,7 @@ function ThreadWorkspace(props: {
   const { face } = useCustomerFace();
   const operator = face === "operator";
   const backstage = props.view === "backstage";
+  const people = props.team?.members ?? [];
   const showDoc = (doc: string | null, replace: boolean) =>
     void navigate({
       to: "/c/$environmentId/$projectId",
@@ -204,9 +209,18 @@ function ThreadWorkspace(props: {
   );
   return (
     <div className="flex min-h-0 flex-1">
+      {/* Opening it is reading it. An operator reading along does not read it for its person. */}
+      {operator ? null : <ThreadVisitWatermark threadRef={threadRef} />}
       <section className="flex w-[448px] shrink-0 flex-col pr-4 pb-3.5 pl-2">
         <header className="flex h-13.5 shrink-0 items-center gap-3 px-1.5">
           <h1 className="truncate text-(length:--customer-body) font-semibold">{props.title}</h1>
+          {props.viewOnly ? (
+            <span className={VIEW_ONLY_LABEL}>
+              <T context="label on a project someone was invited to look at: they can read it and cannot ask for changes">
+                View only
+              </T>
+            </span>
+          ) : null}
           {operator && shell.owner !== null ? (
             <span className="inline-flex shrink-0 items-center gap-1.5 text-(length:--customer-note) text-muted-foreground">
               <span className="flex size-5 items-center justify-center rounded-full bg-(--customer-fill-2) text-xs font-semibold text-foreground">
@@ -223,6 +237,20 @@ function ThreadWorkspace(props: {
             </label>
           )}
         </header>
+        {people.length > 1 ? (
+          <div
+            className="truncate px-1.5 pb-2 text-(length:--customer-note) text-muted-foreground"
+            data-testid="customer-project-members"
+          >
+            {people
+              .map((person) =>
+                person.role === "viewer"
+                  ? gt("{name} (view only)", { name: person.name })
+                  : person.name,
+              )
+              .join(" · ")}
+          </div>
+        ) : null}
         {backstage ? (
           <div className="px-1.5 pb-2 text-(length:--customer-note) text-muted-foreground">
             {shell.owner === null
@@ -419,7 +447,13 @@ export function CustomerWorkspace(props: {
   const project =
     card === undefined || member === undefined
       ? undefined
-      : { ...member, title: card.title, team: card.team, members: card.members };
+      : {
+          ...member,
+          title: card.title,
+          team: card.team,
+          members: card.members,
+          viewOnly: card.viewOnly,
+        };
   if (project !== undefined) {
     const requested =
       props.threadId === null
@@ -439,6 +473,7 @@ export function CustomerWorkspace(props: {
         key={`${threadRef.environmentId}:${threadRef.threadId}`}
         title={project.title}
         team={project.team}
+        viewOnly={project.viewOnly}
         members={project.members}
         projectRef={projectRef}
         shell={shell}

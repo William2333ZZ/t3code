@@ -229,6 +229,22 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         const threadId = ThreadId.make(commandId);
         const messageId = MessageId.make(commandId);
         const attachments = input.attachments ?? [];
+        // Whose a thread is comes from the session that starts it. Only the machine itself, which
+        // has no person and already reads every thread, may start one for somebody else: an agent
+        // or a linked environment naming an owner would put its words in a stranger's list.
+        if (
+          input.owner !== undefined &&
+          (caller !== undefined ||
+            linkOrigin !== undefined ||
+            scope.client === undefined ||
+            scope.client.linked === true ||
+            scope.client.access !== "full-access")
+        )
+          return yield* new OrchestratorMcpFailure({
+            code: "invalid_request",
+            message:
+              "Only this machine's own full-access session, outside any thread, may start a thread for a named person. No thread was created.",
+          });
         if (input.generateTitle === true && !input.message?.trim() && attachments.length === 0)
           return yield* new OrchestratorMcpFailure({
             code: "invalid_request",
@@ -456,6 +472,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
               }),
           createdBy: "agent",
           creationSource: "mcp",
+          ...(input.owner === undefined ? {} : { owner: { person: input.owner } }),
           ...(linkOrigin === undefined ? {} : { linkOrigin }),
           // Kept only alongside linkOrigin: thread.create drops it otherwise.
           ...(input.delegatedFrom === undefined ? {} : { delegatedFrom: input.delegatedFrom }),

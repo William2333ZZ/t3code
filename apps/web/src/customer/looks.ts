@@ -45,3 +45,7 @@ export const MORE = "text-(length:--customer-note) text-muted-foreground hover:t
 // Ink is the colour of the words around it, so a link says it is one with a line under it.
 export const LINK =
   "cursor-pointer underline decoration-foreground/30 underline-offset-3 hover:decoration-foreground/70";
+
+/** A small flat label beside a project's name: it is one to look at. */
+export const VIEW_ONLY_LABEL =
+  "shrink-0 rounded-full border border-border px-2 py-px text-xs text-muted-foreground";
