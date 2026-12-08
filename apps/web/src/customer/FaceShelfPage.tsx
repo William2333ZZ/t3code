@@ -70,7 +70,11 @@ function ShelfCard(props: {
         aria-label={gt("Open {title}", { title: entry.title })}
         className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
-        <PageThumbnail key={`${entry.address}@${entry.published_at ?? ""}`} src={entry.address} />
+        <PageThumbnail
+          key={`${entry.address}@${entry.published_at ?? ""}`}
+          src={entry.address}
+          title={entry.title}
+        />
       </a>
     );
   return (

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useAssetUrlState } from "../assets/assetUrls";
 import { observeResize } from "../lib/observeResize";
-import { cn } from "../lib/utils";
+import { cn, isWindowsPlatform } from "../lib/utils";
 import { useProject } from "../state/entities";
 import { projectEnvironment } from "../state/projects";
 import { useEnvironmentQuery } from "../state/query";
@@ -22,8 +22,33 @@ const PAGE_FILE = "index.html";
 
 const FRAME = "relative aspect-16/10 overflow-hidden rounded-lg shadow-(--customer-shadow-card)";
 
-/** A page itself, drawn at desktop width and shrunk to the cover. */
-export function PageThumbnail({ src }: { src: string }) {
+/**
+ * Whether a cover runs the page itself. Not on Windows: a screenful of covers is that many live
+ * sites running at once, a game or a 3D scene among them, and the app's window there stopped
+ * answering with them up. A cover there is the project's initial; the page opens when asked for.
+ */
+const LIVE_COVERS = typeof navigator === "undefined" || !isWindowsPlatform(navigator.platform);
+
+/** The cover of something with no page to draw: its initial. */
+function InitialCover({ title }: { title: string }) {
+  return (
+    <div className={cn(FRAME, "flex items-center justify-center bg-muted")}>
+      <span
+        aria-hidden="true"
+        className="text-6xl leading-none font-semibold text-foreground/10 select-none"
+      >
+        {[...title.trim()][0]?.toUpperCase() ?? ""}
+      </span>
+    </div>
+  );
+}
+
+/** A page itself, drawn at desktop width and shrunk to the cover; where covers do not run pages, its initial. */
+export function PageThumbnail(props: { src: string; title: string }) {
+  return LIVE_COVERS ? <LivePage src={props.src} /> : <InitialCover title={props.title} />;
+}
+
+function LivePage({ src }: { src: string }) {
   const gt = useGT();
   const frameRef = useRef<HTMLDivElement | null>(null);
   const [scale, setScale] = useState(0);
@@ -117,7 +142,9 @@ export function ProjectCover(props: {
 }) {
   const messages = useMessages();
   const { page, task } = props;
-  if (page !== null) return <PageThumbnail key={`${page.src}@${page.version}`} src={page.src} />;
+  if (page !== null && LIVE_COVERS) {
+    return <PageThumbnail key={`${page.src}@${page.version}`} src={page.src} title={props.title} />;
+  }
   const now = task === null ? null : taskNow(task, messages);
   if (task !== null && now !== null && now.tone !== "done" && now.tone !== "dropped") {
     const holder =
@@ -139,14 +166,5 @@ export function ProjectCover(props: {
       </div>
     );
   }
-  return (
-    <div className={cn(FRAME, "flex items-center justify-center bg-muted")}>
-      <span
-        aria-hidden="true"
-        className="text-6xl leading-none font-semibold text-foreground/10 select-none"
-      >
-        {[...props.title.trim()][0]?.toUpperCase() ?? ""}
-      </span>
-    </div>
-  );
+  return <InitialCover title={props.title} />;
 }

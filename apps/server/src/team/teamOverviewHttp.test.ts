@@ -1,7 +1,13 @@
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 
-import { confineOverview, devicePayload, secretRequest, shareRequest } from "./teamOverviewHttp.ts";
+import {
+  confineOverview,
+  devicePayload,
+  isOwnCodeHostKey,
+  secretRequest,
+  shareRequest,
+} from "./teamOverviewHttp.ts";
 
 it.effect(
   "a customer of a shared front desk sees only the work asked in their own conversations",
@@ -76,6 +82,9 @@ it("takes a key only as a project, a short system name and one value", () => {
   ]) {
     expect(secretRequest(bad)).toBeNull();
   }
+  expect(isOwnCodeHostKey("/desk/secret", "code-host")).toBe(true);
+  expect(isOwnCodeHostKey("/desk/share", "code-host")).toBe(false);
+  expect(isOwnCodeHostKey("/desk/secret", "pipeline")).toBe(false);
 });
 
 it("asks for a phone link only for the person signed in, and only for a session that may work", () => {
