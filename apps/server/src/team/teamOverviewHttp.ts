@@ -211,7 +211,11 @@ const askTeam = Effect.fn("team.ask")(function* (path: string, body: Record<stri
   // Anything else is about one project, which must be one this person is shown. The shelf names a
   // project by its id, since the whole team reads it.
   const shares = path === "/desk/share" || path === "/desk/unshare";
-  if (!shown.projects.some((project) => (shares ? project.id : project.name) === body.project)) {
+  const ownCodeHost = isOwnCodeHostKey(path, body.project);
+  if (
+    !ownCodeHost &&
+    !shown.projects.some((project) => (shares ? project.id : project.name) === body.project)
+  ) {
     return refused(404, "no_such_project");
   }
   // A review is of one request, which must be one this person is shown.
@@ -293,6 +297,13 @@ export const reviewLayer = HttpRouter.add(
 const KEY_NAME = /^[a-z][a-z0-9-]{0,30}$/;
 
 /** A key the customer typed for one of their project's outside systems; null when the request is not one. */
+/**
+ * A key for the person's own code host names no project of theirs: the service takes it only for a
+ * host this person connected.
+ */
+export const isOwnCodeHostKey = (path: string, project: string | undefined): boolean =>
+  path === "/desk/secret" && project === "code-host";
+
 export const secretRequest = (
   raw: unknown,
 ): { readonly project: string; readonly name: string; readonly value: string } | null => {
